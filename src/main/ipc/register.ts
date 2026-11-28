@@ -515,12 +515,16 @@ export function registerIpcHandlers(context: IpcContext): void {
     extensionHasGrant(context.profileId, context.extensionId, context.manifest, 'nativeMessaging')
 
   const sendToExtensionSender = (
-    event: ExtensionInvokeEvent,
+    sender: ExtensionSender | undefined,
     channel: string,
     payload: unknown
   ): void => {
-    const sender = extensionSenderFor(event)
-    if (!sender.isDestroyed()) sender.send(channel, payload)
+    if (!sender || sender.isDestroyed()) return
+    try {
+      sender.send(channel, payload)
+    } catch {
+      // The extension context can disappear between inspection and delivery.
+    }
   }
 
   const permissionSenderFor = (event: ExtensionInvokeEvent): ExtensionPermissionSender =>
@@ -2399,8 +2403,11 @@ export function registerIpcHandlers(context: IpcContext): void {
       const context = extensionContextFor(event)
       if (!context || !nativeAllowed(context)) return null
       const { extensionId, profileId } = context
+      // Native port callbacks can outlive the invoke event. Capture the reply
+      // sender now instead of re-deriving it from a stopped worker later.
+      const replySender = extensionSenderFor(event)
       const sendToSender = (channel: string, payload: unknown): void =>
-        sendToExtensionSender(event, channel, payload)
+        sendToExtensionSender(replySender, channel, payload)
       try {
         return connectNative(
           {
@@ -2503,7 +2510,10 @@ export function registerIpcHandlers(context: IpcContext): void {
       }
 
       setSettings(profileId, PRIVACY_PASSWORD_SAVING_KEY, value)
-      sendToExtensionSender(event, IpcChannels.ExtensionPrivacyChangedEvent, { key, value })
+      sendToExtensionSender(extensionSenderFor(event), IpcChannels.ExtensionPrivacyChangedEvent, {
+        key,
+        value
+      })
       return true
     }
   )
