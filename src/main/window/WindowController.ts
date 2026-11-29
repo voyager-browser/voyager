@@ -1,5 +1,13 @@
 import { join } from 'node:path'
-import { app, BaseWindow, WebContentsView, session, type Session, type WebContents } from 'electron'
+import {
+  app,
+  BaseWindow,
+  screen,
+  WebContentsView,
+  session,
+  type Session,
+  type WebContents
+} from 'electron'
 import { randomUUID } from 'node:crypto'
 import { IpcChannels } from '../../shared/ipc-channels'
 import type { BrowserState } from '../../shared/types'
@@ -64,6 +72,9 @@ export class WindowController {
   private layoutSettleTimer: NodeJS.Timeout | null = null
   private extensionPanel: WebContentsView | null = null
   private extensionPanelBounds = { x: 0, y: 0, width: 0, height: 0 }
+  private extensionPanelOpenedAt = 0
+  private extensionPanelHadFocus = false
+  private extensionPanelBlurTimer: NodeJS.Timeout | null = null
   private readonly extensionPanelClosedListeners = new Set<(owner: WindowController) => void>()
   private disposed = false
   private incognito: boolean
@@ -122,6 +133,38 @@ export class WindowController {
     this.window.on('unmaximize', this.handleWindowShapeChange)
     this.window.on('enter-full-screen', this.handleWindowShapeChange)
     this.window.on('leave-full-screen', this.handleWindowShapeChange)
+    // Popups follow Chrome's focus rule: clicking off the window dismisses the
+    // popup, but the extension and its background session keep running. Ignore
+    // transient focus churn while the view is created and automation-driven
+    // focus changes by requiring the pointer to be outside the window.
+    this.window.on('focus', () => {
+      this.extensionPanelHadFocus = true
+      this.cancelExtensionPanelBlur()
+    })
+    this.window.on('blur', () => {
+      if (!this.extensionPanel || !this.extensionPanelHadFocus) return
+      if (Date.now() - this.extensionPanelOpenedAt < 250) return
+      const point = screen.getCursorScreenPoint()
+      const bounds = this.window.getBounds()
+      const outside =
+        point.x < bounds.x ||
+        point.x > bounds.x + bounds.width ||
+        point.y < bounds.y ||
+        point.y > bounds.y + bounds.height
+      if (!outside) return
+      this.cancelExtensionPanelBlur()
+      const panel = this.extensionPanel
+      this.extensionPanelBlurTimer = setTimeout(() => {
+        this.extensionPanelBlurTimer = null
+        if (
+          this.extensionPanel === panel &&
+          !this.window.isDestroyed() &&
+          !this.window.isFocused()
+        ) {
+          this.closeExtensionPanel()
+        }
+      }, 150)
+    })
 
     // Cancel the post-show layout refresh as soon as teardown starts; the
     // timer must not re-enter the window while it is closing.
@@ -129,6 +172,7 @@ export class WindowController {
     this.window.on('closed', () => {
       this.disposed = true
       this.cancelLayoutSettle()
+      this.cancelExtensionPanelBlur()
       this.clearPrivateBlockingCounters()
     })
     this.setBookmarksBarVisible(currentBookmarksState(this.profileId).barVisible)
@@ -352,6 +396,8 @@ export class WindowController {
       width: options.width,
       height: options.height
     }
+    this.extensionPanelOpenedAt = Date.now()
+    this.extensionPanelHadFocus = this.window.isFocused()
     this.window.contentView.addChildView(view)
     this.applyExtensionPanelBounds()
 
@@ -421,10 +467,20 @@ export class WindowController {
   closeExtensionPanel(): void {
     const view = this.extensionPanel
     if (!view) return
+    this.cancelExtensionPanelBlur()
+    this.extensionPanelOpenedAt = 0
+    this.extensionPanelHadFocus = false
     this.extensionPanel = null
     this.window.contentView.removeChildView(view)
     view.webContents.close()
     for (const listener of [...this.extensionPanelClosedListeners]) listener(this)
+  }
+
+  /** Cancel a pending focus-loss dismissal. */
+  private cancelExtensionPanelBlur(): void {
+    if (!this.extensionPanelBlurTimer) return
+    clearTimeout(this.extensionPanelBlurTimer)
+    this.extensionPanelBlurTimer = null
   }
 
   private applyExtensionPanelBounds(): void {

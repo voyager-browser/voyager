@@ -583,6 +583,14 @@ export class TabManager {
       })
     })
 
+    // Extension popups behave like Chrome's toolbar popups: any click in page
+    // content dismisses them, including the new-tab page behind the toolbar.
+    wc.on('input-event', (_event, input) => {
+      if (input.type === 'mouseDown' || input.type === 'contextMenu') {
+        this.window.closeExtensionPanel()
+      }
+    })
+
     // Browser shortcuts keep working while the page itself has focus.
     wc.on('before-input-event', (event, input) => {
       this.handleBeforeInput(event, input)
