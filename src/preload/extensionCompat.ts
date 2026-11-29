@@ -939,6 +939,162 @@ const install = function install(): void {
       console.warn('[voyager] Could not install native messaging shim:', error)
     }
   }
+
+  // Bitwarden keeps long-lived runtime ports to its background for memory
+  // storage and task scheduling. A persistent extension page (for example
+  // popup.html opened in a tab) can outlive an MV3 worker restart, leaving the
+  // page with a disconnected port and no way to recover. Keep the Port object
+  // the extension holds stable and reconnect the underlying native port.
+  try {
+    const runtime = chrome.runtime
+    const nativeConnect = runtime?.connect
+    if (typeof nativeConnect === 'function') {
+      const reconnectPortNames = new Set([
+        'local',
+        'sync',
+        'session',
+        'browser-task-scheduler-port'
+      ])
+      const shouldReconnect = (name: string): boolean =>
+        reconnectPortNames.has(name) || name.startsWith('session_')
+      const emit = (listeners: Set<any>, argument?: any): void => {
+        for (const listener of [...listeners]) {
+          try {
+            listener(argument)
+          } catch {
+            // One bad extension listener must not break the port.
+          }
+        }
+      }
+      const makePortEvent = (listeners: Set<any>) => ({
+        addListener(listener: any): void {
+          listeners.add(listener)
+        },
+        removeListener(listener: any): void {
+          listeners.delete(listener)
+        },
+        hasListener(listener: any): boolean {
+          return listeners.has(listener)
+        }
+      })
+
+      define(runtime, 'connect', (...args: any[]): any => {
+        const extensionId = typeof args[0] === 'string' ? args[0] : undefined
+        const info = extensionId === undefined ? args[0] : args[1]
+        const name = info && typeof info === 'object' ? info.name : undefined
+        if (typeof name !== 'string' || !shouldReconnect(name)) {
+          return extensionId === undefined
+            ? nativeConnect.call(runtime, ...(info === undefined ? [] : [info]))
+            : nativeConnect.call(runtime, extensionId, info)
+        }
+
+        const messageListeners = new Set<any>()
+        const disconnectListeners = new Set<any>()
+        const queued: any[] = []
+        let current: any = null
+        let closed = false
+        let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+        let attempts = 0
+
+        const callNative = (): any =>
+          extensionId === undefined
+            ? nativeConnect.call(runtime, ...(info === undefined ? [] : [info]))
+            : nativeConnect.call(runtime, extensionId, info)
+        const scheduleReconnect = (): void => {
+          if (closed || reconnectTimer !== null) return
+          const delay = Math.min(50 * 2 ** attempts, 1000)
+          attempts += 1
+          reconnectTimer = setTimeout(() => {
+            reconnectTimer = null
+            open()
+          }, delay)
+        }
+        function open(): void {
+          if (closed) return
+          let port: any
+          try {
+            port = callNative()
+          } catch {
+            scheduleReconnect()
+            return
+          }
+          current = port
+          attempts = 0
+          port.onMessage.addListener((message: any) => emit(messageListeners, message))
+          port.onDisconnect.addListener(() => {
+            // Reading lastError suppresses Chromium's spurious "disconnected
+            // port" warning while the worker is restarting.
+            void chrome.runtime?.lastError
+            if (current !== port || closed) return
+            current = null
+            emit(disconnectListeners, proxy)
+            scheduleReconnect()
+          })
+          while (queued.length > 0) {
+            const message = queued.shift()
+            try {
+              port.postMessage(message)
+            } catch {
+              queued.unshift(message)
+              current = null
+              scheduleReconnect()
+              return
+            }
+          }
+        }
+
+        const proxy = {
+          name,
+          get sender(): any {
+            return current?.sender
+          },
+          onMessage: makePortEvent(messageListeners),
+          onDisconnect: makePortEvent(disconnectListeners),
+          postMessage(message: any): void {
+            if (closed) throw new Error('Attempting to use a disconnected port object')
+            if (!current) {
+              queued.push(message)
+              scheduleReconnect()
+              return
+            }
+            try {
+              current.postMessage(message)
+            } catch {
+              queued.push(message)
+              current = null
+              scheduleReconnect()
+            }
+          },
+          disconnect(): void {
+            if (closed) return
+            closed = true
+            if (reconnectTimer !== null) {
+              clearTimeout(reconnectTimer)
+              reconnectTimer = null
+            }
+            const port = current
+            current = null
+            try {
+              port?.disconnect()
+            } catch {
+              // The native end may already be gone.
+            }
+            // Chrome only fires onDisconnect on the other end, so do not emit
+            // it when the extension page closes its own port.
+          }
+        }
+        open()
+        return proxy
+      })
+
+      const browserRuntime = (globalThis as any).browser?.runtime
+      if (browserRuntime && browserRuntime !== runtime) {
+        define(browserRuntime, 'connect', runtime.connect)
+      }
+    }
+  } catch (error) {
+    console.warn('[voyager] Could not install resilient runtime port shim:', error)
+  }
 }
 
 /**
