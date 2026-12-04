@@ -911,6 +911,7 @@ export const EXTENSION_API_SCHEMA: Record<string, ExtensionApiNode> = {
     events: ['onChanged'],
     properties: {
       local: {
+        events: ['onChanged'],
         methods: {
           get: { fallback: {} },
           getBytesInUse: { fallback: 0 },
@@ -920,6 +921,7 @@ export const EXTENSION_API_SCHEMA: Record<string, ExtensionApiNode> = {
         }
       },
       sync: {
+        events: ['onChanged'],
         methods: {
           get: { fallback: {} },
           getBytesInUse: { fallback: 0 },
@@ -929,6 +931,7 @@ export const EXTENSION_API_SCHEMA: Record<string, ExtensionApiNode> = {
         }
       },
       session: {
+        events: ['onChanged'],
         methods: {
           get: { fallback: {} },
           getBytesInUse: { fallback: 0 },
@@ -938,6 +941,7 @@ export const EXTENSION_API_SCHEMA: Record<string, ExtensionApiNode> = {
         }
       },
       managed: {
+        events: ['onChanged'],
         methods: {
           get: { fallback: {} },
           getBytesInUse: { fallback: 0 }

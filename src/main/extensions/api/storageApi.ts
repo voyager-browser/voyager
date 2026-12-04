@@ -42,6 +42,19 @@ function emitChanges(
     },
     'storage'
   )
+  // Chrome exposes `onChanged` on each storage area as well as on the
+  // `chrome.storage` namespace. Bitwarden's state providers subscribe to the
+  // area event, so delivering only the namespace event leaves them stale.
+  broadcastExtensionApiEvent(
+    context.profileId,
+    {
+      path: ['storage', area],
+      event: 'onChanged',
+      args: [changes],
+      extensionId: context.extensionId
+    },
+    'storage'
+  )
 }
 
 function selectedKeys(args: unknown[]): string[] {
