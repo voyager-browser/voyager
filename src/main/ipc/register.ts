@@ -1045,9 +1045,20 @@ export function registerIpcHandlers(context: IpcContext): void {
       const owner = extensionOwnerFor(event, context.profileId)
       const sender = extensionSenderFor(event)
       const baseUrl = 'getURL' in sender ? sender.getURL() : sender.scope
-      const entries = extensionTabEntries(context.profileId).filter((entry) =>
+      const allEntries = extensionTabEntries(context.profileId)
+      const canAccess = (entry: ExtensionTabEntryWithContents): boolean =>
         extensionCanAccessSite(context.profileId, context.extensionId, entry.tab.url)
-      )
+      const entries = allEntries.filter(canAccess)
+      /** Read-only view: Chrome resolves tabs the extension cannot read, but hides their page data. */
+      const visibleTab = (entry: ExtensionTabEntryWithContents) => {
+        const tab = asExtensionTab(entry)
+        if (canAccess(entry)) return tab
+        delete tab.url
+        delete tab.pendingUrl
+        delete tab.title
+        delete tab.favIconUrl
+        return tab
+      }
       const refreshed = (entry: ExtensionTabEntryWithContents): ExtensionTabEntryWithContents =>
         extensionTabEntries(context.profileId).find(
           (candidate) =>
@@ -1068,8 +1079,25 @@ export function registerIpcHandlers(context: IpcContext): void {
           ? (entries.find((entry) => entry.webContentsId === tabId) ?? null)
           : null
       }
+      const anyActiveTab = (): ExtensionTabEntryWithContents | null => {
+        const windowId = extensionWindowId(owner)
+        return (
+          allEntries.find(
+            (entry) =>
+              entry.window.window.id === windowId && entry.tab.id === entry.state.activeTabId
+          ) ?? null
+        )
+      }
+      const findVisibleTab = (tabId?: number): ExtensionTabEntryWithContents | null => {
+        if (tabId === -1) return anyActiveTab()
+        return typeof tabId === 'number'
+          ? (allEntries.find((entry) => entry.webContentsId === tabId) ?? null)
+          : null
+      }
       const windowEntries = (windowId: number | null): ExtensionTabEntryWithContents[] =>
         windowId === null ? [] : entries.filter((entry) => entry.window.window.id === windowId)
+      const anyWindowEntries = (windowId: number | null): ExtensionTabEntryWithContents[] =>
+        windowId === null ? [] : allEntries.filter((entry) => entry.window.window.id === windowId)
       const contentsFor = (entry: ExtensionTabEntryWithContents) =>
         electronWebContents.fromId(entry.webContentsId)
       const resolveUrl = (raw: string): string | null => {
@@ -1102,22 +1130,22 @@ export function registerIpcHandlers(context: IpcContext): void {
         case 'query':
           return queryExtensionTabs(entries, call.queryInfo, owner).map(asExtensionTab)
         case 'get': {
-          const entry = findTab(call.tabId)
-          return entry ? asExtensionTab(entry) : null
+          const entry = findVisibleTab(call.tabId)
+          return entry ? visibleTab(entry) : null
         }
         case 'getCurrent': {
-          const entry = activeTab()
-          return entry ? asExtensionTab(entry) : null
+          const entry = anyActiveTab()
+          return entry ? visibleTab(entry) : null
         }
         case 'getSelected': {
           const windowId = extensionWindowId(owner, call.windowId)
-          const entry = windowEntries(windowId).find(
+          const entry = anyWindowEntries(windowId).find(
             (candidate) => candidate.tab.id === candidate.state.activeTabId
           )
-          return entry ? asExtensionTab(entry) : null
+          return entry ? visibleTab(entry) : null
         }
         case 'getAllInWindow':
-          return windowEntries(extensionWindowId(owner, call.windowId)).map(asExtensionTab)
+          return anyWindowEntries(extensionWindowId(owner, call.windowId)).map(visibleTab)
         case 'remove': {
           const targets = call.tabIds ?? (typeof call.tabId === 'number' ? [call.tabId] : [])
           let removed = false
