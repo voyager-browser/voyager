@@ -302,7 +302,7 @@ using the Linux kernel's Assisted-by tag format:
 Assisted-by: [model creator] [model name]
 ```
 
-For example: `Assisted-by: OpenCode Iceman Free`.
+For example: `Assisted-by: Claude Opus 5.5`.
 
 ## Security notes
 
