@@ -15,6 +15,7 @@ import {
 } from '../contentBlocking/contentBlocking'
 import { openSettingsWindow } from '../window/settingsWindow'
 import { getSettings } from '../store'
+import { broadcastToProfile } from '../profiles/session'
 import type { WindowController } from '../window/WindowController'
 
 interface TabEntry {
@@ -570,7 +571,7 @@ export class TabManager {
         // stayed open. Real navigations are recorded by did-navigate / did-navigate-in-page.
         if (updateHistoryTitle(profileId, entry.url, newTitle)) {
           try {
-            this.window.sendToChrome(IpcChannels.HistoryStateChanged, currentHistoryState(profileId))
+            broadcastToProfile(profileId, IpcChannels.HistoryStateChanged, currentHistoryState(profileId))
           } catch {
             // Ignore.
           }
@@ -613,7 +614,7 @@ export class TabManager {
         try {
           const profileId = this.window.profile
           recordVisit(profileId, { url, title: wc.getTitle() || entry.title || url })
-          this.window.sendToChrome(IpcChannels.HistoryStateChanged, currentHistoryState(profileId))
+          broadcastToProfile(profileId, IpcChannels.HistoryStateChanged, currentHistoryState(profileId))
         } catch {
           // Ignore history write failures; navigation should not be blocked.
         }
@@ -630,7 +631,8 @@ export class TabManager {
           try {
             const profileId = this.window.profile
             recordVisit(profileId, { url, title: entry.title || url })
-            this.window.sendToChrome(
+            broadcastToProfile(
+              profileId,
               IpcChannels.HistoryStateChanged,
               currentHistoryState(profileId)
             )
