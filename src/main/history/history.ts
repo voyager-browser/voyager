@@ -20,6 +20,21 @@ function rememberHistory(store: HistoryStore, entries: HistoryEntry[]): HistoryS
   return state
 }
 
+function insertNewestFirst(entries: HistoryEntry[], entry: HistoryEntry): void {
+  if (entries.length === 0 || entry.visitedAt >= entries[0].visitedAt) {
+    entries.unshift(entry)
+    return
+  }
+  let low = 0
+  let high = entries.length
+  while (low < high) {
+    const mid = (low + high) >> 1
+    if (entries[mid].visitedAt > entry.visitedAt) low = mid + 1
+    else high = mid
+  }
+  entries.splice(low, 0, entry)
+}
+
 function historySnapshot(profileId: string): HistoryState {
   const store = storesFor(profileId).history
   const cached = snapshots.get(store)
@@ -50,9 +65,12 @@ export function recordVisit(
     existing.visitedAt = Date.now()
     existing.title = title
     if (index > 0) {
-      // Keep the cached array in newest-first order without a full sort.
       entries.splice(index, 1)
-      entries.unshift(existing)
+      insertNewestFirst(entries, existing)
+    } else if (entries.length > 1 && existing.visitedAt < entries[1].visitedAt) {
+      // Clock moved backward or a future timestamp exists ahead; keep order valid.
+      entries.splice(0, 1)
+      insertNewestFirst(entries, existing)
     }
     store.set('entries', entries)
     return existing
@@ -65,9 +83,15 @@ export function recordVisit(
     visitedAt: Date.now(),
     visitCount: 1
   }
-  const next = [entry, ...entries]
-  store.set('entries', next)
-  rememberHistory(store, next)
+  // Insert by timestamp so out-of-order clocks do not corrupt the cached sort.
+  if (entries.length === 0 || entry.visitedAt >= entries[0].visitedAt) {
+    const next = [entry, ...entries]
+    store.set('entries', next)
+    rememberHistory(store, next)
+  } else {
+    insertNewestFirst(entries, entry)
+    store.set('entries', entries)
+  }
   return entry
 }
 
