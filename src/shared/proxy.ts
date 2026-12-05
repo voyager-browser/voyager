@@ -34,8 +34,9 @@ export function normalizeProxyPort(value: unknown): number {
 }
 
 function isIpv6Literal(host: string): boolean {
-  // IPv6 literals contain colons (e.g. ::1, 2001:db8::1). Hostnames do not.
-  return host.includes(':')
+  // IPv6 literals contain multiple colons. Hostnames do not; host:port has one.
+  const first = host.indexOf(':')
+  return first !== -1 && first !== host.lastIndexOf(':')
 }
 
 export function formatProxyHost(host: string): string {

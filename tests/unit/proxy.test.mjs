@@ -21,6 +21,10 @@ test('proxyRulesFor brackets IPv6 literals', () => {
     proxyRulesFor({ scheme: 'socks5', host: '2001:db8::1', port: 1080 }),
     'socks5=[2001:db8::1]:1080'
   )
+  assert.equal(
+    proxyRulesFor({ scheme: 'http', host: '2001:db8:0:0:0:0:0:1', port: 8080 }),
+    'http=[2001:db8:0:0:0:0:0:1]:8080'
+  )
 })
 
 test('proxyRulesFor keeps IPv4 and hostnames unbracketed', () => {
