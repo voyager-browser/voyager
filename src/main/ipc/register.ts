@@ -107,7 +107,8 @@ import {
   broadcastToAll,
   broadcastToProfile,
   ensureProfileSession,
-  sessionForProfile
+  sessionForProfile,
+  sessionsForProfile
 } from '../profiles/session'
 import {
   applyProxyForProfile,
@@ -385,7 +386,9 @@ export function registerIpcHandlers(context: IpcContext): void {
         return prefs
       }
       const applyProxy = async (): Promise<void> => {
-        await applyProxyForProfile(sessionForProfile(profileId), profileId)
+        await Promise.all(
+          sessionsForProfile(profileId).map((ses) => applyProxyForProfile(ses, profileId))
+        )
       }
       if (key === 'searchEngine') {
         if (!isSearchEngineId(value)) {
@@ -459,7 +462,7 @@ export function registerIpcHandlers(context: IpcContext): void {
           throw new Error('Expected a boolean for setting: spellcheck')
         }
         setSettings(profileId, key, value)
-        sessionForProfile(profileId).setSpellCheckerEnabled(value)
+        for (const ses of sessionsForProfile(profileId)) ses.setSpellCheckerEnabled(value)
         return respond()
       }
       if (key === 'developerMode') {
@@ -473,7 +476,9 @@ export function registerIpcHandlers(context: IpcContext): void {
       if (key === 'userAgent') {
         if (typeof value !== 'string') throw new Error('Invalid user agent')
         setSettings(profileId, 'userAgent', value)
-        applyUserAgentForProfile(sessionForProfile(profileId), profileId)
+        for (const ses of sessionsForProfile(profileId)) {
+          applyUserAgentForProfile(ses, profileId)
+        }
         refreshAppMenu()
         return respond()
       }
