@@ -527,6 +527,25 @@ export class WindowController {
       view.webContents.once('destroyed', () => {
         if (!this.disposed && !this.window.isDestroyed()) this.window.close()
       })
+      view.webContents.on('dom-ready', () => {
+        if (this.disposed || this.window.isDestroyed() || view.webContents.isDestroyed()) return
+        void view.webContents
+          .executeJavaScript(`(() => {
+            const close = () => {
+              try {
+                const c = globalThis.chrome;
+                if (c?.windows?.getCurrent && c?.windows?.remove) {
+                  c.windows.getCurrent((w) => {
+                    if (w && typeof w.id === 'number') c.windows.remove(w.id, () => void c.runtime?.lastError);
+                  });
+                  return;
+                }
+              } catch {}
+            };
+            window.close = close;
+          })()`)
+          .catch(() => undefined)
+      })
     }
     this.applyLayout()
     this.raiseExtensionPanel()
