@@ -1,12 +1,14 @@
 import { app, protocol } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { registerIpcHandlers } from './ipc/register'
-import { flushAllStores, getSettings } from './store'
+import { flushAllStores, getSettings, storesFor } from './store'
+import { readSessionWindows } from './store/session'
 
 import { WindowController } from './window/WindowController'
 import {
   activeWindow,
   allWindows,
+  markAppQuitting,
   registerWindow,
   windowForAnyWebContents
 } from './window/windowRegistry'
@@ -90,6 +92,10 @@ registerIpcHandlers({
   }
 })
 
+app.on('before-quit', () => {
+  markAppQuitting()
+})
+
 // Persist any debounced store writes before the process goes away.
 app.on('will-quit', () => {
   flushAllStores()
@@ -106,23 +112,48 @@ app.whenReady().then(async (): Promise<void> => {
   const startupProfileId = lastProfileId()
   ensureProfileSession(startupProfileId)
 
-  controller = new WindowController({
-    profileId: startupProfileId,
-    incognito: getSettings(startupProfileId, 'incognito', false) === true
-  })
-  registerWindow(controller)
+  const startupUrls = takePendingUrls()
+  const initialUrl = startupUrls[0]
+  const restoreSession = getSettings(startupProfileId, 'restoreSession', false) === true
+  const savedWindows =
+    !getSettings(startupProfileId, 'incognito', false) && restoreSession
+      ? readSessionWindows(storesFor(startupProfileId).session.snapshot)
+      : []
+
+  const windowsToRestore = savedWindows.length > 0 ? savedWindows : [null]
+  const restoredControllers: WindowController[] = []
+
+  for (const [index, snapshot] of windowsToRestore.entries()) {
+    const window = new WindowController({
+      profileId: startupProfileId,
+      incognito: getSettings(startupProfileId, 'incognito', false) === true,
+      windowSessionId: snapshot?.id,
+      restoreSnapshot: snapshot
+    })
+    if (index === 0) controller = window
+    registerWindow(window)
+    window.onDestroyed(() => {
+      if (controller === window && controller.window.isDestroyed()) {
+        controller = restoredControllers.find((candidate) => !candidate.window.isDestroyed()) ?? null
+      }
+    })
+    restoredControllers.push(window)
+  }
+
   createAppMenu()
   autoUpdater.checkForUpdatesAndNotify()
-  controller.onDestroyed(() => {
-    if (controller?.window.isDestroyed()) controller = null
-  })
-  const startupUrls = takePendingUrls()
-  await controller.show(startupUrls[0])
-  for (const url of startupUrls.slice(1)) controller.openUrl(url)
+
+  // Show the first window first so command-line URLs attach to it.
+  await restoredControllers[0].show(initialUrl)
+  for (const window of restoredControllers.slice(1)) {
+    await window.show()
+  }
+  // Extra command-line URLs open as tabs in the primary window.
+  for (const url of startupUrls.slice(1)) restoredControllers[0].openUrl(url)
   starting = false
   // Links delivered during startup were queued rather than opened against a
   // half-initialized window; open them now, in arrival order.
-  for (const url of takePendingUrls()) controller.openUrl(url)
+  for (const url of takePendingUrls()) restoredControllers[0].openUrl(url)
 })
 
 app.on('activate', () => {
@@ -134,6 +165,7 @@ app.on('activate', () => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
+    markAppQuitting()
     app.quit()
   }
 })
