@@ -130,6 +130,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps): React.J
     const close = (): void => onClose()
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
+        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
         event.preventDefault()
         event.stopPropagation()
         onClose()

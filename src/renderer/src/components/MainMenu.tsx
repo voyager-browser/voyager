@@ -44,6 +44,7 @@ export function MainMenu({ anchor, onClose }: MainMenuProps): React.JSX.Element 
     if (anchor === null) return
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
+        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
         event.preventDefault()
         event.stopPropagation()
         onClose()
