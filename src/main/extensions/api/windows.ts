@@ -303,9 +303,17 @@ export function registerWindows(): void {
             : Array.isArray(rawUrl)
               ? rawUrl.filter((value): value is string => typeof value === 'string' && value !== '')
               : []
+        const type = typeof options.type === 'string' ? options.type : 'normal'
+        const popup = type === 'popup' || type === 'panel'
+        const manifest = (context.manifest ?? {}) as Record<string, unknown>
+        const shortName = typeof manifest.short_name === 'string' ? manifest.short_name : undefined
+        const name = typeof manifest.name === 'string' ? manifest.name : undefined
+        const title = popup ? (shortName || name || 'Extension') : undefined
         const controller = createWindow({
           incognito: options.incognito === true,
           profileId,
+          popup,
+          ...(title ? { title } : {}),
           ...(urls[0] ? { url: urls[0] } : {})
         })
         if (urls.length > 1) {

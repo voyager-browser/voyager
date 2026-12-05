@@ -80,13 +80,16 @@ export class WindowController {
   private incognito: boolean
   private incognitoPartition: string | null
   private readonly profileId: string
+  private readonly popup: boolean
 
-  constructor(options: { incognito?: boolean; profileId?: string } = {}) {
+  constructor(options: { incognito?: boolean; profileId?: string; popup?: boolean; title?: string } = {}) {
     this.incognito = options.incognito ?? false
+    this.popup = options.popup ?? false
     this.profileId = options.profileId ?? DEFAULT_PROFILE_ID
     // Incognito profiles live in an in-memory session and are never persisted.
     this.incognitoPartition = this.incognito ? `${INCOGNITO_PARTITION_PREFIX}${randomUUID()}` : null
-    this.verticalTabs = getSettings(this.profileId, 'verticalTabs', false) === true
+    this.verticalTabs = this.popup ? false : getSettings(this.profileId, 'verticalTabs', false) === true
+    this.chromeHeight = this.popup ? 0 : DEFAULT_CHROME_HEIGHT
     if (this.incognito) this.attachIncognitoSession()
     else ensureProfileSession(this.profileId)
     this.layout = computeLayout(1280, 800)
@@ -97,13 +100,15 @@ export class WindowController {
       minWidth: 640,
       minHeight: 480,
       show: false,
-      title: withDevSuffix(this.incognito ? 'Incognito - Voyager' : 'Voyager'),
+      title: options.title ?? withDevSuffix(this.incognito ? 'Incognito - Voyager' : 'Voyager'),
       backgroundColor: this.incognito ? '#101018' : '#1a1b22',
-      ...(process.platform === 'darwin'
-        ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 8, y: 13 } }
-        : process.platform === 'win32'
-          ? { frame: false as const }
-          : { frame: true as const })
+      ...(this.popup
+        ? {}
+        : process.platform === 'darwin'
+          ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 8, y: 13 } }
+          : process.platform === 'win32'
+            ? { frame: false as const }
+            : { frame: true as const })
     })
 
     this.chrome = new WebContentsView({
@@ -516,7 +521,13 @@ export class WindowController {
     this.tabViews.add(view)
     this.window.contentView.addChildView(view)
     // Keep chrome topmost so expanded overlays always render above the page.
-    this.window.contentView.addChildView(this.chrome)
+    if (!this.popup) {
+      this.window.contentView.addChildView(this.chrome)
+    } else {
+      view.webContents.once('destroyed', () => {
+        if (!this.disposed && !this.window.isDestroyed()) this.window.close()
+      })
+    }
     this.applyLayout()
     this.raiseExtensionPanel()
   }
@@ -592,15 +603,17 @@ export class WindowController {
 
   /** Load the chrome renderer, restore the last session, and reveal the window. */
   async show(initialUrl?: string): Promise<void> {
-    const devServerUrl = process.env['ELECTRON_RENDERER_URL']
-    if (devServerUrl) {
-      await this.chrome.webContents.loadURL(devServerUrl)
-    } else {
-      await this.chrome.webContents.loadFile(join(__dirname, '../renderer/index.html'))
+    if (!this.popup) {
+      const devServerUrl = process.env['ELECTRON_RENDERER_URL']
+      if (devServerUrl) {
+        await this.chrome.webContents.loadURL(devServerUrl)
+      } else {
+        await this.chrome.webContents.loadFile(join(__dirname, '../renderer/index.html'))
+      }
     }
     this.restoreSession(initialUrl)
     this.window.show()
-    this.settleLayout()
+    if (!this.popup) this.settleLayout()
   }
 
   /**
@@ -698,6 +711,16 @@ export class WindowController {
   private applyLayout(): void {
     if (this.disposed || this.window.isDestroyed()) return
     const [width, height] = this.window.getContentSize()
+    if (this.popup) {
+      this.layout = computeLayout(width, height, 0, 0)
+      this.activeTabView?.setBounds({ x: 0, y: 0, width, height })
+      if (this.splitSecondaryView && this.activeTabView) {
+        const leftWidth = Math.floor(width / 2)
+        this.activeTabView.setBounds({ x: 0, y: 0, width: leftWidth, height })
+        this.splitSecondaryView.setBounds({ x: leftWidth, y: 0, width: width - leftWidth, height })
+      }
+      return
+    }
     const railWidth = verticalRailExtent(this.verticalTabs)
     this.layout = computeLayout(width, height, this.chromeHeight, railWidth)
 
