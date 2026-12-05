@@ -527,25 +527,35 @@ export class WindowController {
       view.webContents.once('destroyed', () => {
         if (!this.disposed && !this.window.isDestroyed()) this.window.close()
       })
-      view.webContents.on('dom-ready', () => {
+      const installCloseShim = (): void => {
         if (this.disposed || this.window.isDestroyed() || view.webContents.isDestroyed()) return
         void view.webContents
           .executeJavaScript(`(() => {
             const close = () => {
-              try {
-                const c = globalThis.chrome;
-                if (c?.windows?.getCurrent && c?.windows?.remove) {
-                  c.windows.getCurrent((w) => {
-                    if (w && typeof w.id === 'number') c.windows.remove(w.id, () => void c.runtime?.lastError);
-                  });
-                  return;
-                }
-              } catch {}
+              const attempt = (tries) => {
+                try {
+                  const c = globalThis.chrome;
+                  if (c?.windows?.getCurrent && c?.windows?.remove) {
+                    c.windows.getCurrent((w) => {
+                      if (w && typeof w.id === 'number') {
+                        c.windows.remove(w.id, () => void c?.runtime?.lastError);
+                      }
+                    });
+                    return;
+                  }
+                } catch {}
+                if (tries > 0) setTimeout(() => attempt(tries - 1), 50);
+              };
+              attempt(40);
             };
             window.close = close;
+            self.close = close;
           })()`)
           .catch(() => undefined)
-      })
+      }
+      view.webContents.on('dom-ready', installCloseShim)
+      view.webContents.on('did-navigate', installCloseShim)
+      view.webContents.on('did-navigate-in-page', installCloseShim)
     }
     this.applyLayout()
     this.raiseExtensionPanel()
