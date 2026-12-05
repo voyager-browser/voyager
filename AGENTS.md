@@ -295,6 +295,15 @@ type or scope (`feat(tabs)!: ...`) and explain it in a `BREAKING CHANGE:` footer
 This cheatsheet is adapted from qoomon's Conventional Commits cheatsheet:
 <https://gist.github.com/qoomon/5dfcdf8eec66a051ecd85625518cfd13>.
 
+When an AI agent materially assists with a commit, add an `Assisted-by:` trailer
+using the Linux kernel's Assisted-by tag format:
+
+```text
+Assisted-by: [model creator] [model name]
+```
+
+For example: `Assisted-by: OpenCode Iceman Free`.
+
 ## Security notes
 
 - Keep `contextIsolation`, `sandbox`, and `nodeIntegration: false` on every
