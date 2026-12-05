@@ -2,6 +2,10 @@
 
 Thank you for taking the time to contribute to [Voyager](https://github.com/voyager-browser/voyager)! :tada:
 
+If you are an AI coding agent, start with [AGENTS.md](./AGENTS.md) instead. It
+covers the repository architecture, conventions, and CI gates that automated
+contributors need.
+
 This document covers:
 
 - Guidelines for contributing to Voyager

@@ -4,6 +4,10 @@ Guidance for AI coding agents working in this repository. It is meant to be read
 before making changes. When this file and the code disagree, the code wins — and
 please update this file.
 
+Human contributors should start with [CONTRIBUTING.md](./CONTRIBUTING.md) for
+setup, testing, and style guidance; this file focuses on repository-specific
+context for agents.
+
 ## What this project is
 
 Voyager is a desktop web browser built with Electron. The main process owns the
