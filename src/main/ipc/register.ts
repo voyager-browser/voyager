@@ -1254,6 +1254,10 @@ export function registerIpcHandlers(context: IpcContext): void {
     if (affected.some((window) => !window.window.isDestroyed())) {
       throw new Error('Profile deletion cancelled because a window is still open')
     }
+    // BaseWindow close does not guarantee child WebContentsView webContents
+    // have stopped. Close them explicitly so deleted profile pages cannot emit
+    // late navigation/history events that recreate profile state.
+    await Promise.all(affected.map((window) => window.destroyOwnedWebContents()))
     await deleteProfile(id)
     setLastProfileId(DEFAULT_PROFILE_ID)
     // A Settings window opened for the deleted profile must not keep reading or
