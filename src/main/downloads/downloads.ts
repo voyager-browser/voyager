@@ -75,6 +75,18 @@ function updatePaused(id: string, paused: boolean): void {
 /** Remember which profile owns each active download for pause/resume. */
 const activeDownloadProfiles = new Map<string, string>()
 
+/** @internal test-only */
+export function __resetDownloadsForTest(): void {
+  activeItems.clear()
+  activeDownloadProfiles.clear()
+  suppressedDownloadIds.clear()
+}
+
+/** @internal test-only */
+export function __getDownloadsTestState() {
+  return { activeItems, activeDownloadProfiles, suppressedDownloadIds }
+}
+
 function profileForActiveItem(id: string): string | undefined {
   return activeDownloadProfiles.get(id)
 }
