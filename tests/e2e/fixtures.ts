@@ -21,10 +21,12 @@ export async function attachWindowScreenshots(
   const pages = voyager
     .pages()
     .filter((page) => !page.isClosed() && !page.url().startsWith('devtools://'))
-  for (const [index, page] of pages.entries()) {
+  let attached = 0
+  for (const page of pages) {
     try {
       const body = await page.screenshot({ timeout: 5_000 })
-      await testInfo.attach(index === 0 ? 'screenshot' : `screenshot-${index + 1}`, {
+      attached += 1
+      await testInfo.attach(attached === 1 ? 'screenshot' : `screenshot-${attached}`, {
         body,
         contentType: 'image/png'
       })

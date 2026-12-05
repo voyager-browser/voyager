@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { webContents, type Session } from 'electron'
 import { join } from 'node:path'
-import { BUILTIN_BLOCKED_DOMAINS } from '../../shared/content-blocking'
+import { BUILTIN_BLOCKED_DOMAINS, isBlockedHostname } from '../../shared/content-blocking'
 import {
   DEFAULT_FILTER_LISTS,
   filterListFor,
@@ -26,6 +26,7 @@ export const BLOCKED_DOMAINS = BUILTIN_BLOCKED_DOMAINS
 
 /** Per-profile merged domain sets; profiles can toggle blocking independently. */
 const blockedByProfile = new Map<string, Set<string>>()
+const enabledByProfile = new Map<string, boolean>()
 
 function blockedSet(profileId: string): Set<string> {
   let set = blockedByProfile.get(profileId)
@@ -36,15 +37,21 @@ function blockedSet(profileId: string): Set<string> {
   return set
 }
 
+export function isContentBlockingEnabled(profileId: string): boolean {
+  const cached = enabledByProfile.get(profileId)
+  if (cached !== undefined) return cached
+  const value = (getSettings(profileId, 'contentBlocking', false) as boolean) === true
+  enabledByProfile.set(profileId, value)
+  return value
+}
+
+export function setContentBlockingEnabled(profileId: string, value: boolean): void {
+  enabledByProfile.set(profileId, value)
+}
+
 /** True when `hostname` is a blocked domain or a subdomain of one. */
 export function isBlockedHost(profileId: string, hostname: string): boolean {
-  const exact = blockedSet(profileId)
-  const host = hostname.toLowerCase().replace(/\.$/, '')
-  const labels = host.split('.')
-  for (let i = 0; i < labels.length; i += 1) {
-    if (exact.has(labels.slice(i).join('.'))) return true
-  }
-  return false
+  return isBlockedHostname(blockedSet(profileId), hostname)
 }
 
 interface RemoteBlocklistCacheEntry {
@@ -467,6 +474,7 @@ export function normalizeBlockingHost(value: string): string | null {
 }
 
 const exceptionsCache = new Map<string, string[]>()
+const exceptionSets = new Map<string, Set<string>>()
 
 /** Hostnames where tracker blocking is turned off for a profile. */
 export function contentBlockingExceptions(profileId: string): string[] {
@@ -478,6 +486,7 @@ export function contentBlockingExceptions(profileId: string): string[] {
     : []
   const normalized = [...new Set(hosts.filter((host): host is string => host !== null))].sort()
   exceptionsCache.set(profileId, normalized)
+  exceptionSets.set(profileId, new Set(normalized))
   return normalized
 }
 
@@ -492,11 +501,17 @@ export function setContentBlockingExceptions(profileId: string, hosts: string[])
   ].sort()
   setSettings(profileId, 'contentBlockingExceptions', normalized)
   exceptionsCache.set(profileId, normalized)
+  exceptionSets.set(profileId, new Set(normalized))
   return normalized
 }
 
 function isContentBlockingExempt(profileId: string, hostname: string): boolean {
-  return contentBlockingExceptions(profileId).includes(hostname)
+  let set = exceptionSets.get(profileId)
+  if (!set) {
+    contentBlockingExceptions(profileId)
+    set = exceptionSets.get(profileId)
+  }
+  return set?.has(hostname) ?? false
 }
 
 /** Turn tracker blocking on or off for one hostname. */
@@ -679,7 +694,7 @@ export function attachContentBlocking(
   sessionStatsKeys.set(ses, statsKey)
 
   ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
-    if ((getSettings(profileId, 'contentBlocking', false) as boolean) !== true) {
+    if (!isContentBlockingEnabled(profileId)) {
       callback({ cancel: false })
       return
     }
