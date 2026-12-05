@@ -73,8 +73,7 @@ export class WindowController {
     // Incognito profiles live in an in-memory session and are never persisted.
     this.incognitoPartition = this.incognito ? `${INCOGNITO_PARTITION_PREFIX}${randomUUID()}` : null
     this.verticalTabs = getSettings(this.profileId, 'verticalTabs', false) === true
-    if (this.incognito) this.attachIncognitoSession()
-    else ensureProfileSession(this.profileId)
+    if (!this.incognito) ensureProfileSession(this.profileId)
     this.layout = computeLayout(1280, 800)
 
     this.window = new BaseWindow({
@@ -100,6 +99,7 @@ export class WindowController {
         sandbox: true
       }
     })
+    if (this.incognito) this.attachIncognitoSession()
     // Transparent so the page shows through when the chrome expands to host
     // an overlay (dropdown / palette / menu) below the toolbar.
     this.chrome.setBackgroundColor('#00000000')
@@ -362,7 +362,7 @@ export class WindowController {
 
   /** Send an event to the chrome renderer process. */
   sendToChrome(channel: string, payload?: unknown): void {
-    if (this.disposed) return
+    if (this.disposed || !this.chrome) return
     this.chrome.webContents.send(channel, payload)
   }
 
