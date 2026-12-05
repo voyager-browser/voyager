@@ -1120,58 +1120,94 @@ export function registerIpcHandlers(context: IpcContext): void {
 
   /* ---- downloads ------------------------------------------------------ */
 
-  ipcMain.handle(IpcChannels.DownloadsGetState, (event) =>
-    currentDownloadsState(profileFor(event as any))
-  )
+  const downloadsScopeFor = (
+    event: SenderEvent
+  ): { profileId: string; ephemeralKey?: string } => {
+    const owner = windowForAnyWebContents(event?.sender)
+    if (owner?.isIncognito && owner.partition) {
+      return { profileId: owner.profile, ephemeralKey: owner.partition }
+    }
+    return { profileId: profileFor(event) }
+  }
+
+  const sendDownloadsState = (
+    event: SenderEvent,
+    scope: { profileId: string; ephemeralKey?: string },
+    state: unknown
+  ): void => {
+    if (scope.ephemeralKey) {
+      const owner = windowForAnyWebContents(event?.sender)
+      owner?.sendToChrome(IpcChannels.DownloadsStateChanged, state)
+      return
+    }
+    // Persisted profile downloads must not leak into incognito windows.
+    for (const window of allWindows()) {
+      if (window.profile === scope.profileId && !window.isIncognito) {
+        window.sendToChrome(IpcChannels.DownloadsStateChanged, state)
+      }
+    }
+    sendToSettingsWindow(scope.profileId, IpcChannels.DownloadsStateChanged, state)
+  }
+
+  ipcMain.handle(IpcChannels.DownloadsGetState, (event) => {
+    const scope = downloadsScopeFor(event)
+    return currentDownloadsState(scope.profileId, scope.ephemeralKey)
+  })
 
   ipcMain.handle(IpcChannels.DownloadsClear, (event) => {
-    const profileId = profileFor(event as any)
-    clearDownloads(profileId)
-    return publishDownloads(profileId, (state) =>
-      sendToProfile(profileId, IpcChannels.DownloadsStateChanged, state)
+    const scope = downloadsScopeFor(event)
+    clearDownloads(scope.profileId, scope.ephemeralKey)
+    return publishDownloads(
+      scope.profileId,
+      (state) => sendDownloadsState(event, scope, state),
+      scope.ephemeralKey
     )
   })
 
-  const publishDownloadsState = (profileId: string): ReturnType<typeof publishDownloads> =>
-    publishDownloads(profileId, (state) =>
-      sendToProfile(profileId, IpcChannels.DownloadsStateChanged, state)
+  const publishDownloadsState = (
+    event: SenderEvent,
+    scope: { profileId: string; ephemeralKey?: string }
+  ): ReturnType<typeof publishDownloads> =>
+    publishDownloads(
+      scope.profileId,
+      (state) => sendDownloadsState(event, scope, state),
+      scope.ephemeralKey
     )
 
   ipcMain.handle(IpcChannels.DownloadsPause, (event, id: string) => {
-    const profileId = profileFor(event as any)
+    const scope = downloadsScopeFor(event)
     pauseDownload(id)
-    return publishDownloadsState(profileId)
+    return publishDownloadsState(event, scope)
   })
 
   ipcMain.handle(IpcChannels.DownloadsResume, (event, id: string) => {
-    const profileId = profileFor(event as any)
+    const scope = downloadsScopeFor(event)
     resumeDownload(id)
-    return publishDownloadsState(profileId)
+    return publishDownloadsState(event, scope)
   })
 
   ipcMain.handle(IpcChannels.DownloadsCancel, (event, id: string) => {
-    const profileId = profileFor(event as any)
+    const scope = downloadsScopeFor(event)
     cancelDownload(id)
-    return publishDownloadsState(profileId)
+    return publishDownloadsState(event, scope)
   })
 
   ipcMain.handle(IpcChannels.DownloadsRemove, (event, id: string) => {
-    const profileId = profileFor(event as any)
-    removeDownload(profileId, id)
-    return publishDownloadsState(profileId)
+    const scope = downloadsScopeFor(event)
+    removeDownload(scope.profileId, id, scope.ephemeralKey)
+    return publishDownloadsState(event, scope)
   })
 
   ipcMain.handle(IpcChannels.DownloadsCopyUrl, (event, id: string) => {
-    void event
-    const profileId = profileFor(event as any)
-    const url = downloadUrl(profileId, id)
+    const scope = downloadsScopeFor(event)
+    const url = downloadUrl(scope.profileId, id, scope.ephemeralKey)
     if (url) clipboard.writeText(url)
     return url
   })
 
   ipcMain.handle(IpcChannels.DownloadsOpenFolder, (event, id: string) => {
-    void event
-    return openDownloadFolder(profileFor(event as any), id)
+    const scope = downloadsScopeFor(event)
+    return openDownloadFolder(scope.profileId, id, scope.ephemeralKey)
   })
 
   /* ---- profiles -------------------------------------------------------- */

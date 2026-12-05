@@ -5,57 +5,81 @@ import { getSettings, storesFor } from '../store'
 
 const trackedSessions = new WeakSet<Session>()
 const activeItems = new Map<string, ElectronDownloadItem>()
+const activeDownloadScopes = new Map<string, { profileId: string; ephemeralKey?: string }>()
+const ephemeralItems = new Map<string, DownloadItem[]>()
 
-export function currentDownloadsState(profileId: string): DownloadsState {
-  const items = storesFor(profileId).downloads.get('items')
+type DownloadScope = {
+  profileId: string
+  /** In-memory key for incognito downloads. When set, nothing is persisted. */
+  ephemeralKey?: string
+}
+
+function readItems(scope: DownloadScope): DownloadItem[] {
+  if (scope.ephemeralKey) return ephemeralItems.get(scope.ephemeralKey) ?? []
+  return storesFor(scope.profileId).downloads.get('items')
+}
+
+function writeItems(scope: DownloadScope, items: DownloadItem[]): void {
+  if (scope.ephemeralKey) {
+    ephemeralItems.set(scope.ephemeralKey, items)
+    return
+  }
+  storesFor(scope.profileId).downloads.set('items', items)
+}
+
+export function clearEphemeralDownloads(ephemeralKey: string): void {
+  ephemeralItems.delete(ephemeralKey)
+  for (const [id, scope] of activeDownloadScopes.entries()) {
+    if (scope.ephemeralKey === ephemeralKey) activeDownloadScopes.delete(id)
+  }
+}
+
+export function currentDownloadsState(profileId: string, ephemeralKey?: string): DownloadsState {
+  const items = readItems({ profileId, ephemeralKey })
   return {
     items: [...items].sort((a, b) => (b.startTime || 0) - (a.startTime || 0))
   }
 }
 
-export function upsertDownload(profileId: string, item: DownloadItem): void {
-  const store = storesFor(profileId).downloads
-  const items = store.get('items')
+export function upsertDownload(scope: DownloadScope, item: DownloadItem): void {
+  const items = readItems(scope)
   const idx = items.findIndex((it) => it.id === item.id)
   if (idx === -1) {
-    store.update('items', (list) => [item, ...list])
+    writeItems(scope, [item, ...items])
     return
   }
   const next = [...items]
   next[idx] = { ...next[idx], ...item }
-  store.set('items', next)
+  writeItems(scope, next)
 }
 
-export function clearDownloads(profileId: string): void {
-  storesFor(profileId).downloads.set('items', [])
+export function clearDownloads(profileId: string, ephemeralKey?: string): void {
+  writeItems({ profileId, ephemeralKey }, [])
 }
 
 export function publishDownloads(
   profileId: string,
-  broadcast: (state: DownloadsState) => void
+  broadcast: (state: DownloadsState) => void,
+  ephemeralKey?: string
 ): DownloadsState {
-  const state = currentDownloadsState(profileId)
+  const state = currentDownloadsState(profileId, ephemeralKey)
   broadcast(state)
   return state
 }
 
+function scopeForActiveItem(id: string): DownloadScope | undefined {
+  return activeDownloadScopes.get(id)
+}
+
 function updatePaused(id: string, paused: boolean): void {
-  const profileId = profileForActiveItem(id)
-  if (!profileId) return
-  const store = storesFor(profileId).downloads
-  const items = store.get('items')
+  const scope = scopeForActiveItem(id)
+  if (!scope) return
+  const items = readItems(scope)
   const idx = items.findIndex((item) => item.id === id)
   if (idx === -1) return
   const next = [...items]
   next[idx] = { ...next[idx], paused }
-  store.set('items', next)
-}
-
-/** Remember which profile owns each active download for pause/resume. */
-const activeDownloadProfiles = new Map<string, string>()
-
-function profileForActiveItem(id: string): string | undefined {
-  return activeDownloadProfiles.get(id)
+  writeItems(scope, next)
 }
 
 export function pauseDownload(id: string): boolean {
@@ -81,34 +105,30 @@ export function cancelDownload(id: string): boolean {
   return true
 }
 
-export function removeDownload(profileId: string, id: string): boolean {
+export function removeDownload(profileId: string, id: string, ephemeralKey?: string): boolean {
   const item = activeItems.get(id)
   if (item) item.cancel()
   activeItems.delete(id)
-  activeDownloadProfiles.delete(id)
-  const store = storesFor(profileId).downloads
-  const items = store.get('items')
-  store.set(
-    'items',
+  activeDownloadScopes.delete(id)
+  const scope = { profileId, ephemeralKey }
+  const items = readItems(scope)
+  writeItems(
+    scope,
     items.filter((entry) => entry.id !== id)
   )
   return true
 }
 
-export function downloadUrl(profileId: string, id: string): string | undefined {
-  return storesFor(profileId)
-    .downloads.get('items')
-    .find((entry) => entry.id === id)?.url
+export function downloadUrl(profileId: string, id: string, ephemeralKey?: string): string | undefined {
+  return readItems({ profileId, ephemeralKey }).find((entry) => entry.id === id)?.url
 }
 
-export function downloadPath(profileId: string, id: string): string | undefined {
-  return storesFor(profileId)
-    .downloads.get('items')
-    .find((entry) => entry.id === id)?.path
+export function downloadPath(profileId: string, id: string, ephemeralKey?: string): string | undefined {
+  return readItems({ profileId, ephemeralKey }).find((entry) => entry.id === id)?.path
 }
 
-export function openDownloadFolder(profileId: string, id: string): boolean {
-  const path = downloadPath(profileId, id)
+export function openDownloadFolder(profileId: string, id: string, ephemeralKey?: string): boolean {
+  const path = downloadPath(profileId, id, ephemeralKey)
   if (!path) return false
   shell.showItemInFolder(path)
   return true
@@ -124,15 +144,17 @@ export function attachDownloadsTracking(
   session: Session,
   profileId: string,
   broadcast: (state: DownloadsState) => void,
-  options: { persist?: boolean } = {}
+  options: { persist?: boolean; ephemeralKey?: string } = {}
 ): void {
   if (trackedSessions.has(session)) return
   trackedSessions.add(session)
-  if (options.persist === false) {
-    // Incognito downloads keep Electron's default save behavior but are
-    // never written to the downloads history or broadcast to the UI.
+  if (options.persist === false && !options.ephemeralKey) {
+    // Incognito downloads need an ephemeral scope key; without one, avoid
+    // persisting to the owner profile.
     return
   }
+  const ephemeralKey = options.persist === false ? options.ephemeralKey : undefined
+  const scope: DownloadScope = { profileId, ephemeralKey }
 
   session.on('will-download', (_event, item) => {
     const id = randomUUID()
@@ -147,12 +169,12 @@ export function attachDownloadsTracking(
       startTime: Date.now()
     }
     activeItems.set(id, item)
-    activeDownloadProfiles.set(id, profileId)
-    upsertDownload(profileId, download)
-    broadcast(currentDownloadsState(profileId))
+    activeDownloadScopes.set(id, scope)
+    upsertDownload(scope, download)
+    broadcast(currentDownloadsState(profileId, ephemeralKey))
 
     item.on('updated', () => {
-      upsertDownload(profileId, {
+      upsertDownload(scope, {
         id,
         url: item.getURL(),
         filename: item.getFilename(),
@@ -164,13 +186,13 @@ export function attachDownloadsTracking(
         endTime: undefined,
         path: item.getSavePath() || undefined
       })
-      broadcast(currentDownloadsState(profileId))
+      broadcast(currentDownloadsState(profileId, ephemeralKey))
     })
 
     item.on('done', (_doneEvent, state) => {
       activeItems.delete(id)
-      activeDownloadProfiles.delete(id)
-      upsertDownload(profileId, {
+      activeDownloadScopes.delete(id)
+      upsertDownload(scope, {
         id,
         url: item.getURL(),
         filename: item.getFilename(),
@@ -183,7 +205,7 @@ export function attachDownloadsTracking(
         endTime: Date.now(),
         path: item.getSavePath() || undefined
       })
-      broadcast(currentDownloadsState(profileId))
+      broadcast(currentDownloadsState(profileId, ephemeralKey))
       if (state === 'completed') openWhenDone(profileId, item)
     })
   })

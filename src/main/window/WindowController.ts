@@ -9,6 +9,7 @@ import { DEFAULT_SEARCH_ENGINE, isSearchEngineId, type SearchEngineId } from '..
 import { isNewTab } from '../../shared/url'
 import { getSettings, storesFor } from '../store'
 import { clearContentBlockingSession } from '../contentBlocking/contentBlocking'
+import { clearEphemeralDownloads, currentDownloadsState } from '../downloads/downloads'
 import {
   broadcastToProfile,
   configureIncognitoSession,
@@ -179,7 +180,10 @@ export class WindowController {
       this.incognitoPartition = `${INCOGNITO_PARTITION_PREFIX}${randomUUID()}`
     }
     if (this.incognito) this.attachIncognitoSession()
-    else ensureProfileSession(this.profileId)
+    else {
+      ensureProfileSession(this.profileId)
+      this.sendToChrome(IpcChannels.DownloadsStateChanged, currentDownloadsState(this.profileId))
+    }
     this.tabs.refreshStartPages()
   }
 
@@ -196,12 +200,17 @@ export class WindowController {
       (state) => this.sendToChrome(IpcChannels.DownloadsStateChanged, state),
       this.incognitoPartition
     )
+    this.sendToChrome(
+      IpcChannels.DownloadsStateChanged,
+      currentDownloadsState(this.profileId, this.incognitoPartition)
+    )
   }
 
   /** Private blocking counters live only as long as the incognito session. */
   private clearPrivateBlockingCounters(): void {
     if (!this.incognitoPartition) return
     clearContentBlockingSession(session.fromPartition(this.incognitoPartition))
+    clearEphemeralDownloads(this.incognitoPartition)
   }
 
   /** Grow or shrink the chrome region for the bookmarks bar. */
