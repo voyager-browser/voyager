@@ -1,4 +1,4 @@
-import { app, clipboard, ipcMain, nativeTheme, type WebContents } from 'electron'
+import { app, clipboard, ipcMain, nativeTheme, session, type Session, type WebContents } from 'electron'
 import { IpcChannels } from '../../shared/ipc-channels'
 import { isPermissionKind, isPermissionRequestChoice } from '../../shared/permissions'
 import {
@@ -54,11 +54,15 @@ import {
 } from '../history/history'
 import {
   clearSitePermissions,
+  clearSitePermissionsForSession,
   configurePermissionPromptRouter,
   currentSitePermissions,
+  currentSitePermissionsForSession,
   removeSitePermissions,
+  removeSitePermissionsForSession,
   respondToPermissionRequest,
   sitePermissionsForOrigin,
+  sitePermissionsForOriginForSession,
   undoPermissionAutoRemoval
 } from '../permissions/permissions'
 import { exportCertificate, getCertificate } from '../certificates/certificates'
@@ -751,34 +755,59 @@ export function registerIpcHandlers(context: IpcContext): void {
     return state
   }
 
-  ipcMain.handle(IpcChannels.PermissionsGetState, (event) =>
-    currentSitePermissions(profileFor(event as any))
-  )
+  const incognitoSessionFor = (event?: SenderEvent): Session | null => {
+    const win = windowForAnyWebContents(event?.sender)
+    return win?.isIncognito && win.partition ? session.fromPartition(win.partition) : null
+  }
+
+  ipcMain.handle(IpcChannels.PermissionsGetState, (event) => {
+    const ses = incognitoSessionFor(event as any)
+    if (ses) return currentSitePermissionsForSession(ses)
+    return currentSitePermissions(profileFor(event as any))
+  })
 
   ipcMain.handle(IpcChannels.PermissionsGetForOrigin, (event, origin: string) => {
-    const profileId = profileFor(event as any)
-    return typeof origin === 'string'
-      ? sitePermissionsForOrigin(profileId, origin)
-      : { decisions: [] }
+    if (typeof origin !== 'string') return { decisions: [], autoRemovedDecisions: [] }
+    const ses = incognitoSessionFor(event as any)
+    if (ses) return sitePermissionsForOriginForSession(ses, origin)
+    return sitePermissionsForOrigin(profileFor(event as any), origin)
   })
 
   ipcMain.handle(IpcChannels.PermissionsRemove, (event, origin: string, kind?: PermissionKind) => {
-    const profileId = profileFor(event as any)
     if (typeof origin !== 'string') throw new Error('Invalid permission origin')
     if (kind !== undefined && !isPermissionKind(kind)) {
       throw new Error(`Invalid permission kind: ${String(kind)}`)
     }
+    const win = windowForAnyWebContents((event as any)?.sender)
+    if (win?.isIncognito && win.partition) {
+      const ses = session.fromPartition(win.partition)
+      const changed = removeSitePermissionsForSession(ses, origin, kind)
+      const state = currentSitePermissionsForSession(ses)
+      if (changed) win.sendToChrome(IpcChannels.PermissionsStateChanged, state)
+      return state
+    }
+    const profileId = profileFor(event as any)
     const changed = removeSitePermissions(profileId, origin, kind)
     return changed ? publishPermissions(profileId) : currentSitePermissions(profileId)
   })
 
   ipcMain.handle(IpcChannels.PermissionsClear, (event) => {
+    const win = windowForAnyWebContents((event as any)?.sender)
+    if (win?.isIncognito && win.partition) {
+      const ses = session.fromPartition(win.partition)
+      const changed = clearSitePermissionsForSession(ses)
+      const state = currentSitePermissionsForSession(ses)
+      if (changed) win.sendToChrome(IpcChannels.PermissionsStateChanged, state)
+      return state
+    }
     const profileId = profileFor(event as any)
     const changed = clearSitePermissions(profileId)
     return changed ? publishPermissions(profileId) : currentSitePermissions(profileId)
   })
 
   ipcMain.handle(IpcChannels.PermissionsUndoAutoRemoval, (event) => {
+    const ses = incognitoSessionFor(event as any)
+    if (ses) return currentSitePermissionsForSession(ses)
     const profileId = profileFor(event as any)
     const changed = undoPermissionAutoRemoval(profileId)
     return changed ? publishPermissions(profileId) : currentSitePermissions(profileId)
@@ -820,8 +849,19 @@ export function registerIpcHandlers(context: IpcContext): void {
       if (options.cache === true) {
         await ses.clearCache()
       }
-      if (options.sitePermissions === true && clearSitePermissions(profileId)) {
-        publishPermissions(profileId)
+      if (options.sitePermissions === true) {
+        const win = windowForAnyWebContents((_event as any)?.sender)
+        if (win?.isIncognito && win.partition) {
+          const incognitoSes = session.fromPartition(win.partition)
+          if (clearSitePermissionsForSession(incognitoSes)) {
+            win.sendToChrome(
+              IpcChannels.PermissionsStateChanged,
+              currentSitePermissionsForSession(incognitoSes)
+            )
+          }
+        } else if (clearSitePermissions(profileId)) {
+          publishPermissions(profileId)
+        }
       }
       if (options.formHistory === true || options.autofillData === true) {
         const store = storesFor(profileId).autofill
