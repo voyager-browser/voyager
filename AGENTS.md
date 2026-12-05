@@ -8,8 +8,7 @@ please update this file.
 
 Voyager is a desktop web browser built with Electron. The main process owns the
 browser state, each tab is a sandboxed `WebContentsView`, and the browser chrome
-(tabs, toolbar, menus) is a React renderer running in its own view. Voyager also
-ships a fairly complete Chrome extension compatibility layer.
+(tabs, toolbar, menus) is a React renderer running in its own view.
 
 The README warns that the project is largely AI-written and human-reviewed. Treat
 existing patterns and comments as intentional unless you have evidence otherwise.
@@ -60,8 +59,8 @@ need a separate `npm run build` before `npm run test:e2e`. CI runs E2E under
 
 ```text
 src/main/        Electron main process; the source of truth for browser state
-src/preload/     contextBridge APIs for chrome UI, tabs, and extension pages
-src/renderer/    React chrome UI, settings page, start page, extension menu
+src/preload/     contextBridge APIs for the chrome UI and page-level tab helpers
+src/renderer/    React chrome UI, settings page, and start page
 src/shared/      Types, constants, IPC channel names, and pure helpers
 tests/e2e/       Playwright tests and fixtures
 tests/unit/      node:test unit tests
@@ -78,12 +77,9 @@ Important main-process areas:
   layout, settings window, window registry.
 - `src/main/tabs/TabManager.ts` — tab lifecycle, ordering, session state,
   navigation, and tab state broadcasts.
-- `src/main/ipc/register.ts` — all IPC handlers, including browser and extension
-  bridges.
+- `src/main/ipc/register.ts` — all IPC handlers.
 - `src/main/store/` — typed, debounced JSON stores per profile.
 - `src/main/profiles/` — profile registry and per-profile Electron sessions.
-- `src/main/extensions/` — installation, CRX handling, updates, service-worker
-  IPC, site access, tab projection, and the emulated `chrome.*` APIs.
 
 ## Architecture
 
@@ -98,8 +94,6 @@ Important main-process areas:
 - Preload entry points are:
   - `src/preload/index.ts` — trusted browser chrome and settings UI.
   - `src/preload/tab.ts` — page-level tab helpers.
-  - `src/preload/extensionCompat.ts` — Chrome extension API shim.
-  - `src/preload/extensionPanel.ts` — restricted extension popup/panel.
 - Each preload is built as a self-contained bundle (`isolatedEntries: true`)
   because sandboxed preloads cannot `require()` shared chunks.
 
@@ -107,10 +101,12 @@ Important main-process areas:
 
 - `src/shared/ipc-channels.ts` is the single source of truth. The chrome preload
   only exposes channels listed there, and `ALL_IPC_CHANNELS` builds the allowlist.
-- Browser-facing IPC must be registered with `handleBrowser` in
-  `src/main/ipc/register.ts`; it rejects callers from `chrome-extension://`
-  documents. Extension-facing IPC uses `handleExtension`, which validates the
-  sender is an extension page or worker.
+- Register handlers directly in `registerIpcHandlers()` in
+  `src/main/ipc/register.ts` with
+  `ipcMain.handle(IpcChannels.ChannelName, (event, ...args) => ...)`.
+- Resolve the owning profile inside each handler with `profileFor(event)` (or
+  `profileForSender(sender)`). Validate arguments in the handler; for example,
+  `SettingsSet` checks the key against `supportedSettings`.
 - Do not expose `ipcRenderer` directly. Add a narrow method to the preload API,
   its types in `src/shared/types.ts`, and a handler in the main process.
 - Main pushes state to renderers with `IpcChannels.*StateChanged`; renderers
@@ -128,8 +124,7 @@ Important main-process areas:
   spellcheck, user agent, and content-blocking settings. Keep private browsing
   state and autofill data separate from the owning profile's persisted data.
 - `sessionForProfile()` and `ensureProfileSession()` handle partitions and
-  per-session integrations (permissions, proxy, user agent, extensions,
-  content blocking).
+  per-session integrations (permissions, proxy, user agent, content blocking).
 
 ### Web UI
 
@@ -142,34 +137,19 @@ Important main-process areas:
 - `src/shared/` must stay process-agnostic: no Electron, DOM-only, or Node-only
   imports there.
 
-### Chrome extensions
+### Extension compatibility (future work)
 
-This is a large compatibility surface. The rule is: emulate Chrome semantics,
-not just the happy path.
+Chrome extension support is **not part of `master` yet**; it is being developed
+on the `feat/browser-extensions` branch. On `master`, do not assume these exist:
 
-- `src/main/extensions/extensions.ts` installs and loads extensions.
-- `src/main/extensions/api/` implements emulated `chrome.*` namespaces. Each
-  namespace registers handlers through `registerExtensionApiHandler` and is
-  listed in `src/main/extensions/api/index.ts`.
-- `src/shared/extensionApi.ts` describes the API schema (events, methods,
-  fallbacks) used by the shim. Keep it in sync with the main handlers.
-- `src/preload/extensionCompat.ts` installs the `chrome` object, routes calls to
-  main, reconnects persistent ports, and provides fallbacks.
-- Site access is gated by `src/main/extensions/siteAccess.ts`. The default is
-  `click`, so an extension may not have access to the current page's URL.
-  Existing tabs must still resolve through `tabs.get`/`getCurrent`/`getSelected`;
-  redact `url`, `pendingUrl`, `title`, and `favIconUrl` when access is denied
-  rather than returning `null`. Returning `null` for an existing tab breaks real
-  extensions.
-- `chrome.storage` must emit both the namespace event
-  (`chrome.storage.onChanged`) and the per-area events
-  (`chrome.storage.local.onChanged`, `.sync`, `.session`, `.managed`). Extensions
-  such as Bitwarden subscribe to the per-area event.
-- Long-lived `runtime.connect` ports can reconnect after a service-worker
-  restart. The reconnect proxy in `extensionCompat.ts` covers known Bitwarden
-  port names; add new names deliberately and queue messages while disconnected.
-- Extension pages are untrusted relative to the browser: browser-management IPC
-  is unavailable to them by design.
+- `src/main/extensions/`
+- `src/shared/extensionApi.ts`
+- `src/preload/extensionCompat.ts` or `src/preload/extensionPanel.ts`
+- `tests/e2e/extensions.spec.ts`, `tests/e2e/fixtures/extensions/`, or the
+  `liveExtensionPage()` E2E helper
+
+When that work lands, extend this document with its invariants rather than
+building on files that are absent here.
 
 ## Conventions
 
@@ -194,8 +174,9 @@ not just the happy path.
 1. Add the channel to `IpcChannels` in `src/shared/ipc-channels.ts` (the allowlist
    updates automatically).
 2. Add request/response types to `src/shared/types.ts` if needed.
-3. Register a `handleBrowser(...)` handler in `src/main/ipc/register.ts`.
-   Validate every argument and resolve the profile from the sender.
+3. Register an `ipcMain.handle(IpcChannels.YourChannel, ...)` handler in
+   `registerIpcHandlers()` in `src/main/ipc/register.ts`. Resolve the profile
+   with `profileFor(event)` and validate every argument inside the handler.
 4. Expose a narrow method in `src/preload/index.ts`.
 5. Wire the renderer store/component to the preload method.
 6. Add an E2E test when behavior is user-visible.
@@ -211,21 +192,6 @@ not just the happy path.
 4. Add UI in the settings page.
 5. Cover it with an E2E test if it is user-visible.
 
-### Add or fix a `chrome.*` API
-
-1. Add the namespace shape (events, methods, fallbacks) to
-   `src/shared/extensionApi.ts`.
-2. Implement the handler in `src/main/extensions/api/<namespace>.ts`, register it
-   in `registerExtensionApis()`, and declare required permissions where relevant.
-3. If the shim needs custom routing, event shaping, or native bridging, update
-   `src/preload/extensionCompat.ts` or the relevant `src/main/extensions/*`
-   bridge.
-4. Match Chrome's semantics: callback and promise forms, event payloads, error
-   behavior, and tab/window scoping. Prefer compatibility over internal
-   convenience.
-5. Add a focused E2E fixture under `tests/e2e/fixtures/extensions/` when
-   possible.
-
 ### Write E2E tests
 
 - Use the `test`/`expect` fixtures from `tests/e2e/fixtures.ts`. They manage a
@@ -233,8 +199,6 @@ not just the happy path.
 - Navigate through `voyager.navigate(...)` or the chrome page; use
   `pollUntil`/Playwright expectations instead of fixed sleeps.
 - Do not hardcode server ports; `tests/e2e/helpers/server.ts` assigns them.
-- For extension pages, use `liveExtensionPage()` because Playwright keeps stale
-  page handles after a `WebContentsView` is destroyed.
 - Tests run in parallel on CI Linux. Avoid ordering assumptions, OS-specific
   paths, and shared mutable files.
 
@@ -288,12 +252,7 @@ CI expects:
   renderer.
 - Validate IPC senders, arguments, URLs, and file paths in the main process.
   Renderer checks are UX only.
-- Extension API permission checks live in
-  `src/main/extensions/api/permissions.ts`; do not bypass them for convenience.
-- Native messaging is restricted to manifests that declare `nativeMessaging`
-  and have an explicit grant. Keep the lifecycle/stale-callback guards intact.
-- Treat extension content, web content, downloaded CRX files, and theme files as
-  untrusted input.
+- Treat web content and imported files (for example themes) as untrusted input.
 
 ## Known gotchas
 
@@ -310,8 +269,6 @@ CI expects:
   `~/Library/Application Support/voyager`.
 - Linux CI runs headless under `xvfb`; window-geometry and focus assumptions can
   differ from local macOS.
-- In extension code, "site access denied" means page fields are hidden, not that
-  the tab does not exist.
 
 ## Where to start reading
 
@@ -323,14 +280,6 @@ For a typical browser change:
 4. The relevant main subsystem under `src/main/`
 5. The renderer store/component under `src/renderer/src/`
 
-For an extension compatibility change:
-
-1. `src/shared/extensionApi.ts`
-2. `src/main/extensions/api/index.ts` and the namespace handler
-3. `src/preload/extensionCompat.ts`
-4. `src/main/extensions/siteAccess.ts`, `tabProjection.ts`, and `tabEvents.ts`
-5. `tests/e2e/extensions.spec.ts` and `tests/e2e/fixtures/extensions/`
-
 ## Definition of done
 
 A change is ready when it:
@@ -338,5 +287,5 @@ A change is ready when it:
 - Solves the stated problem without unrelated churn.
 - Preserves Electron security settings and permission gating.
 - Passes typecheck, lint, unit tests, build, and relevant E2E tests.
-- Includes tests for user-visible behavior and Chrome-compatibility fixes.
+- Includes tests for user-visible behavior.
 - Has a clear Conventional Commit message and an accurate PR description.
