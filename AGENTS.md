@@ -8,6 +8,10 @@ Human contributors should start with [CONTRIBUTING.md](./CONTRIBUTING.md) for
 setup, testing, and style guidance; this file focuses on repository-specific
 context for agents.
 
+Some agent harnesses, such as Claude Code, look for a `CLAUDE.md` file. In this
+repository `CLAUDE.md` is a symlink to `AGENTS.md`, so the guidance is identical.
+If your harness read `CLAUDE.md`, you are in the right place.
+
 ## What this project is
 
 Voyager is a desktop web browser built with Electron. The main process owns the
