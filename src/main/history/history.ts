@@ -13,6 +13,15 @@ type HistoryStore = ReturnType<typeof storesFor>['history']
  * a dropped and recreated profile from inheriting the deleted profile's cache.
  */
 const snapshots = new WeakMap<HistoryStore, HistoryState>()
+const historyVersions = new Map<string, number>()
+
+function bumpHistoryVersion(profileId: string): void {
+  historyVersions.set(profileId, (historyVersions.get(profileId) ?? 0) + 1)
+}
+
+export function getHistoryVersion(profileId: string): number {
+  return historyVersions.get(profileId) ?? 0
+}
 
 function rememberHistory(store: HistoryStore, entries: HistoryEntry[]): HistoryState {
   const state: HistoryState = { entries }
@@ -73,6 +82,7 @@ export function recordVisit(
       insertNewestFirst(entries, existing)
     }
     store.set('entries', entries)
+    bumpHistoryVersion(profileId)
     return existing
   }
 
@@ -92,6 +102,7 @@ export function recordVisit(
     insertNewestFirst(entries, entry)
     store.set('entries', entries)
   }
+  bumpHistoryVersion(profileId)
   return entry
 }
 
@@ -99,14 +110,21 @@ export function removeHistory(profileId: string, id: string): void {
   const store = storesFor(profileId).history
   const entries = historySnapshot(profileId).entries
   const next = entries.filter((item) => item.id !== id)
+  if (next.length === entries.length) return
   store.set('entries', next)
   rememberHistory(store, next)
+  bumpHistoryVersion(profileId)
 }
 
 export function clearHistory(profileId: string): void {
   const store = storesFor(profileId).history
+  if (historySnapshot(profileId).entries.length === 0) {
+    store.set('entries', [])
+    return
+  }
   store.set('entries', [])
   rememberHistory(store, [])
+  bumpHistoryVersion(profileId)
 }
 
 export function updateHistoryTitle(profileId: string, url: string, title: string): boolean {
@@ -118,6 +136,7 @@ export function updateHistoryTitle(profileId: string, url: string, title: string
   if (!existing || existing.title === nextTitle) return false
   existing.title = nextTitle
   store.set('entries', entries)
+  bumpHistoryVersion(profileId)
   return true
 }
 

@@ -2,11 +2,18 @@ import { BrowserWindow, type Session } from 'electron'
 import { permissionOriginForUrl } from '../../shared/permissions'
 import { getSettings } from '../store'
 import { storesFor } from '../store'
+import { getHistoryVersion } from '../history/history'
 
 const MAX_TOP_SITES = 5
 const PRELOAD_TIMEOUT_MS = 15_000
 
+const topSitesCache = new Map<string, { version: number; urls: string[] }>()
+
 function topSiteUrls(profileId: string): string[] {
+  const version = getHistoryVersion(profileId)
+  const cached = topSitesCache.get(profileId)
+  if (cached && cached.version === version) return cached.urls
+
   const entries = storesFor(profileId).history.get('entries') ?? []
   const byOrigin = new Map<string, { url: string; score: number; visitedAt: number }>()
   for (const entry of entries) {
@@ -24,10 +31,12 @@ function topSiteUrls(profileId: string): string[] {
       byOrigin.set(origin, { url: origin + '/', score, visitedAt })
     }
   }
-  return [...byOrigin.values()]
+  const urls = [...byOrigin.values()]
     .sort((a, b) => b.score - a.score || b.visitedAt - a.visitedAt)
     .slice(0, MAX_TOP_SITES)
     .map((item) => item.url)
+  topSitesCache.set(profileId, { version, urls })
+  return urls
 }
 
 async function resolveHosts(ses: Session, urls: string[]): Promise<void> {

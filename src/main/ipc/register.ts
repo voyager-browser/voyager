@@ -87,9 +87,11 @@ import {
   enabledCustomFilterLists,
   enabledFilterLists,
   importCustomFilterFile,
+  isContentBlockingEnabled,
   normalizeCustomFilterUrl,
   primeContentBlocking,
   removeCustomFilterFile,
+  setContentBlockingEnabled,
   setContentBlockingExceptions,
   setContentBlockingSiteEnabled,
   setFilterListStatusListener,
@@ -201,7 +203,7 @@ function userPreferences(profileId: string): UserPreferences {
     })(),
     restoreSession: getSettings(profileId, 'restoreSession', false) === true,
     verticalTabs: getSettings(profileId, 'verticalTabs', false) === true,
-    contentBlocking: (getSettings(profileId, 'contentBlocking', false) as boolean) === true,
+    contentBlocking: isContentBlockingEnabled(profileId),
     builtinFilterList: builtinFilterListEnabled(profileId),
     filterLists: enabledFilterLists(profileId),
     customFilterLists: enabledCustomFilterLists(profileId),
@@ -448,6 +450,7 @@ export function registerIpcHandlers(context: IpcContext): void {
           throw new Error('Expected a boolean for setting: contentBlocking')
         }
         setSettings(profileId, key, value)
+        setContentBlockingEnabled(profileId, value)
         if (value) {
           primeContentBlocking(profileId)
           syncContentBlocking(profileId)
