@@ -5,6 +5,7 @@ import { getSettings, storesFor } from '../store'
 
 const trackedSessions = new WeakSet<Session>()
 const activeItems = new Map<string, ElectronDownloadItem>()
+const suppressedDownloadIds = new Set<string>()
 
 export function currentDownloadsState(profileId: string): DownloadsState {
   const items = storesFor(profileId).downloads.get('items')
@@ -27,7 +28,27 @@ export function upsertDownload(profileId: string, item: DownloadItem): void {
 }
 
 export function clearDownloads(profileId: string): void {
-  storesFor(profileId).downloads.set('items', [])
+  const store = storesFor(profileId).downloads
+  // Suppress in-progress items so late Electron events cannot resurrect them.
+  for (const item of store.get('items')) {
+    if (item.state === 'progressing') suppressedDownloadIds.add(item.id)
+  }
+  // Cancel and detach any active downloads owned by this profile.
+  for (const [id, ownerProfileId] of [...activeDownloadProfiles]) {
+    if (ownerProfileId !== profileId) continue
+    suppressedDownloadIds.add(id)
+    const active = activeItems.get(id)
+    if (active) {
+      try {
+        active.cancel()
+      } catch {
+        // Item may already be finishing; the suppressed id prevents resurrection.
+      }
+    }
+    activeItems.delete(id)
+    activeDownloadProfiles.delete(id)
+  }
+  store.set('items', [])
 }
 
 export function publishDownloads(
@@ -53,6 +74,18 @@ function updatePaused(id: string, paused: boolean): void {
 
 /** Remember which profile owns each active download for pause/resume. */
 const activeDownloadProfiles = new Map<string, string>()
+
+/** @internal test-only */
+export function __resetDownloadsForTest(): void {
+  activeItems.clear()
+  activeDownloadProfiles.clear()
+  suppressedDownloadIds.clear()
+}
+
+/** @internal test-only */
+export function __getDownloadsTestState() {
+  return { activeItems, activeDownloadProfiles, suppressedDownloadIds }
+}
 
 function profileForActiveItem(id: string): string | undefined {
   return activeDownloadProfiles.get(id)
@@ -83,7 +116,14 @@ export function cancelDownload(id: string): boolean {
 
 export function removeDownload(profileId: string, id: string): boolean {
   const item = activeItems.get(id)
-  if (item) item.cancel()
+  if (item) {
+    suppressedDownloadIds.add(id)
+    try {
+      item.cancel()
+    } catch {
+      // Item may already be finishing; the suppressed id prevents resurrection.
+    }
+  }
   activeItems.delete(id)
   activeDownloadProfiles.delete(id)
   const store = storesFor(profileId).downloads
@@ -152,6 +192,7 @@ export function attachDownloadsTracking(
     broadcast(currentDownloadsState(profileId))
 
     item.on('updated', () => {
+      if (suppressedDownloadIds.has(id)) return
       upsertDownload(profileId, {
         id,
         url: item.getURL(),
@@ -170,6 +211,10 @@ export function attachDownloadsTracking(
     item.on('done', (_doneEvent, state) => {
       activeItems.delete(id)
       activeDownloadProfiles.delete(id)
+      if (suppressedDownloadIds.has(id)) {
+        suppressedDownloadIds.delete(id)
+        return
+      }
       upsertDownload(profileId, {
         id,
         url: item.getURL(),
