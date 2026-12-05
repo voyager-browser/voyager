@@ -7,11 +7,12 @@ import type { BrowserState } from '../../shared/types'
 import type { ExtensionTab } from '../../shared/extensionTabs'
 import type {
   ExtensionTabActiveInfo,
+  ExtensionTabAttachInfo,
   ExtensionTabChangeInfo,
+  ExtensionTabDetachInfo,
   ExtensionTabHighlightInfo,
   ExtensionTabMoveInfo,
   ExtensionTabRemoveInfo,
-  ExtensionTabWindowInfo,
   ExtensionTabZoomChangeInfo,
   ExtensionTabsEventName
 } from '../../shared/extensionTabEvents'
@@ -197,19 +198,21 @@ export function publishExtensionTabState(
     }
 
     if (older.windowId !== tab.windowId) {
-      const detach: ExtensionTabWindowInfo = {
-        windowId: older.windowId,
-        position: older.index
+      const detach: ExtensionTabDetachInfo = {
+        oldWindowId: older.windowId,
+        oldPosition: older.index
       }
-      const attach: ExtensionTabWindowInfo = { windowId: tab.windowId, position: tab.index }
+      const attach: ExtensionTabAttachInfo = {
+        newWindowId: tab.windowId,
+        newPosition: tab.index
+      }
       emitTabsEvent(profileId, 'onDetached', [tab.id, detach])
       emitTabsEvent(profileId, 'onAttached', [tab.id, attach])
     } else if (older.index !== tab.index) {
       const info: ExtensionTabMoveInfo = {
         windowId: tab.windowId,
-        oldWindowId: older.windowId,
-        index: tab.index,
-        oldIndex: older.index
+        fromIndex: older.index,
+        toIndex: tab.index
       }
       emitTabsEvent(profileId, 'onMoved', [tab.id, info])
     }

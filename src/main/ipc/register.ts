@@ -1127,8 +1127,16 @@ export function registerIpcHandlers(context: IpcContext): void {
       }
 
       switch (call.operation) {
-        case 'query':
-          return queryExtensionTabs(entries, call.queryInfo, owner).map(asExtensionTab)
+        case 'query': {
+          const matched = queryExtensionTabs(allEntries, call.queryInfo, owner)
+          return matched
+            .filter((entry) => {
+              // URL/title filters can reveal hidden tabs; only apply them to accessible tabs.
+              if (call.queryInfo?.url === undefined && call.queryInfo?.title === undefined) return true
+              return canAccess(entry)
+            })
+            .map(visibleTab)
+        }
         case 'get': {
           const entry = findVisibleTab(call.tabId)
           return entry ? visibleTab(entry) : null
@@ -1253,11 +1261,11 @@ export function registerIpcHandlers(context: IpcContext): void {
             if (entry.tab.pinned) destination.tabs.pinToggle(newInternalId)
             emitTabsEvent(context.profileId, 'onDetached', [
               entry.webContentsId,
-              { windowId: entry.window.window.id, position: oldIndex }
+              { oldWindowId: entry.window.window.id, oldPosition: oldIndex }
             ])
             emitTabsEvent(context.profileId, 'onAttached', [
               newTabId,
-              { windowId: destination.window.id, position: insertion }
+              { newWindowId: destination.window.id, newPosition: insertion }
             ])
             entry.window.tabs.close(entry.internalId)
             if (newEntry) moved.push(refreshed(newEntry))

@@ -120,7 +120,8 @@ export function attachExtensionWebNavigation(ses: Session, profileId: string): v
     })
     contents.on('did-navigate', (_navigateEvent, url) => emit('onCommitted', url))
     contents.on('dom-ready', () => emit('onDOMContentLoaded', contents.getURL()))
-    contents.on('did-navigate-in-page', (_navigateEvent, url) => {
+    contents.on('did-navigate-in-page', (_navigateEvent, url, _isInPlace, isMainFrame) => {
+      if (typeof isMainFrame === 'boolean' && !isMainFrame) return
       emit('onHistoryStateUpdated', url)
     })
     contents.on('did-finish-load', () => emit('onCompleted', contents.getURL()))

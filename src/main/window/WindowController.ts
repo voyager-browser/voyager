@@ -170,6 +170,12 @@ export class WindowController {
     // timer must not re-enter the window while it is closing.
     this.window.on('close', () => this.cancelLayoutSettle())
     this.window.on('closed', () => {
+      // Emit final tab removals so extension listeners do not keep stale tabs.
+      publishExtensionTabState(this.profileId, this, {
+        tabs: [],
+        activeTabId: null,
+        splitTabId: null
+      })
       this.disposed = true
       this.cancelLayoutSettle()
       this.cancelExtensionPanelBlur()

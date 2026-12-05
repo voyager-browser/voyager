@@ -3,6 +3,7 @@ import { createWindow } from '../../window/createWindow'
 import type { WindowController } from '../../window/WindowController'
 import { activeWindow, allWindows, onActiveWindowChange } from '../../window/windowRegistry'
 import { asExtensionTab, entriesForWindow } from '../tabProjection'
+import { extensionCanAccessSite } from '../siteAccess'
 import { broadcastExtensionApiEvent } from './events'
 import { registerExtensionApiHandler } from './registry'
 import { getApiSetting, setApiSetting } from './storage'
@@ -96,10 +97,29 @@ function windowState(controller: WindowController): WindowState {
   return 'normal'
 }
 
-function asChromeWindow(profileId: string, controller: WindowController): ChromeWindow {
+function visibleWindowTab(
+  profileId: string,
+  extensionId: string | undefined,
+  entry: ReturnType<typeof entriesForWindow>[number],
+  windowId: number
+): ExtensionTab {
+  const tab = { ...asExtensionTab(entry), windowId }
+  if (extensionId && extensionCanAccessSite(profileId, extensionId, entry.tab.url)) return tab
+  delete tab.url
+  delete tab.pendingUrl
+  delete tab.title
+  delete tab.favIconUrl
+  return tab
+}
+
+function asChromeWindow(
+  profileId: string,
+  controller: WindowController,
+  options: { populate?: boolean; extensionId?: string } = {}
+): ChromeWindow {
   const id = chromeWindowId(profileId, controller)
   const bounds = controller.window.getBounds()
-  return {
+  const window: ChromeWindow = {
     id,
     focused: activeWindow() === controller,
     incognito: controller.isIncognito,
@@ -111,11 +131,14 @@ function asChromeWindow(profileId: string, controller: WindowController): Chrome
     width: bounds.width,
     height: bounds.height,
     bounds: { left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height },
-    tabs: entriesForWindow(controller, controller.tabs.snapshot()).map((entry) => ({
-      ...asExtensionTab(entry),
-      windowId: id
-    }))
+    tabs: []
   }
+  if (options.populate) {
+    window.tabs = entriesForWindow(controller, controller.tabs.snapshot()).map((entry) =>
+      visibleWindowTab(profileId, options.extensionId, entry, id)
+    )
+  }
+  return window
 }
 
 function emit(profileId: string, event: string, args: unknown[]): void {
@@ -143,7 +166,9 @@ function discover(controller: WindowController): void {
   }
   if (discovered.has(controller)) return
   discovered.add(controller)
-  emit(controller.profile, 'onCreated', [asChromeWindow(controller.profile, controller)])
+  emit(controller.profile, 'onCreated', [
+    asChromeWindow(controller.profile, controller, { populate: true })
+  ])
 }
 
 function discoverAll(): void {
@@ -233,11 +258,16 @@ export function registerWindows(): void {
       const profileId = context.profileId
       discoverAll()
 
+      const populate = (value: unknown): boolean => record(value).populate === true
+
       if (method === 'get') {
         const id = resolveWindowId(profileId, args[0])
         const controller = id === null ? null : controllerForId(profileId, id)
         if (!controller) throw new Error('Window not found')
-        return asChromeWindow(profileId, controller)
+        return asChromeWindow(profileId, controller, {
+          populate: populate(args[1]),
+          extensionId: context.extensionId
+        })
       }
 
       if (method === 'getAll') {
@@ -249,11 +279,19 @@ export function registerWindows(): void {
         ) {
           return []
         }
-        return profileWindows(profileId).map((controller) => asChromeWindow(profileId, controller))
+        return profileWindows(profileId).map((controller) =>
+          asChromeWindow(profileId, controller, {
+            populate: populate(args[0]),
+            extensionId: context.extensionId
+          })
+        )
       }
 
       if (method === 'getCurrent' || method === 'getLastFocused') {
-        return asChromeWindow(profileId, currentWindow(profileId))
+        return asChromeWindow(profileId, currentWindow(profileId), {
+          populate: populate(args[0]),
+          extensionId: context.extensionId
+        })
       }
 
       if (method === 'create') {
@@ -284,7 +322,10 @@ export function registerWindows(): void {
         if (hasBounds(options)) applyBounds(controller, options)
         if (options.focused === false) controller.window.blur()
         discover(controller)
-        return asChromeWindow(profileId, controller)
+        return asChromeWindow(profileId, controller, {
+          populate: true,
+          extensionId: context.extensionId
+        })
       }
 
       if (method === 'update') {
@@ -312,7 +353,10 @@ export function registerWindows(): void {
         if (typeof patch.state === 'string') applyState(controller, patch.state)
         if (typeof patch.alwaysOnTop === 'boolean') native.setAlwaysOnTop(patch.alwaysOnTop)
         if (hasBounds(patch)) applyBounds(controller, patch)
-        return asChromeWindow(profileId, controller)
+        return asChromeWindow(profileId, controller, {
+          populate: true,
+          extensionId: context.extensionId
+        })
       }
 
       if (method === 'remove') {

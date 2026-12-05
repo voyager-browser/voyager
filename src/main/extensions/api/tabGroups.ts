@@ -187,10 +187,10 @@ function reconcile(profileId: string): ReconciledGroups {
       }
       byId.set(groupId, group)
       kept.push(group)
+      if (!group.tabIds.includes(entry.webContentsId)) group.tabIds.push(entry.webContentsId)
       created.push(chromeGroup(group, live))
       changed = true
-    }
-    if (!group.tabIds.includes(entry.webContentsId)) {
+    } else if (!group.tabIds.includes(entry.webContentsId)) {
       group.tabIds.push(entry.webContentsId)
       changed = true
     }

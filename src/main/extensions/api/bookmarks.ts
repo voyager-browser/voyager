@@ -48,25 +48,23 @@ const parentChromeId = (parentId: string | null): string =>
 function childrenOf(state: BookmarksState, parentId: string | null): ChromeNode[] {
   const folders = state.folders
     .filter((folder) => folder.parentId === parentId)
-    .map((folder, index) => ({
+    .map((folder) => ({
       id: encodeId('folder', folder.id),
       title: folder.title,
       dateAdded: folder.createdAt,
       parentId: parentChromeId(parentId),
-      index,
       children: childrenOf(state, folder.id)
     }))
   const items = state.items
     .filter((item) => (item.folderId ?? null) === parentId)
-    .map((item, index) => ({
+    .map((item) => ({
       id: encodeId('bookmark', item.id),
       title: item.title,
       url: item.url,
       dateAdded: item.createdAt,
-      parentId: parentChromeId(parentId),
-      index
+      parentId: parentChromeId(parentId)
     }))
-  return [...folders, ...items]
+  return [...folders, ...items].map((node, index) => ({ ...node, index }))
 }
 
 function rootNode(state: BookmarksState, id: string, title: string): ChromeNode {

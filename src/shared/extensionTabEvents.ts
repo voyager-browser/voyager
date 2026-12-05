@@ -50,15 +50,20 @@ export interface ExtensionTabRemoveInfo {
 /** Details carried by `chrome.tabs.onMoved`. */
 export interface ExtensionTabMoveInfo {
   windowId: number
-  oldWindowId: number
-  index: number
-  oldIndex: number
+  fromIndex: number
+  toIndex: number
 }
 
-/** Details carried by `chrome.tabs.onAttached` and `onDetached`. */
-export interface ExtensionTabWindowInfo {
-  windowId: number
-  position: number
+/** Details carried by `chrome.tabs.onAttached`. */
+export interface ExtensionTabAttachInfo {
+  newWindowId: number
+  newPosition: number
+}
+
+/** Details carried by `chrome.tabs.onDetached`. */
+export interface ExtensionTabDetachInfo {
+  oldWindowId: number
+  oldPosition: number
 }
 
 /** Details carried by `chrome.tabs.onHighlighted`. */
