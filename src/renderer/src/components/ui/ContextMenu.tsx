@@ -129,7 +129,16 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps): React.J
   useEffect(() => {
     const close = (): void => onClose()
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') {
+        const menuEl = menuRef.current
+        const hasTopDialog = Array.from(
+          document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')
+        ).some((dialog) => !menuEl || !dialog.contains(menuEl))
+        if (hasTopDialog) return
+        event.preventDefault()
+        event.stopPropagation()
+        onClose()
+      }
     }
     // Defer installing the dismiss listeners until the gesture that opened
     // the menu has finished propagating; otherwise this same mousedown /
@@ -137,14 +146,16 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps): React.J
     const frame = window.setTimeout(() => {
       window.addEventListener('mousedown', close)
       window.addEventListener('blur', close)
-      window.addEventListener('keydown', onKeyDown)
+      // Capture so the global shortcut handler sees the prevented Escape
+      // before it dispatches browser.stop for the active page.
+      window.addEventListener('keydown', onKeyDown, true)
       window.addEventListener('scroll', close, true)
     })
     return () => {
       window.clearTimeout(frame)
       window.removeEventListener('mousedown', close)
       window.removeEventListener('blur', close)
-      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keydown', onKeyDown, true)
       window.removeEventListener('scroll', close, true)
     }
   }, [onClose])
