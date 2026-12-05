@@ -16,7 +16,7 @@ import { createWindow, createIncognitoWindow } from './window/createWindow'
 import { findLaunchUrl } from './launch/urlArgument'
 import { queuePendingUrls, takePendingUrls } from './launch/pendingUrls'
 import { DEFAULT_PROFILE_ID } from '../shared/profiles'
-import { lastProfileId } from './profiles/profiles'
+import { lastProfileId, listProfiles } from './profiles/profiles'
 import { ensureProfileSession } from './profiles/session'
 
 app.setName('Voyager')
@@ -110,25 +110,46 @@ app.whenReady().then(async (): Promise<void> => {
   // always prepared even when the app starts in a named profile.
   ensureProfileSession(DEFAULT_PROFILE_ID)
   const startupProfileId = lastProfileId()
-  ensureProfileSession(startupProfileId)
 
   const startupUrls = takePendingUrls()
   const initialUrl = startupUrls[0]
-  const restoreSession = getSettings(startupProfileId, 'restoreSession', false) === true
-  const savedWindows =
-    !getSettings(startupProfileId, 'incognito', false) && restoreSession
-      ? readSessionWindows(storesFor(startupProfileId).session.snapshot)
-      : []
 
-  const windowsToRestore = savedWindows.length > 0 ? savedWindows : [null]
+  const profiles = listProfiles()
+  const profileIds = [
+    startupProfileId,
+    ...profiles.map((profile) => profile.id).filter((id) => id !== startupProfileId)
+  ]
+
+  const windowsToRestore: Array<{
+    profileId: string
+    snapshot: ReturnType<typeof readSessionWindows>[number] | null
+  }> = []
+
+  for (const profileId of profileIds) {
+    ensureProfileSession(profileId)
+    const restoreSession = getSettings(profileId, 'restoreSession', false) === true
+    const incognito = getSettings(profileId, 'incognito', false) === true
+    const savedWindows =
+      !incognito && restoreSession ? readSessionWindows(storesFor(profileId).session.snapshot) : []
+    for (const snapshot of savedWindows) {
+      windowsToRestore.push({ profileId, snapshot })
+    }
+  }
+
+  if (windowsToRestore.length === 0) {
+    windowsToRestore.push({ profileId: startupProfileId, snapshot: null })
+  }
+
   const restoredControllers: WindowController[] = []
+  const primaryWindow = (): WindowController | null =>
+    restoredControllers.find((candidate) => !candidate.window.isDestroyed()) ?? activeWindow()
 
-  for (const [index, snapshot] of windowsToRestore.entries()) {
+  for (const [index, entry] of windowsToRestore.entries()) {
     const window = new WindowController({
-      profileId: startupProfileId,
-      incognito: getSettings(startupProfileId, 'incognito', false) === true,
-      windowSessionId: snapshot?.id,
-      restoreSnapshot: snapshot
+      profileId: entry.profileId,
+      incognito: getSettings(entry.profileId, 'incognito', false) === true,
+      windowSessionId: entry.snapshot?.id ?? undefined,
+      restoreSnapshot: entry.snapshot ?? undefined
     })
     if (index === 0) controller = window
     registerWindow(window)
@@ -144,16 +165,25 @@ app.whenReady().then(async (): Promise<void> => {
   autoUpdater.checkForUpdatesAndNotify()
 
   // Show the first window first so command-line URLs attach to it.
-  await restoredControllers[0].show(initialUrl)
+  const firstWindow = primaryWindow() ?? restoredControllers[0]
+  await firstWindow.show(initialUrl)
   for (const window of restoredControllers.slice(1)) {
-    await window.show()
+    if (!window.window.isDestroyed()) await window.show()
   }
   // Extra command-line URLs open as tabs in the primary window.
-  for (const url of startupUrls.slice(1)) restoredControllers[0].openUrl(url)
+  for (const url of startupUrls.slice(1)) {
+    const target = primaryWindow()
+    if (target) target.openUrl(url)
+    else queuePendingUrls([url])
+  }
   starting = false
   // Links delivered during startup were queued rather than opened against a
   // half-initialized window; open them now, in arrival order.
-  for (const url of takePendingUrls()) restoredControllers[0].openUrl(url)
+  for (const url of takePendingUrls()) {
+    const target = primaryWindow()
+    if (target) target.openUrl(url)
+    else queuePendingUrls([url])
+  }
 })
 
 app.on('activate', () => {
