@@ -66,6 +66,13 @@ export function HistoryPanel({
     }
   }, [clearPrompt])
 
+  useEffect(() => {
+    if (!open) {
+      setQuery('')
+      setConfirmClear(false)
+    }
+  }, [open])
+
   useOverlaySignal(open)
 
   const results = useMemo(() => searchHistory(entries, query), [entries, query])
