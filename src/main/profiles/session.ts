@@ -30,6 +30,22 @@ export function sessionForProfile(profileId: string): Session {
   return partition ? session.fromPartition(partition) : session.defaultSession
 }
 
+/** All active Electron sessions that apply this profile's policies. */
+export function sessionsForProfile(profileId: string): Session[] {
+  const result: Session[] = [sessionForProfile(profileId)]
+  const seen = new Set<Session>(result)
+  for (const window of allWindows()) {
+    if (window.profile !== profileId || !window.isIncognito) continue
+    const partition = window.partition
+    if (!partition) continue
+    const ses = session.fromPartition(partition)
+    if (seen.has(ses)) continue
+    seen.add(ses)
+    result.push(ses)
+  }
+  return result
+}
+
 /** Send a profile-scoped event to that profile's windows and settings page. */
 export function broadcastToProfile(profileId: string, channel: string, payload?: unknown): void {
   for (const window of allWindows()) {
