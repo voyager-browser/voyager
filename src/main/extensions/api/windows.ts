@@ -1,7 +1,7 @@
 import type { ExtensionTab } from '../../../shared/extensionTabs'
 import { createWindow } from '../../window/createWindow'
 import type { WindowController } from '../../window/WindowController'
-import { activeWindow, allWindows, onActiveWindowChange } from '../../window/windowRegistry'
+import { activeWindow, allWindows, onActiveWindowChange, windowForAnyWebContents } from '../../window/windowRegistry'
 import { asExtensionTab, entriesForWindow } from '../tabProjection'
 import { extensionCanAccessSite } from '../siteAccess'
 import { broadcastExtensionApiEvent } from './events'
@@ -369,7 +369,12 @@ export function registerWindows(): void {
 
       if (method === 'remove') {
         const id = resolveWindowId(profileId, args[0])
-        const controller = id === null ? null : controllerForId(profileId, id)
+        let controller = id === null ? null : controllerForId(profileId, id)
+        if (!controller) {
+          const sender = context.event && 'sender' in context.event ? context.event.sender : undefined
+          const owner = windowForAnyWebContents(sender)
+          if (owner && owner.profile === profileId) controller = owner
+        }
         if (!controller) throw new Error('Window not found')
         discover(controller)
         controller.window.close()
