@@ -51,8 +51,9 @@ jobs:
         run: npm run build
 
       - name: Package
-        run: npx electron-builder --${{ matrix.platform }} --publish never
+        shell: bash
         env:
+          PLATFORM: ${{ matrix.platform }}
           # macOS only. electron-builder reads CSC_LINK / CSC_KEY_PASSWORD and
           # imports the p12 into its own temporary keychain, so no runner
           # keychain setup is needed. The APPLE_* values are for notarization
@@ -63,6 +64,7 @@ jobs:
           APPLE_ID: ${{ matrix.platform == 'mac' && secrets.APPLE_ID || '' }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ matrix.platform == 'mac' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
           APPLE_TEAM_ID: ${{ matrix.platform == 'mac' && secrets.APPLE_TEAM_ID || '' }}
+        run: npx electron-builder --$PLATFORM --publish never
 
       - name: Upload installers and updater metadata
         uses: actions/upload-artifact@v7
