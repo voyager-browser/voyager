@@ -103,7 +103,9 @@ export class WindowController {
       title: options.title ?? withDevSuffix(this.incognito ? 'Incognito - Voyager' : 'Voyager'),
       backgroundColor: this.incognito ? '#101018' : '#1a1b22',
       ...(this.popup
-        ? {}
+        ? process.platform === 'darwin'
+          ? { titleBarStyle: 'default' as const }
+          : { frame: true as const }
         : process.platform === 'darwin'
           ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 8, y: 13 } }
           : process.platform === 'win32'
