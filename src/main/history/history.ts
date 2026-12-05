@@ -13,6 +13,7 @@ type HistoryStore = ReturnType<typeof storesFor>['history']
  * a dropped and recreated profile from inheriting the deleted profile's cache.
  */
 const snapshots = new WeakMap<HistoryStore, HistoryState>()
+const urlIndexes = new WeakMap<HistoryStore, Map<string, HistoryEntry>>()
 const historyVersions = new Map<string, number>()
 
 function bumpHistoryVersion(profileId: string): void {
@@ -26,7 +27,18 @@ export function getHistoryVersion(profileId: string): number {
 function rememberHistory(store: HistoryStore, entries: HistoryEntry[]): HistoryState {
   const state: HistoryState = { entries }
   snapshots.set(store, state)
+  urlIndexes.set(store, new Map(entries.map((entry) => [entry.url, entry])))
   return state
+}
+
+function urlIndexFor(profileId: string): Map<string, HistoryEntry> {
+  const store = storesFor(profileId).history
+  let index = urlIndexes.get(store)
+  if (!index) {
+    historySnapshot(profileId)
+    index = urlIndexes.get(store) ?? new Map<string, HistoryEntry>()
+  }
+  return index
 }
 
 function insertNewestFirst(entries: HistoryEntry[], entry: HistoryEntry): void {
@@ -66,19 +78,22 @@ export function recordVisit(
   const entries = historySnapshot(profileId).entries
   const url = input.url
   const title = input.title || url
-  const index = entries.findIndex((item) => item.url === url)
+  const indexMap = urlIndexFor(profileId)
+  const existing = indexMap.get(url)
 
-  if (index !== -1) {
-    const existing = entries[index]
+  if (existing) {
+    const idx = entries.indexOf(existing)
     existing.visitCount += 1
     existing.visitedAt = Date.now()
     existing.title = title
-    if (index > 0) {
-      entries.splice(index, 1)
+    if (idx > 0) {
+      entries.splice(idx, 1)
       insertNewestFirst(entries, existing)
-    } else if (entries.length > 1 && existing.visitedAt < entries[1].visitedAt) {
+    } else if (idx === 0 && entries.length > 1 && existing.visitedAt < entries[1].visitedAt) {
       // Clock moved backward or a future timestamp exists ahead; keep order valid.
       entries.splice(0, 1)
+      insertNewestFirst(entries, existing)
+    } else if (idx < 0) {
       insertNewestFirst(entries, existing)
     }
     store.set('entries', entries)
@@ -93,11 +108,11 @@ export function recordVisit(
     visitedAt: Date.now(),
     visitCount: 1
   }
+  indexMap.set(entry.url, entry)
   // Insert by timestamp so out-of-order clocks do not corrupt the cached sort.
   if (entries.length === 0 || entry.visitedAt >= entries[0].visitedAt) {
-    const next = [entry, ...entries]
-    store.set('entries', next)
-    rememberHistory(store, next)
+    entries.unshift(entry)
+    store.set('entries', entries)
   } else {
     insertNewestFirst(entries, entry)
     store.set('entries', entries)
@@ -131,11 +146,11 @@ export function updateHistoryTitle(profileId: string, url: string, title: string
   const nextTitle = title.trim()
   if (!url || !nextTitle) return false
   const store = storesFor(profileId).history
-  const entries = historySnapshot(profileId).entries
-  const existing = entries.find((entry) => entry.url === url)
+  historySnapshot(profileId)
+  const existing = urlIndexFor(profileId).get(url)
   if (!existing || existing.title === nextTitle) return false
   existing.title = nextTitle
-  store.set('entries', entries)
+  store.set('entries', historySnapshot(profileId).entries)
   bumpHistoryVersion(profileId)
   return true
 }
