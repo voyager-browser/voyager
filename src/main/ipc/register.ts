@@ -751,7 +751,12 @@ export function registerIpcHandlers(context: IpcContext): void {
 
   const publishPermissions = (profileId: string): SitePermissionsState => {
     const state = currentSitePermissions(profileId)
-    sendToProfile(profileId, IpcChannels.PermissionsStateChanged, state)
+    for (const window of allWindows()) {
+      if (window.profile === profileId && !window.isIncognito) {
+        window.sendToChrome(IpcChannels.PermissionsStateChanged, state)
+      }
+    }
+    sendToSettingsWindow(profileId, IpcChannels.PermissionsStateChanged, state)
     return state
   }
 
@@ -815,12 +820,23 @@ export function registerIpcHandlers(context: IpcContext): void {
 
   ipcMain.handle(
     IpcChannels.PermissionsRespond,
-    (_event, id: string, choice: PermissionRequestChoice) => {
+    (event, id: string, choice: PermissionRequestChoice) => {
       if (typeof id !== 'string' || !isPermissionRequestChoice(choice)) {
         throw new Error('Invalid permission response')
       }
       const result = respondToPermissionRequest(id, choice)
-      if (result.changed && result.profileId) publishPermissions(result.profileId)
+      if (result.changed && result.profileId) {
+        publishPermissions(result.profileId)
+      } else if (result.changed) {
+        const win = windowForAnyWebContents((event as any)?.sender)
+        if (win?.isIncognito && win.partition) {
+          const ses = session.fromPartition(win.partition)
+          win.sendToChrome(
+            IpcChannels.PermissionsStateChanged,
+            currentSitePermissionsForSession(ses)
+          )
+        }
+      }
       return result.handled
     }
   )
