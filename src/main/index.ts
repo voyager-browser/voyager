@@ -136,8 +136,11 @@ app.whenReady().then(async (): Promise<void> => {
     }
   }
 
-  if (windowsToRestore.length === 0) {
-    windowsToRestore.push({ profileId: startupProfileId, snapshot: null })
+  const hasStartupProfileWindow = windowsToRestore.some(
+    (entry) => entry.profileId === startupProfileId
+  )
+  if (windowsToRestore.length === 0 || (startupUrls.length > 0 && !hasStartupProfileWindow)) {
+    windowsToRestore.unshift({ profileId: startupProfileId, snapshot: null })
   }
 
   const restoredControllers: WindowController[] = []
