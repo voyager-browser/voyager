@@ -1,5 +1,5 @@
 import { Bookmark, Download, ExternalLink, Plus, QrCode, VenetianMask } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useActiveTab, useBrowserStore } from '../state/browserStore'
 import { useUiStore } from '../state/uiStore'
 import { useOverlaySignal } from '../lib/overlay'
@@ -39,12 +39,17 @@ export function MainMenu({ anchor, onClose }: MainMenuProps): React.JSX.Element 
   const profile = useBrowserStore((state) => state.profile)
   const incognito = useBrowserStore((state) => state.incognito)
   const activeTab = useActiveTab()
+  const menuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (anchor === null) return
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
-        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+        const menuEl = menuRef.current
+        const hasTopDialog = Array.from(
+          document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')
+        ).some((dialog) => !menuEl || !dialog.contains(menuEl))
+        if (hasTopDialog) return
         event.preventDefault()
         event.stopPropagation()
         onClose()
@@ -71,6 +76,7 @@ export function MainMenu({ anchor, onClose }: MainMenuProps): React.JSX.Element 
   return (
     <div className="fixed inset-0 z-40" onMouseDown={onClose}>
       <div
+        ref={menuRef}
         role="menu"
         aria-label="Browser menu"
         className="no-drag absolute flex w-[280px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl shadow-black/20"
