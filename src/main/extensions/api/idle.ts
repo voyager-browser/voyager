@@ -152,7 +152,17 @@ export function registerIdle(): void {
         return undefined
       }
 
-      if (method === 'getState' || method === 'queryState') return state.status
+      if (method === 'getState' || method === 'queryState') {
+        const raw = args[0]
+        const seconds = typeof raw === 'number' ? raw : Number.parseFloat(String(raw ?? ''))
+        const intervalMs = Number.isFinite(seconds)
+          ? Math.max(MIN_INTERVAL_SECONDS, Math.floor(seconds)) * 1000
+          : state.intervalMs
+        if (state.status === 'locked') return 'locked'
+        refresh(context.profileId, state)
+        if ((state.status as IdleStateName) === 'locked') return 'locked'
+        return Date.now() - state.lastInputAt >= intervalMs ? 'idle' : 'active'
+      }
 
       throw new Error(`chrome.idle.${method} is not supported.`)
     }

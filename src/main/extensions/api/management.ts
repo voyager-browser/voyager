@@ -397,6 +397,10 @@ function launchUrl(context: ExtensionApiContext, args: unknown[]): void {
 export function registerManagement(): void {
   registerExtensionApiHandler(PATH, {
     permissions: {
+      get: ['management'],
+      getAll: ['management'],
+      getPermissionWarningsById: ['management'],
+      getPermissionWarningsByManifest: ['management'],
       setEnabled: ['management'],
       uninstallSelf: ['management'],
       launchUrl: ['management']

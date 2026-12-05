@@ -40,7 +40,10 @@ const record = (value: unknown): Record<string, unknown> =>
 
 function windowsFor(profileId: string): WindowController[] {
   return allWindows().filter(
-    (controller) => controller.profile === profileId && !controller.window.isDestroyed()
+    (controller) =>
+      controller.profile === profileId &&
+      !controller.window.isDestroyed() &&
+      !controller.isIncognito
   )
 }
 

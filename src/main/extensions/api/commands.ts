@@ -15,6 +15,7 @@ interface CommandBinding {
 }
 
 const bindings = new Map<string, CommandBinding>()
+const bindingKey = (profileId: string, accelerator: string): string => `${profileId}\u0000${accelerator}`
 const RESERVED = new Set([
   '_execute_action',
   '_execute_browser_action',
@@ -84,7 +85,7 @@ export function refreshCommandShortcuts(ses: Session, profileId: string): void {
       const shortcut = platformKey(spec)
       if (!shortcut) continue
       const accelerator = chromeKeyToAccelerator(shortcut)
-      desired.set(accelerator, {
+      desired.set(bindingKey(profileId, accelerator), {
         profileId,
         extensionId: extension.id,
         name,
@@ -93,24 +94,34 @@ export function refreshCommandShortcuts(ses: Session, profileId: string): void {
     }
   }
 
-  for (const [accelerator, binding] of bindings) {
-    if (desired.get(accelerator)?.extensionId !== binding.extensionId) {
-      unregister(binding)
-      bindings.delete(accelerator)
-    }
+  for (const [key, binding] of bindings) {
+    if (binding.profileId !== profileId) continue
+    const next = desired.get(key)
+    if (next?.extensionId === binding.extensionId && next?.name === binding.name) continue
+    unregister(binding)
+    bindings.delete(key)
   }
 
-  for (const [accelerator, binding] of desired) {
-    if (bindings.has(accelerator)) continue
+  for (const [key, binding] of desired) {
+    if (bindings.has(key)) continue
+    const acceleratorOwned = [...bindings.values()].some(
+      (existing) => existing.accelerator === binding.accelerator
+    )
+    if (acceleratorOwned) continue
     try {
-      const registered = globalShortcut.register(accelerator, () => {
+      const registered = globalShortcut.register(binding.accelerator, () => {
         broadcastExtensionApiEvent(
           binding.profileId,
-          { path: ['commands'], event: 'onCommand', args: [binding.name] },
+          {
+            path: ['commands'],
+            event: 'onCommand',
+            args: [binding.name],
+            extensionId: binding.extensionId
+          },
           undefined
         )
       })
-      if (registered) bindings.set(accelerator, binding)
+      if (registered) bindings.set(key, binding)
     } catch {
       // The app may not be ready or another owner may hold the accelerator.
     }

@@ -107,10 +107,17 @@ export function attachExtensionLifecycleEvents(ses: Session, profileId: string):
     const previous = getApiSetting<string | null>(profileId, versionKey(extension.id), null)
     const alreadyInstalled = isInstalledPath(profileId, extension.path)
     if (!alreadyInstalled) {
+      const details = { reason: 'install' as const, id: extension.id }
       broadcastExtensionApiEvent(profileId, {
         path: [PATH],
         event: 'onInstalled',
-        args: [{ id: extension.id, reason: 'install' }],
+        args: [details],
+        extensionId: extension.id
+      })
+      broadcastExtensionApiEvent(profileId, {
+        path: ['runtime'],
+        event: 'onInstalled',
+        args: [details],
         extensionId: extension.id
       })
     } else if (previous && previous !== extension.version) {
@@ -118,6 +125,12 @@ export function attachExtensionLifecycleEvents(ses: Session, profileId: string):
         path: [PATH],
         event: 'onUpdateAvailable',
         args: [{ version: extension.version }],
+        extensionId: extension.id
+      })
+      broadcastExtensionApiEvent(profileId, {
+        path: ['runtime'],
+        event: 'onInstalled',
+        args: [{ reason: 'update', previousVersion: previous, id: extension.id }],
         extensionId: extension.id
       })
     }

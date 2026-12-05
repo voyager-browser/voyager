@@ -37,10 +37,10 @@ const publicAlarm = (alarm: AlarmRecord): Record<string, unknown> => ({
   ...(alarm.periodInMinutes === undefined ? {} : { periodInMinutes: alarm.periodInMinutes })
 })
 
-function emitAlarm(profileId: string, alarm: AlarmRecord): void {
+function emitAlarm(profileId: string, extensionId: string, alarm: AlarmRecord): void {
   broadcastExtensionApiEvent(
     profileId,
-    { path: ['alarms'], event: 'onAlarm', args: [publicAlarm(alarm)] },
+    { path: ['alarms'], event: 'onAlarm', args: [publicAlarm(alarm)], extensionId },
     'alarms'
   )
 }
@@ -63,7 +63,7 @@ function schedule(profileId: string, extensionId: string, alarm: AlarmRecord): v
       delete store[alarm.name]
       saveStore(profileId, extensionId, store)
     }
-    emitAlarm(profileId, current)
+    emitAlarm(profileId, extensionId, current)
   }, delay)
   timers.set(key, timer)
 }
@@ -73,9 +73,17 @@ export function restoreAlarms(): void {
   for (const profile of listProfiles()) {
     for (const key of listApiSettingKeys(profile.id, 'alarms:')) {
       const extensionId = key.slice('alarms:'.length)
-      for (const alarm of Object.values(readStore(profile.id, extensionId))) {
+      const store = readStore(profile.id, extensionId)
+      let changed = false
+      for (const alarm of Object.values(store)) {
+        if (alarm.persistAcrossSessions === false) {
+          delete store[alarm.name]
+          changed = true
+          continue
+        }
         schedule(profile.id, extensionId, alarm)
       }
+      if (changed) saveStore(profile.id, extensionId, store)
     }
   }
 }
@@ -89,8 +97,7 @@ export function registerAlarms(): void {
 
       if (method === 'create') {
         const name = typeof args[0] === 'string' ? args[0] : ''
-        if (!name) throw new Error('An alarm name is required')
-        const info = record(args[1])
+        const info = record(typeof args[0] === 'string' ? args[1] : args[0])
         const now = Date.now()
         const when = typeof info.when === 'number' ? info.when : undefined
         const delay =

@@ -15,6 +15,7 @@ import { getApiSetting, setApiSetting } from './storage'
 const attached = new WeakSet<Session>()
 const pending = new Map<string, { profileId: string; id: number; url: string }>()
 const itemIds = new WeakMap<ElectronDownloadItem, number>()
+const pendingNumericByUrl = new Map<string, number>()
 
 type IdMap = Record<string, number>
 
@@ -41,7 +42,19 @@ function numericId(profileId: string, internalId: string, allocate = false): num
 }
 
 function internalIdFor(profileId: string, id: number): string | undefined {
-  return Object.entries(idMap(profileId)).find(([, value]) => value === id)?.[0]
+  const mapped = Object.entries(idMap(profileId)).find(([, value]) => value === id)?.[0]
+  if (mapped) return mapped
+  for (const item of currentDownloadsState(profileId).items) {
+    const pendingId = pendingNumericByUrl.get(`${profileId}\u0000${item.url}`)
+    if (pendingId === id) {
+      const map = idMap(profileId)
+      map[item.id] = id
+      setApiSetting(profileId, idKey(profileId), map)
+      pendingNumericByUrl.delete(`${profileId}\u0000${item.url}`)
+      return item.id
+    }
+  }
+  return undefined
 }
 
 /** Electron has no stable download id, so correlate with the app's tracked item. */
@@ -58,6 +71,9 @@ function assignItemId(profileId: string, item: ElectronDownloadItem, preferred?:
       const map = idMap(profileId)
       map[internal.id] = id
       setApiSetting(profileId, idKey(profileId), map)
+      pendingNumericByUrl.delete(`${profileId}\u0000${item.getURL()}`)
+    } else {
+      pendingNumericByUrl.set(`${profileId}\u0000${item.getURL()}`, id)
     }
   } else if (internal) {
     id = numericId(profileId, internal.id, true) ?? 0

@@ -13,7 +13,25 @@ const record = (value: unknown): Record<string, unknown> =>
 
 const keyFor = (area: AreaName, extensionId: string): string => `storage:${area}:${extensionId}`
 
+const sessionStores = new Map<string, Record<string, unknown>>()
+const sessionStoreKey = (profileId: string, extensionId: string): string =>
+  `${profileId}\u0000${extensionId}`
+const readSessionStore = (profileId: string, extensionId: string): Record<string, unknown> => ({
+  ...(sessionStores.get(sessionStoreKey(profileId, extensionId)) ?? {})
+})
+const writeSessionStore = (
+  profileId: string,
+  extensionId: string,
+  value: Record<string, unknown>
+): void => {
+  sessionStores.set(sessionStoreKey(profileId, extensionId), value)
+}
+const clearSessionStore = (profileId: string, extensionId: string): void => {
+  sessionStores.delete(sessionStoreKey(profileId, extensionId))
+}
+
 function readArea(context: ExtensionApiContext, area: AreaName): Record<string, unknown> {
+  if (area === 'session') return readSessionStore(context.profileId, context.extensionId)
   const stored = getApiSetting<Record<string, unknown>>(
     context.profileId,
     keyFor(area, context.extensionId),
@@ -85,8 +103,13 @@ export function registerStorageApi(): void {
       invoke(context, method, args): unknown {
         const stored = readArea(context, area)
         const writable = area !== 'managed'
-        const save = (next: Record<string, unknown>): void =>
+        const save = (next: Record<string, unknown>): void => {
+          if (area === 'session') {
+            writeSessionStore(context.profileId, context.extensionId, next)
+            return
+          }
           setApiSetting(context.profileId, keyFor(area, context.extensionId), next)
+        }
         const defaults = record(args[args.length - 1])
 
         if (method === 'get') {
@@ -104,12 +127,22 @@ export function registerStorageApi(): void {
           const input = record(args[0])
           const changes: Record<string, { oldValue?: unknown; newValue?: unknown }> = {}
           for (const [key, value] of Object.entries(input)) {
-            changes[key] = { oldValue: stored[key], newValue: value }
-            if (value === undefined) delete stored[key]
-            else stored[key] = value
+            const had = Object.prototype.hasOwnProperty.call(stored, key)
+            const oldValue = stored[key]
+            if (value === undefined) {
+              if (!had) continue
+              delete stored[key]
+              changes[key] = { oldValue }
+              continue
+            }
+            if (had && Object.is(oldValue, value)) continue
+            stored[key] = value
+            changes[key] = had ? { oldValue, newValue: value } : { newValue: value }
           }
-          save(stored)
-          emitChanges(context, area, changes)
+          if (Object.keys(changes).length > 0) {
+            save(stored)
+            emitChanges(context, area, changes)
+          }
           return undefined
         }
         if (method === 'remove') {
@@ -127,7 +160,8 @@ export function registerStorageApi(): void {
         if (method === 'clear') {
           const changes: Record<string, { oldValue?: unknown }> = {}
           for (const [key, value] of Object.entries(stored)) changes[key] = { oldValue: value }
-          deleteApiSetting(context.profileId, keyFor(area, context.extensionId))
+          if (area === 'session') clearSessionStore(context.profileId, context.extensionId)
+          else deleteApiSetting(context.profileId, keyFor(area, context.extensionId))
           emitChanges(context, area, changes)
           return undefined
         }

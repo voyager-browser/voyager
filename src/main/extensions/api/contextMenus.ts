@@ -48,16 +48,24 @@ function writeItems(profileId: string, extensionId: string, items: MenuItemRecor
 function normalizeItem(
   id: string,
   input: Record<string, unknown>,
-  parentId?: string
+  options: { defaults?: boolean; parentId?: string } = {}
 ): MenuItemRecord {
+  const defaults = options.defaults === true
   const typeValue = input.type
   const type =
     typeValue === 'checkbox' || typeValue === 'radio' || typeValue === 'separator'
       ? typeValue
-      : 'normal'
+      : defaults
+        ? 'normal'
+        : undefined
+  const parentId =
+    typeof input.parentId === 'string' || typeof input.parentId === 'number'
+      ? String(input.parentId)
+      : options.parentId
+
   return {
     id,
-    type,
+    ...(type === undefined ? {} : { type }),
     ...(typeof input.title === 'string' ? { title: input.title } : {}),
     ...(Array.isArray(input.contexts)
       ? { contexts: input.contexts.filter((value): value is string => typeof value === 'string') }
@@ -242,12 +250,16 @@ export function registerContextMenus(): void {
       const save = (): void => writeItems(context.profileId, context.extensionId, items)
 
       if (method === 'create') {
-        const provided =
-          typeof args[0] === 'string' || typeof args[0] === 'number' ? String(args[0]) : ''
         const properties = record(typeof args[0] === 'object' ? args[0] : args[1])
+        const provided =
+          typeof args[0] === 'string' || typeof args[0] === 'number'
+            ? String(args[0])
+            : typeof properties.id === 'string' || typeof properties.id === 'number'
+              ? String(properties.id)
+              : ''
         const id = provided || `${Date.now()}-${(nextId += 1)}`
         if (items.some((item) => item.id === id)) throw new Error(`Menu item ${id} already exists`)
-        items.push(normalizeItem(id, properties))
+        items.push(normalizeItem(id, properties, { defaults: true }))
         save()
         return id
       }
@@ -255,7 +267,7 @@ export function registerContextMenus(): void {
         const id = String(args[0] ?? '')
         const item = items.find((candidate) => candidate.id === id)
         if (!item) throw new Error(`Menu item ${id} was not found`)
-        const patch = normalizeItem(id, record(args[1]), item.parentId)
+        const patch = normalizeItem(id, record(args[1]), { parentId: item.parentId })
         Object.assign(item, patch, { id })
         save()
         return undefined

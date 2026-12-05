@@ -147,6 +147,10 @@ function normalizeRule(value: unknown): DnrRule | null {
   }
 }
 
+const sessionRuleStores = new Map<string, DnrRule[]>()
+const sessionRuleStoreKey = (profileId: string, extensionId: string): string =>
+  `${profileId}\u0000${extensionId}`
+
 function readStore(profileId: string, extensionId: string): RuleStore {
   const stored = record(getApiSetting<unknown>(profileId, rulesKey(extensionId), {}))
   const rules = (value: unknown): DnrRule[] =>
@@ -155,13 +159,17 @@ function readStore(profileId: string, extensionId: string): RuleStore {
       : []
   return {
     dynamic: rules(stored.dynamic),
-    session: rules(stored.session),
+    session: [...(sessionRuleStores.get(sessionRuleStoreKey(profileId, extensionId)) ?? [])],
     disabledStaticRulesets: strings(stored.disabledStaticRulesets)
   }
 }
 
 function writeStore(profileId: string, extensionId: string, store: RuleStore): void {
-  setApiSetting(profileId, rulesKey(extensionId), store)
+  sessionRuleStores.set(sessionRuleStoreKey(profileId, extensionId), [...store.session])
+  setApiSetting(profileId, rulesKey(extensionId), {
+    dynamic: store.dynamic,
+    disabledStaticRulesets: store.disabledStaticRulesets
+  })
 }
 
 function staticRulesets(

@@ -1027,7 +1027,8 @@ const install = function install(): void {
             void chrome.runtime?.lastError
             if (current !== port || closed) return
             current = null
-            emit(disconnectListeners, proxy)
+            // Reconnect silently; emitting disconnect would make callers treat
+            // the proxy as dead even though it will reconnect.
             scheduleReconnect()
           })
           while (queued.length > 0) {
