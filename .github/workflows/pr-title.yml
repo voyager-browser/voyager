@@ -18,6 +18,9 @@ jobs:
     name: Validate PR title
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v6
+        if: github.event_name == 'merge_group'
+
       - name: Validate PR title
         if: github.event_name == 'pull_request'
         uses: amannn/action-semantic-pull-request@v6
@@ -47,22 +50,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          pr_numbers=$(printf '%s\n' "$HEAD_REF" | grep -oE 'pr-[0-9]+' | sed 's/pr-//' || true)
+          pr_numbers=$(node .github/scripts/pr-title.js extract "$HEAD_REF")
           if [ -z "$pr_numbers" ]; then
             echo "Could not extract PR number from merge group head ref: $HEAD_REF" >&2
             exit 1
           fi
           for pr_number in $pr_numbers; do
             title=$(gh pr view "$pr_number" --json title --jq '.title')
-            # Keep types in sync with @commitlint/config-conventional (commitlint.config.mjs).
-            node --input-type=commonjs -e '
-              const title = process.argv[1] || ""
-              const types = ["build", "chore", "ci", "docs", "feat", "fix", "perf", "refactor", "revert", "style", "test"]
-              const pattern = new RegExp(`^(${types.join("|")})(\\([^)]+\\))?!?: .+`)
-              if (!pattern.test(title)) {
-                console.error(`Invalid conventional commit title for PR #${process.argv[2]}: ${title}`)
-                process.exit(1)
-              }
-              console.log(`PR #${process.argv[2]} title is valid: ${title}`)
-            ' -- "$title" "$pr_number"
+            node .github/scripts/pr-title.js validate "$title" "$pr_number"
           done
