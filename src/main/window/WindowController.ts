@@ -484,10 +484,14 @@ export class WindowController {
     this.extensionPanel = null
     try {
       if (!this.window.isDestroyed()) this.window.contentView.removeChildView(view)
-    } catch {}
+    } catch {
+      // Window or view may already be torn down.
+    }
     try {
       if (!view.webContents.isDestroyed()) view.webContents.close()
-    } catch {}
+    } catch {
+      // WebContents may already be closed.
+    }
     for (const listener of [...this.extensionPanelClosedListeners]) listener(this)
   }
 
