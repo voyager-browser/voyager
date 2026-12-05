@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { webContents, type Session } from 'electron'
 import { join } from 'node:path'
-import { BUILTIN_BLOCKED_DOMAINS } from '../../shared/content-blocking'
+import { BUILTIN_BLOCKED_DOMAINS, isBlockedHostname } from '../../shared/content-blocking'
 import {
   DEFAULT_FILTER_LISTS,
   filterListFor,
@@ -38,13 +38,7 @@ function blockedSet(profileId: string): Set<string> {
 
 /** True when `hostname` is a blocked domain or a subdomain of one. */
 export function isBlockedHost(profileId: string, hostname: string): boolean {
-  const exact = blockedSet(profileId)
-  const host = hostname.toLowerCase().replace(/\.$/, '')
-  const labels = host.split('.')
-  for (let i = 0; i < labels.length; i += 1) {
-    if (exact.has(labels.slice(i).join('.'))) return true
-  }
-  return false
+  return isBlockedHostname(blockedSet(profileId), hostname)
 }
 
 interface RemoteBlocklistCacheEntry {
