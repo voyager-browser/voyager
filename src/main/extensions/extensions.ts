@@ -10,7 +10,7 @@ import type {
   ExtensionSiteAccess
 } from '../../shared/types'
 import { getSettings, setSettings } from '../store'
-import { installAccessForManifest } from './extensionPermissions'
+import { clearExtensionPermissionDecisions, installAccessForManifest } from './extensionPermissions'
 import { localizedManifestString } from './manifestI18n'
 import {
   downloadWebStoreCrx,
@@ -20,7 +20,7 @@ import {
   webStoreId
 } from './crx'
 import { removeIllegalExtensionFiles } from './illegalFiles'
-import { siteAccessRules } from './siteAccess'
+import { clearExtensionSiteAccess, siteAccessRules } from './siteAccess'
 import { forgetExtensionUpdateInfo, recordExtensionUpdateInfo } from './updateMetadata'
 
 const SETTINGS_KEY = 'installedExtensions'
@@ -332,7 +332,16 @@ export async function installExtension(
   const alreadyLoaded = ses.extensions
     .getAllExtensions()
     .some((extension) => isSamePath(extension.path, absolute))
-  if (!alreadyLoaded) await ses.extensions.loadExtension(absolute)
+  if (!alreadyLoaded) {
+    try {
+      await ses.extensions.loadExtension(absolute)
+    } catch (error) {
+      if (!alreadyInstalled && sourceIsFile && isManagedExtensionPath(absolute, profileId)) {
+        rmSync(absolute, { recursive: true, force: true })
+      }
+      throw error
+    }
+  }
   if (!alreadyInstalled) {
     persistPaths(profileId, [...paths, absolute])
     // Chrome pins a newly installed action beside the omnibox. Without this,
@@ -347,9 +356,9 @@ export async function installExtension(
     typeof manifest.update_url === 'string' && manifest.update_url.trim() !== ''
       ? manifest.update_url.trim()
       : undefined
-  // Only Voyager-owned downloads have update information; leave user-selected
-  // unpacked folders out of the update registry entirely.
-  if (options.storeId || manifestUpdateUrl) {
+  // Only Voyager-owned/managed installs have update information; leave
+  // user-selected unpacked folders out of the update registry entirely.
+  if (options.storeId || (manifestUpdateUrl && isManagedExtensionPath(absolute, profileId))) {
     recordExtensionUpdateInfo(profileId, absolute, {
       storeId: options.storeId,
       updateUrl: manifestUpdateUrl,
@@ -396,7 +405,16 @@ export function uninstallExtension(ses: Session, profileId: string, path: string
   const extension = ses.extensions
     .getAllExtensions()
     .find((candidate) => isSamePath(candidate.path, absolute))
-  if (extension) ses.extensions.removeExtension(extension.id)
+  if (extension) {
+    ses.extensions.removeExtension(extension.id)
+    clearExtensionPermissionDecisions(profileId, extension.id)
+    clearExtensionSiteAccess(profileId, extension.id)
+    setSettings(
+      profileId,
+      PINNED_KEY,
+      pinnedIds(profileId).filter((candidate) => candidate !== extension.id)
+    )
+  }
 
   const unpackedRoot = unpackedExtensionsRoot(profileId)
   if (absolute.startsWith(unpackedRoot + sep)) {

@@ -113,6 +113,13 @@ export function recordExtensionPermissionDecision(
   setSettings(profileId, DECISIONS_KEY, decisions)
 }
 
+export function clearExtensionPermissionDecisions(profileId: string, extensionId: string): void {
+  const decisions = allDecisions(profileId)
+  if (!(extensionId in decisions)) return
+  delete decisions[extensionId]
+  setSettings(profileId, DECISIONS_KEY, decisions)
+}
+
 /**
  * Grant permissions the extension already declares in its manifest and that
  * Voyager supports without user consent. Both MV2 and MV3 use these fields.

@@ -82,6 +82,16 @@ export function setExtensionSiteAccess(
   return rule
 }
 
+export function clearExtensionSiteAccess(profileId: string, extensionId: string): void {
+  const stored = getSettings<Record<string, StoredRule>>(profileId, SITE_ACCESS_KEY, {})
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored) || !(extensionId in stored)) {
+    return
+  }
+  const next: Record<string, StoredRule> = { ...stored }
+  delete next[extensionId]
+  setSettings(profileId, SITE_ACCESS_KEY, next)
+}
+
 /** Whether the extension may receive page data for `url`. */
 export function extensionCanAccessSite(
   profileId: string,
