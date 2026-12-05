@@ -17,7 +17,7 @@ existing patterns and comments as intentional unless you have evidence otherwise
 Authoritative versions live in `package.json`. Do not trust version numbers in
 prose (including this file) over the manifests.
 
-- Runtime: Node.js >= 22.12 (CI uses 22.12.0)
+- Runtime: Node.js >= 22.12 (CI uses 26.14.0)
 - Main process: TypeScript, Electron
 - Chrome UI: React, Zustand, Tailwind CSS
 - Build: electron-vite / Vite
@@ -124,8 +124,9 @@ Important main-process areas:
 - Stores are profile-scoped. The default profile uses the top-level userData
   directory for backwards compatibility; named profiles live under
   `userData/profiles/<id>`.
-- Incognito sessions are in-memory and must never read or write the owning
-  profile's persisted settings or autofill data.
+- Incognito sessions are in-memory but inherit the owning profile's proxy,
+  spellcheck, user agent, and content-blocking settings. Keep private browsing
+  state and autofill data separate from the owning profile's persisted data.
 - `sessionForProfile()` and `ensureProfileSession()` handle partitions and
   per-session integrations (permissions, proxy, user agent, extensions,
   content blocking).
