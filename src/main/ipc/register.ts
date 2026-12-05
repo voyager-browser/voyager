@@ -1218,7 +1218,6 @@ export function registerIpcHandlers(context: IpcContext): void {
       if (window.profile === id && !window.window.isDestroyed()) window.window.close()
     }
     await deleteProfile(id)
-    setLastProfileId(DEFAULT_PROFILE_ID)
     // A Settings window opened for the deleted profile must not keep reading or
     // writing that profile's stores. Reload it against the default profile
     // before sending the updated registry so its active id is accurate.
