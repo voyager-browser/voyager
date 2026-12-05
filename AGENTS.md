@@ -233,10 +233,9 @@ CI expects:
 - unit tests pass.
 - build succeeds.
 - Playwright E2E passes. CI retries once; a flaky failure is still worth fixing.
-- The PR title and every commit follow Conventional Commits:
-  `type(scope): summary`, with types such as `feat`, `fix`, `docs`, `refactor`,
-  `test`, `build`, `ci`, `chore`, `perf`, `style`, `revert`.
-  Husky/commitlint enforces commits locally.
+- The PR title and every commit follow Conventional Commits (see
+  [Commit messages](#commit-messages)). Husky/commitlint enforces commits
+  locally.
 - Socket Security reports no vulnerable dependencies.
 
 ## Git and PR workflow
@@ -253,6 +252,48 @@ CI expects:
   mention it in the PR.
 - Do not merge or modify `master` from an agent session; leave that to the
   maintainer.
+
+## Commit messages
+
+Format: `type(scope): summary`. Keep the summary imperative, lowercase, and
+under about 72 characters; do not end it with a period. The scope is optional
+but strongly preferred for anything narrower than a repository-wide change.
+Use kebab-case.
+
+Types:
+
+| Type       | Use for                                                 |
+| ---------- | ------------------------------------------------------- |
+| `feat`     | A user-visible feature                                  |
+| `fix`      | A bug fix                                               |
+| `docs`     | Documentation only                                      |
+| `refactor` | Code change that neither fixes a bug nor adds a feature |
+| `perf`     | Performance improvement                                 |
+| `test`     | Tests only                                              |
+| `build`    | Build system, bundling, or dependencies                 |
+| `ci`       | CI configuration and workflows                          |
+| `chore`    | Maintenance that does not fit the above                 |
+| `style`    | Formatting or whitespace only                           |
+| `revert`   | Reverting a previous commit                             |
+
+Scopes used in this repository:
+
+| Scope                                                                                     | Area                                            |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `tabs`, `window`, `menu`, `omnibox`, `split-view`, `shortcuts`                            | Browser chrome, windows, and tab behavior       |
+| `ui`, `settings`, `start`                                                                 | React renderer, settings page, and start page   |
+| `bookmarks`, `history`, `downloads`, `autofill`, `incognito`, `profiles`                  | Browsing data, private browsing, and profiles   |
+| `permissions`, `certificates`, `content-blocking`, `proxy`, `url`, `search`, `user-agent` | Networking, security, and navigation            |
+| `ipc`, `store`, `protocol`, `launch`                                                      | Main-process plumbing, persistence, and startup |
+| `build`, `release`, `workflows`, `manifest`, `deps`, `deps-dev`                           | Tooling, packaging, and dependency updates      |
+| `e2e`                                                                                     | Playwright tests and helpers                    |
+
+Match the scope to the subsystem or directory you touched. Use the same scope in
+the PR title as the primary commit. For a breaking change, add `!` after the
+type or scope (`feat(tabs)!: ...`) and explain it in a `BREAKING CHANGE:` footer.
+
+This cheatsheet is adapted from qoomon's Conventional Commits cheatsheet:
+<https://gist.github.com/qoomon/5dfcdf8eec66a051ecd85625518cfd13>.
 
 ## Security notes
 
