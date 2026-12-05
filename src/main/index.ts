@@ -112,7 +112,18 @@ app.whenReady().then(async (): Promise<void> => {
   })
   registerWindow(controller)
   createAppMenu()
-  autoUpdater.checkForUpdatesAndNotify()
+  autoUpdater.checkForUpdatesAndNotify().then(
+    (result) => {
+      console.log(
+        result?.updateInfo.version
+          ? `Auto-update check found version ${result.updateInfo.version}`
+          : 'Auto-update check completed'
+      )
+    },
+    (error: unknown) => {
+      console.error('Auto-update check failed:', error)
+    }
+  )
   controller.onDestroyed(() => {
     if (controller?.window.isDestroyed()) controller = null
   })
