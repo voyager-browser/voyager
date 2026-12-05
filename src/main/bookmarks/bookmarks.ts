@@ -25,6 +25,15 @@ type Broadcast = (state: BookmarksState, stateProfileId?: string) => void
 
 /** Internal clipboard is shared across profiles so bookmarks can be transferred. */
 let bookmarkClipboard: BookmarkClipboard | null = null
+const stateCache = new Map<string, BookmarksState>()
+
+function invalidateBookmarksState(profileId?: string): void {
+  if (profileId) {
+    stateCache.delete(profileId)
+    return
+  }
+  stateCache.clear()
+}
 
 function clipboardFor(_profileId: string): BookmarkClipboard | null {
   return bookmarkClipboard
@@ -32,6 +41,7 @@ function clipboardFor(_profileId: string): BookmarkClipboard | null {
 
 function setClipboard(_profileId: string, clipboard: BookmarkClipboard | null): void {
   bookmarkClipboard = clipboard
+  invalidateBookmarksState()
 }
 
 /** Exposed so the IPC layer can publish the global clipboard to every profile. */
@@ -88,15 +98,20 @@ function resolveBookmarksBarVisibility(profileId: string): boolean {
 }
 
 export function currentBookmarksState(profileId: string): BookmarksState {
-  return {
+  const cached = stateCache.get(profileId)
+  if (cached) return cached
+  const state = {
     items: normalizeItems(profileId),
     folders: storedFolders(profileId),
     barVisible: resolveBookmarksBarVisibility(profileId),
     clipboard: clipboardFor(profileId)
   }
+  stateCache.set(profileId, state)
+  return state
 }
 
 function publish(profileId: string, broadcast: Broadcast): BookmarksState {
+  invalidateBookmarksState(profileId)
   const state = currentBookmarksState(profileId)
   // The second argument lets a cross-profile operation send another profile's
   // state through the acting window's broadcast callback.
@@ -114,6 +129,7 @@ function revealBarIfNeeded(
   // view has been resized, so use the explicit flag to detect the transition.
   if (!added || getSettings(profileId, 'bookmarksBarVisible') === true) return
   setSettings(profileId, 'bookmarksBarVisible', true)
+  invalidateBookmarksState(profileId)
   setBarExtent?.(true)
 }
 
@@ -125,6 +141,7 @@ function hideBarIfEmpty(profileId: string, setBarExtent?: (visible: boolean) => 
   if (hasBarContent(profileId)) return
   if (getSettings(profileId, 'bookmarksBarVisible') === true) {
     setSettings(profileId, 'bookmarksBarVisible', false)
+    invalidateBookmarksState(profileId)
   }
   setBarExtent?.(false)
 }
