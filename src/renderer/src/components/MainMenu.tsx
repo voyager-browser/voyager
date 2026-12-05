@@ -1,4 +1,5 @@
 import { Bookmark, Download, ExternalLink, Plus, QrCode, VenetianMask } from 'lucide-react'
+import { useEffect } from 'react'
 import { useActiveTab, useBrowserStore } from '../state/browserStore'
 import { useUiStore } from '../state/uiStore'
 import { useOverlaySignal } from '../lib/overlay'
@@ -38,6 +39,21 @@ export function MainMenu({ anchor, onClose }: MainMenuProps): React.JSX.Element 
   const profile = useBrowserStore((state) => state.profile)
   const incognito = useBrowserStore((state) => state.incognito)
   const activeTab = useActiveTab()
+
+  useEffect(() => {
+    if (anchor === null) return
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        onClose()
+      }
+    }
+    // Capture so the global shortcut handler sees the prevented Escape
+    // before it dispatches browser.stop for the active page.
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [anchor, onClose])
 
   if (anchor === null) return null
 
