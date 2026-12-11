@@ -53,6 +53,7 @@ export function openSettingsWindow(target?: SettingsTarget, profileId?: string):
   const win = new BrowserWindow({
     width: 1100,
     height: 720,
+    show: process.env['VOYAGER_E2E'] !== '1',
     title: app.isPackaged ? 'Settings - Voyager' : 'Settings - Voyager (Dev)',
     backgroundColor: '#1a1b22',
     webPreferences: {

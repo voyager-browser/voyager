@@ -381,7 +381,7 @@ export class WindowController {
       await this.chrome.webContents.loadFile(join(__dirname, '../renderer/index.html'))
     }
     this.restoreSession(initialUrl)
-    this.window.show()
+    if (process.env['VOYAGER_E2E'] !== '1') this.window.show()
     this.settleLayout()
   }
 
