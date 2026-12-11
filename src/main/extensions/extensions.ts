@@ -380,15 +380,34 @@ export async function installExtensionFromStore(
   ses: Session,
   profileId: string,
   input: string,
-  options: { confirm?: ConfirmExtensionInstall } = {}
+  options: {
+    confirm?: ConfirmExtensionInstall
+    onProgress?: (
+      phase: 'downloading' | 'extracting' | 'installing',
+      progress: number | null
+    ) => void
+  } = {}
 ): Promise<ExtensionInfo[]> {
   const id = webStoreId(input)
-  const temporaryPath = await downloadWebStoreCrx(id)
+  const temporaryPath = await downloadWebStoreCrx(id, (receivedBytes, totalBytes) => {
+    if (!options.onProgress) return
+    if (totalBytes && totalBytes > 0) {
+      options.onProgress(
+        'downloading',
+        Math.max(1, Math.min(70, Math.round((receivedBytes / totalBytes) * 70)))
+      )
+    } else {
+      options.onProgress('downloading', null)
+    }
+  })
   try {
-    return await installExtension(ses, profileId, temporaryPath, {
+    options.onProgress?.('extracting', 80)
+    const state = await installExtension(ses, profileId, temporaryPath, {
       storeId: id,
       confirm: options.confirm
     })
+    options.onProgress?.('installing', 95)
+    return state
   } finally {
     rmSync(temporaryPath, { force: true })
   }

@@ -7,6 +7,13 @@ import { IpcChannels } from '../../shared/ipc-channels'
 import { matchShortcut, type BrowserAction } from '../../shared/keyboard'
 import type { BrowserState, NewTabRequest, TabState } from '../../shared/types'
 import { isNewTab, isVoyagerInternalUrl, startPageQuery, startPageUrl } from '../../shared/url'
+import { chromeWebStoreExtensionId } from '../../shared/chromeWebStore'
+import {
+  requestStoreInstallPrompt,
+  sendStoreInstallProgress
+} from '../extensions/storeInstallPrompt'
+import { installExtensionFromStore } from '../extensions/extensions'
+import { sessionForProfile } from '../profiles/session'
 import { currentHistoryState, recordVisit, updateHistoryTitle } from '../history/history'
 import {
   clearContentBlockingPage,
@@ -48,6 +55,7 @@ export class TabManager {
   private activeId: string | null = null
   private splitId: string | null = null
   private readonly closedTabs: { url: string; title: string }[] = []
+  private readonly promptedStoreInstalls = new Set<string>()
 
   constructor(
     private readonly window: WindowController,
@@ -92,6 +100,50 @@ export class TabManager {
       entry.favicon = VOYAGER_FAVICON
     } else if (entry.favicon === VOYAGER_FAVICON) {
       entry.favicon = null
+    }
+  }
+
+  private maybePromptStoreInstall(entry: TabEntry, url: string): void {
+    if (this.window.isIncognito) return
+    const extensionId = chromeWebStoreExtensionId(url)
+    if (!extensionId) return
+    const key = `${entry.id}:${url}`
+    if (this.promptedStoreInstalls.has(key)) return
+    this.promptedStoreInstalls.add(key)
+    requestStoreInstallPrompt(this.window, { tabId: entry.id, extensionId, url }, () => {
+      void this.installStoreExtension(entry.id, extensionId)
+    })
+  }
+
+  private async installStoreExtension(tabId: string, extensionId: string): Promise<void> {
+    const profileId = this.window.profile
+    const send = (
+      phase: 'downloading' | 'extracting' | 'installing' | 'done' | 'error',
+      progress: number | null,
+      message?: string
+    ): void => {
+      sendStoreInstallProgress(this.window, {
+        tabId,
+        extensionId,
+        phase,
+        progress,
+        ...(message ? { message } : {})
+      })
+    }
+    try {
+      send('downloading', 0)
+      const state = await installExtensionFromStore(
+        sessionForProfile(profileId),
+        profileId,
+        extensionId,
+        {
+          onProgress: (phase, progress) => send(phase, progress)
+        }
+      )
+      this.window.sendToChrome(IpcChannels.ExtensionsStateChanged, state)
+      send('done', 100)
+    } catch (error) {
+      send('error', null, error instanceof Error ? error.message : 'Extension install failed.')
     }
   }
 
@@ -648,6 +700,7 @@ export class TabManager {
       entry.url = url
       this.syncInternalFavicon(entry, url)
       trackContentBlockingPage(wc.id, this.window.profile, url)
+      this.maybePromptStoreInstall(entry, url)
       // Record history for main frame navigations to real pages.
       if (!isNewTab(url) && url.startsWith('http') && !this.window.isIncognito) {
         try {
@@ -666,6 +719,7 @@ export class TabManager {
         entry.url = url
         this.syncInternalFavicon(entry, url)
         trackContentBlockingPage(wc.id, this.window.profile, url)
+        this.maybePromptStoreInstall(entry, url)
         if (!isNewTab(url) && url.startsWith('http') && !this.window.isIncognito) {
           try {
             const profileId = this.window.profile

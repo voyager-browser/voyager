@@ -344,7 +344,10 @@ export function webStoreId(input: string): string {
 }
 
 /** Download a CRX from Google's update service and return its temporary path. */
-export async function downloadWebStoreCrx(id: string): Promise<string> {
+export async function downloadWebStoreCrx(
+  id: string,
+  onProgress?: (receivedBytes: number, totalBytes: number | null) => void
+): Promise<string> {
   // Google's update service answers 204 No Content when the request looks too
   // much like an old Chrome client. `installsource=ondemand` and a current
   // Chromium version are required to get the CRX redirect for Web Store ids.
@@ -365,7 +368,29 @@ export async function downloadWebStoreCrx(id: string): Promise<string> {
   if (!response.ok) {
     throw new Error(`The Chrome Web Store returned HTTP ${response.status} for ${id}.`)
   }
-  const file = Buffer.from(await response.arrayBuffer())
+  const totalHeader = response.headers.get('content-length')
+  const totalBytes = totalHeader && /^\d+$/.test(totalHeader) ? Number(totalHeader) : null
+  let file: Buffer
+  if (response.body && typeof response.body.getReader === 'function') {
+    const reader = response.body.getReader()
+    const chunks: Buffer[] = []
+    let received = 0
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (value) {
+        received += value.byteLength
+        if (received > MAX_DOWNLOAD_BYTES) {
+          throw new Error('The Chrome Web Store did not return a usable extension package.')
+        }
+        chunks.push(Buffer.from(value))
+        onProgress?.(received, totalBytes)
+      }
+    }
+    file = Buffer.concat(chunks)
+  } else {
+    file = Buffer.from(await response.arrayBuffer())
+  }
   if (file.length === 0 || file.length > MAX_DOWNLOAD_BYTES) {
     throw new Error('The Chrome Web Store did not return a usable extension package.')
   }

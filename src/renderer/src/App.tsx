@@ -9,6 +9,8 @@ import { HistoryPanel } from './components/HistoryPanel'
 import { NameWindowDialog } from './components/NameWindowDialog'
 import { ExtensionInstallPrompt } from './components/ExtensionInstallPrompt'
 import { ExtensionPermissionPrompt } from './components/ExtensionPermissionPrompt'
+import { ExtensionStoreInstallPrompt } from './components/ExtensionStoreInstallPrompt'
+import { ExtensionStoreInstallProgressOverlay } from './components/ExtensionStoreInstallProgress'
 import { PermissionPrompt } from './components/PermissionPrompt'
 import { PromptDialog } from './components/PromptDialog'
 import { QrCodeDialog } from './components/QrCodeDialog'
@@ -186,6 +188,8 @@ export default function App(): React.JSX.Element {
         </div>
       )}
       <TabSearchPalette />
+      <ExtensionStoreInstallPrompt />
+      <ExtensionStoreInstallProgressOverlay />
       <HistoryPanel
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}

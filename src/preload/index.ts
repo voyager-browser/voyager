@@ -23,6 +23,7 @@ import type {
   ExtensionInstallRequest,
   ExtensionPermissionChoice,
   ExtensionPermissionRequest,
+  ExtensionStoreInstallProgress,
   ExtensionUpdateResult,
   HistoryState,
   NativeMessagingHost,
@@ -125,6 +126,14 @@ const api = {
       subscribe<ExtensionInstallRequest>(IpcChannels.ExtensionInstallRequest, listener),
     respondInstall: (id: string, choice: ExtensionInstallChoice): Promise<boolean> =>
       ipcRenderer.invoke(IpcChannels.ExtensionInstallRespond, id, choice),
+    onStoreInstallPrompt: (
+      listener: (request: { id: string; tabId: string; extensionId: string; url: string }) => void
+    ): Unsubscribe => subscribe(IpcChannels.ExtensionStoreInstallPrompt, listener),
+    respondStoreInstall: (id: string, accepted: boolean): Promise<boolean> =>
+      ipcRenderer.invoke(IpcChannels.ExtensionStoreInstallRespond, id, accepted),
+    onStoreInstallProgress: (
+      listener: (progress: ExtensionStoreInstallProgress) => void
+    ): Unsubscribe => subscribe(IpcChannels.ExtensionStoreInstallProgress, listener),
     uninstall: (path: string): Promise<ExtensionInfo[]> =>
       ipcRenderer.invoke(IpcChannels.ExtensionsUninstall, path),
     checkUpdates: (): Promise<ExtensionUpdateResult[]> =>

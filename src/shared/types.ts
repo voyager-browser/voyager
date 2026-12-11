@@ -226,6 +226,22 @@ export interface ExtensionInstallRequest extends ExtensionInstallDetails {
   id: string
 }
 
+export interface ExtensionStoreInstallProgress {
+  tabId: string
+  extensionId: string
+  phase: 'downloading' | 'extracting' | 'installing' | 'done' | 'error'
+  progress: number | null
+  message?: string
+}
+
+export interface ExtensionStoreInstallProgress {
+  tabId: string
+  extensionId: string
+  phase: 'downloading' | 'extracting' | 'installing' | 'done' | 'error'
+  progress: number | null
+  message?: string
+}
+
 /** A native application that an extension is allowed to exchange messages with. */
 export interface NativeMessagingHost {
   name: string

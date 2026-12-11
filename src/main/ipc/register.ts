@@ -193,6 +193,7 @@ import {
   requestExtensionInstallConfirmation,
   respondToExtensionInstall
 } from '../extensions/installPrompt'
+import { respondToStoreInstallPrompt } from '../extensions/storeInstallPrompt'
 import {
   autoGrantDeclaredPermissions,
   declaredManifestKeys,
@@ -1132,7 +1133,8 @@ export function registerIpcHandlers(context: IpcContext): void {
           return matched
             .filter((entry) => {
               // URL/title filters can reveal hidden tabs; only apply them to accessible tabs.
-              if (call.queryInfo?.url === undefined && call.queryInfo?.title === undefined) return true
+              if (call.queryInfo?.url === undefined && call.queryInfo?.title === undefined)
+                return true
               return canAccess(entry)
             })
             .map(visibleTab)
@@ -2084,6 +2086,17 @@ export function registerIpcHandlers(context: IpcContext): void {
     }
     return respondToExtensionInstall(id, choice)
   })
+
+  handleBrowser(
+    IpcChannels.ExtensionStoreInstallRespond,
+    (_event, id: unknown, accepted: unknown) => {
+      if (typeof id !== 'string' || typeof accepted !== 'boolean') {
+        throw new Error('Invalid store install response')
+      }
+      // Resolve prompt first; actual install continues in the caller flow if accepted.
+      return respondToStoreInstallPrompt(id, accepted)
+    }
+  )
 
   handleBrowser(IpcChannels.ExtensionsUninstall, (event, path: unknown) => {
     if (typeof path !== 'string' || path.trim() === '') {
