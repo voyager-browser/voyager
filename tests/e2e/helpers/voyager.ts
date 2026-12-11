@@ -191,6 +191,9 @@ async function launchWithRetry(
 export async function launchVoyager(options: LaunchOptions): Promise<VoyagerApp> {
   if (options.seed) seedUserData(options.userDataDir, options.seed)
   mkdirSync(options.downloadDir, { recursive: true })
+  if (!process.env.CI) {
+    writeFileSync(join(options.userDataDir, '.e2e-hide-windows'), '')
+  }
 
   const env = {
     ...process.env,

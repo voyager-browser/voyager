@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, BaseWindow, WebContentsView, session, type WebContents } from 'electron'
 import { randomUUID } from 'node:crypto'
@@ -81,7 +82,7 @@ export class WindowController {
       height: 800,
       minWidth: 640,
       minHeight: 480,
-      show: !(process.env['VOYAGER_E2E'] === '1' && !process.env.CI),
+      show: !existsSync(join(app.getPath('userData'), '.e2e-hide-windows')),
       title: withDevSuffix(this.incognito ? 'Incognito - Voyager' : 'Voyager'),
       backgroundColor: this.incognito ? '#101018' : '#1a1b22',
       ...(process.platform === 'darwin'
@@ -381,7 +382,7 @@ export class WindowController {
       await this.chrome.webContents.loadFile(join(__dirname, '../renderer/index.html'))
     }
     this.restoreSession(initialUrl)
-    if (!(process.env['VOYAGER_E2E'] === '1' && !process.env.CI)) this.window.show()
+    if (!existsSync(join(app.getPath('userData'), '.e2e-hide-windows'))) this.window.show()
     this.settleLayout()
   }
 

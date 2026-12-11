@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, BrowserWindow, type WebContents } from 'electron'
 import { SETTINGS_URL } from '../../shared/constants'
@@ -53,7 +54,7 @@ export function openSettingsWindow(target?: SettingsTarget, profileId?: string):
   const win = new BrowserWindow({
     width: 1100,
     height: 720,
-    show: !(process.env['VOYAGER_E2E'] === '1' && !process.env.CI),
+    show: !existsSync(join(app.getPath('userData'), '.e2e-hide-windows')),
     title: app.isPackaged ? 'Settings - Voyager' : 'Settings - Voyager (Dev)',
     backgroundColor: '#1a1b22',
     webPreferences: {
