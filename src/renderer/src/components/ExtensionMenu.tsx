@@ -50,6 +50,9 @@ export function ExtensionMenu({ extensions }: ExtensionMenuProps): React.JSX.Ele
           )}
         </IconButton>
       ))}
+      {pinned.length > 0 && (
+        <span className="no-drag mx-1 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
+      )}
       <IconButton label="Extensions" onClick={showMenu}>
         <Puzzle className="h-4 w-4" />
       </IconButton>

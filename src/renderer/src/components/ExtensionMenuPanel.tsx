@@ -2,27 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Puzzle, X } from 'lucide-react'
 import type { ExtensionHostAccess, ExtensionInfo } from '../../../shared/types'
 
-const SECTIONS: Array<{
-  access: ExtensionHostAccess
-  title: string
-  description: string
-}> = [
-  {
-    access: 'full',
-    title: 'Full access',
-    description: 'These extensions can see and change information on this site.'
-  },
-  {
-    access: 'request',
-    title: 'Access requested',
-    description: 'To give an extension access to this site, click it.'
-  },
-  {
-    access: 'none',
-    title: 'No access needed',
-    description: "These extensions don't need to see and change information on this site."
-  }
-]
+const SECTIONS: ExtensionHostAccess[] = ['full', 'request', 'none']
 
 function PinToggle({
   extension,
@@ -49,11 +29,21 @@ function PinToggle({
           .catch(() => undefined)
       }}
     >
-      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true">
-        <path d="M16 3l5 5-2.1.8-3.1 3.1.4 3.4-1.7 1.7-3.2-3.2-4.4 4.4-.7-.7 4.4-4.4-3.2-3.2L8.7 10l3.4.4 3.1-3.1L16 3z" />
+      <svg
+        viewBox="0 0 24 24"
+        className="h-4 w-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 17v5" />
+        <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
       </svg>
       {extension.pinned && (
-        <span className="pointer-events-none absolute left-1 top-1/2 h-px w-5 -rotate-45 bg-accent" />
+        <span className="pointer-events-none absolute left-1 top-1/2 h-[2px] w-5 -translate-y-1/2 -rotate-45 rounded bg-accent" />
       )}
     </button>
   )
@@ -174,13 +164,9 @@ export function ExtensionMenuPanel(): React.JSX.Element {
         {ready && extensions.length === 0 && (
           <p className="px-2 py-4 text-sm text-muted">No extensions installed.</p>
         )}
-        {SECTIONS.filter((section) => grouped[section.access].length > 0).map((section) => (
-          <section key={section.access} className="mb-3 last:mb-0">
-            <h2 className="px-2 pt-1 text-xs font-semibold uppercase tracking-wide text-muted">
-              {section.title}
-            </h2>
-            <p className="px-2 pb-1 pt-0.5 text-xs text-muted">{section.description}</p>
-            {grouped[section.access].map((extension) => (
+        {SECTIONS.filter((access) => grouped[access].length > 0).map((access) => (
+          <section key={access} className="mb-3 last:mb-0">
+            {grouped[access].map((extension) => (
               <ExtensionRow key={extension.path} extension={extension} onChanged={setExtensions} />
             ))}
           </section>
