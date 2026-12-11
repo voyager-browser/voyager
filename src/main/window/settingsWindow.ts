@@ -54,7 +54,7 @@ export function openSettingsWindow(target?: SettingsTarget, profileId?: string):
   const win = new BrowserWindow({
     width: 1100,
     height: 720,
-    show: !existsSync(join(app.getPath('userData'), '.e2e-hide-windows')),
+    show: false,
     title: app.isPackaged ? 'Settings - Voyager' : 'Settings - Voyager (Dev)',
     backgroundColor: '#1a1b22',
     webPreferences: {
@@ -71,7 +71,15 @@ export function openSettingsWindow(target?: SettingsTarget, profileId?: string):
 
   settingsWindow = win
   settingsProfileId = targetProfile
-  void win.loadURL(url)
+  void win.loadURL(url).then(() => {
+    if (win.isDestroyed()) return
+    if (!(
+      process.env['VOYAGER_E2E'] === '1' &&
+      existsSync(join(app.getPath('userData'), '.e2e-hide-windows'))
+    )) {
+      win.show()
+    }
+  })
 }
 
 /** Profile targeted by the settings window that owns `webContents`. */

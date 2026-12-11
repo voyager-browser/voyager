@@ -82,7 +82,7 @@ export class WindowController {
       height: 800,
       minWidth: 640,
       minHeight: 480,
-      show: !existsSync(join(app.getPath('userData'), '.e2e-hide-windows')),
+      show: false,
       title: withDevSuffix(this.incognito ? 'Incognito - Voyager' : 'Voyager'),
       backgroundColor: this.incognito ? '#101018' : '#1a1b22',
       ...(process.platform === 'darwin'
@@ -382,7 +382,12 @@ export class WindowController {
       await this.chrome.webContents.loadFile(join(__dirname, '../renderer/index.html'))
     }
     this.restoreSession(initialUrl)
-    if (!existsSync(join(app.getPath('userData'), '.e2e-hide-windows'))) this.window.show()
+    if (!(
+      process.env['VOYAGER_E2E'] === '1' &&
+      existsSync(join(app.getPath('userData'), '.e2e-hide-windows'))
+    )) {
+      this.window.show()
+    }
     this.settleLayout()
   }
 
