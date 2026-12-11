@@ -196,10 +196,15 @@ export class TabManager {
 
   create(request: NewTabRequest = {}): string {
     const requestedUrl = request.url ?? DEFAULT_NEW_TAB_URL
-    const url = isNewTab(requestedUrl) ? this.startUrl() : requestedUrl
+    const isExtensionsPage = requestedUrl.startsWith(EXTENSIONS_URL)
+    const url = isNewTab(requestedUrl)
+      ? this.startUrl()
+      : isExtensionsPage
+        ? this.extensionsUrl()
+        : requestedUrl
     // Trusted internal management pages need the full chrome preload to access
     // Voyager APIs; normal tabs keep the restricted tab preload.
-    const preload = url.startsWith(EXTENSIONS_URL)
+    const preload = isExtensionsPage
       ? join(__dirname, '../preload/index.js')
       : join(__dirname, '../preload/tab.js')
     const webPreferences: {
@@ -439,6 +444,10 @@ export class TabManager {
       openSettingsWindow(undefined, this.window.profile)
       return
     }
+    if (url.startsWith(EXTENSIONS_URL)) {
+      this.create({ url: EXTENSIONS_URL, active: true })
+      return
+    }
     const wc = this.activeWebContents()
     if (!wc) return
     const entry = this.entries.get(this.activeId ?? '') ?? null
@@ -583,6 +592,12 @@ export class TabManager {
       return `${devServerUrl}/start.html?${query.toString()}`
     }
     return startPageUrl(this.window.searchEngine, this.window.isIncognito, appearance)
+  }
+
+  private extensionsUrl(): string {
+    const devServerUrl = process.env['ELECTRON_RENDERER_URL']
+    if (devServerUrl) return `${devServerUrl.replace(/\/$/, '')}/extensions.html`
+    return EXTENSIONS_URL
   }
 
   /** Pinned tabs always win the leftmost block, in their relative order. */
