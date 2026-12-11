@@ -963,8 +963,10 @@ test('lists installed extensions on the extensions page', async ({ launchVoyager
     }
   })
 
-  await voyager.navigate('voyager://extensions')
-  const page = voyager.tab
+  await voyager.chrome.evaluate(() =>
+    window.voyager.tabs.create({ url: 'voyager://extensions', active: true })
+  )
+  const page = await voyager.tabPage('voyager://extensions')
   await expect(page.locator('h1')).toContainText('Extensions')
   await expect(page.getByText('Voyager E2E Password Filler')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Install .crx...' })).toBeVisible()
