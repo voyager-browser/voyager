@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { nativeTheme, WebContentsView, type WebContents, type Input } from 'electron'
-import { DEFAULT_NEW_TAB_URL, SETTINGS_URL } from '../../shared/constants'
+import { DEFAULT_NEW_TAB_URL, EXTENSIONS_URL, SETTINGS_URL } from '../../shared/constants'
 import { VOYAGER_FAVICON } from '../../shared/favicons'
 import { IpcChannels } from '../../shared/ipc-channels'
 import { matchShortcut, type BrowserAction } from '../../shared/keyboard'
@@ -21,6 +21,7 @@ import {
   trackContentBlockingPage
 } from '../contentBlocking/contentBlocking'
 import { openSettingsWindow } from '../window/settingsWindow'
+import { openExtensionsWindow } from '../window/extensionsWindow'
 import { startPageAppearance } from '../theme/theme'
 import { getSettings } from '../store'
 import type { WindowController } from '../window/WindowController'
@@ -195,6 +196,15 @@ export class TabManager {
   }
 
   create(request: NewTabRequest = {}): string {
+    const requested = request.url ?? DEFAULT_NEW_TAB_URL
+    if (requested.startsWith(SETTINGS_URL)) {
+      openSettingsWindow(undefined, this.window.profile)
+      return this.activeId ?? ''
+    }
+    if (requested.startsWith(EXTENSIONS_URL)) {
+      openExtensionsWindow()
+      return this.activeId ?? ''
+    }
     const webPreferences: {
       contextIsolation: boolean
       nodeIntegration: boolean
@@ -434,6 +444,10 @@ export class TabManager {
       openSettingsWindow(undefined, this.window.profile)
       return
     }
+    if (url.startsWith(EXTENSIONS_URL)) {
+      openExtensionsWindow()
+      return
+    }
     const wc = this.activeWebContents()
     if (!wc) return
     const entry = this.entries.get(this.activeId ?? '') ?? null
@@ -601,6 +615,10 @@ export class TabManager {
         openSettingsWindow(undefined, this.window.profile)
         return { action: 'deny' }
       }
+      if (url.startsWith(EXTENSIONS_URL)) {
+        openExtensionsWindow()
+        return { action: 'deny' }
+      }
       this.create({ url })
       return { action: 'deny' }
     })
@@ -609,6 +627,11 @@ export class TabManager {
       if (url.startsWith(SETTINGS_URL)) {
         event.preventDefault()
         openSettingsWindow(undefined, this.window.profile)
+        return
+      }
+      if (url.startsWith(EXTENSIONS_URL)) {
+        event.preventDefault()
+        openExtensionsWindow()
         return
       }
       if (isInternalUrl(url)) {
