@@ -953,7 +953,7 @@ test('rejects Web Store URLs outside the Chrome Web Store', async ({ voyager }) 
   ).rejects.toThrow('Only Chrome Web Store URLs are supported.')
 })
 
-test('lists installed extensions in the developer settings section', async ({ launchVoyager }) => {
+test('lists installed extensions on the extensions page', async ({ launchVoyager }) => {
   const voyager = await launchVoyager({
     seed: {
       settings: {
@@ -962,13 +962,18 @@ test('lists installed extensions in the developer settings section', async ({ la
       }
     }
   })
-  const settings = await openSettings(voyager)
 
+  await voyager.navigate('voyager://extensions')
+  const page = voyager.tab
+  await expect(page.locator('h1')).toContainText('Extensions')
+  await expect(page.getByText('Voyager E2E Password Filler')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Install .crx...' })).toBeVisible()
+  await expect(page.getByLabel('Chrome Web Store URL or extension id')).toBeVisible()
+
+  const settings = await openSettings(voyager)
   const section = settings.locator('[data-settings-section="extensions"]')
   await expect(section).toBeVisible()
-  await expect(section).toContainText('Voyager E2E Password Filler')
-  await expect(section).toContainText('Install .crx...')
-  await expect(section.getByLabel('Chrome Web Store URL or extension id')).toBeVisible()
+  await expect(section.getByRole('button', { name: 'Open extensions' })).toBeVisible()
 })
 
 test('extension popups do not receive the browser management bridge', async ({ launchVoyager }) => {
