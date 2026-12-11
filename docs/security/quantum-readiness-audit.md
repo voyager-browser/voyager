@@ -18,6 +18,11 @@ This note records a repo-level review of the Greptile Radar "Quantum Readiness A
    - `pkijs@3.4.3` (`node_modules/pkijs`)
    - Audit text (untrusted context): Dependencies rely on elliptic-curve cryptography (ECDSA/ECDH/Ed25519/X25519/NIST P-curves/secp256k1). Triage determines whether the repository uses the curve directly and what action is needed.
 
+3. `package-lock.json` (RSA cryptography dependency exposure)
+   - `@peculiar/webcrypto@1.7.2` (`node_modules/@peculiar/webcrypto`)
+   - `pkijs@3.4.3` (`node_modules/pkijs`)
+   - Audit text (untrusted context): Dependencies rely on RSA key exchange or signatures. Triage determines whether the repository uses RSA directly and what upgrade or migration path applies.
+
 ## Confirmation
 
 - Declared dependency (`package.json` line 153): `electron` `^45.3.4`.
@@ -31,7 +36,8 @@ This note records a repo-level review of the Greptile Radar "Quantum Readiness A
 - Public Chromium/Electron-facing references indicate X25519+ML-KEM hybrid key exchange is the default in current Chrome-family stacks (Chrome shipped X25519Kyber768/ML-KEM hybrid support by default starting in Chrome 124 desktop; later naming moved to X25519MLKEM768). Electron 45.6.1 bundles Chromium 156.0.8078.129, which is well after that rollout.
 - A direct runtime/network capture was not performed in this environment (no app/browser launch). This confirms the bundled version from manifests/release metadata, but not a live negotiated TLS group on a specific network.
 - `@peculiar/webcrypto` and `pkijs` are present as transitive dev dependencies of `app-builder-lib` (packaging toolchain), not direct Voyager dependencies and not imported by `src/`, `build/`, or `.github/` scripts. They are not in Voyager's runtime TLS/page-load path.
-- These packages implement WebCrypto/PKI primitives and may support EC algorithms in general, but this repo does not use them directly. No repo-owned key generation/signing/verification/JWT/TLS code was found to migrate. Action is to monitor upstream `app-builder-lib`/package updates; no Voyager code/config change is appropriate now.
+- These packages implement WebCrypto/PKI primitives and may support EC/RSA algorithms in general, but this repo does not use them directly. No repo-owned key generation/signing/verification/JWT/TLS code was found to migrate. Action is to monitor upstream `app-builder-lib`/package updates; no Voyager code/config change is appropriate now.
+- RSA-specific note: no RSA key-exchange/signing implementation or configuration owned by Voyager was identified. Any RSA use by these transitive packages would be internal to packaging/build tooling (not browser runtime), so migration/upgrade path is via upstream dependency updates, not local crypto-code changes.
 
 ## Repo evidence (no owned crypto/TLS stack found)
 
