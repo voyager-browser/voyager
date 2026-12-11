@@ -69,6 +69,15 @@ function handleVoyagerRequest(
     callback({ path: resolveRendererPath(relative) })
     return
   }
+  if (url === 'extensions' || url === 'extensions/') {
+    callback({ path: resolveRendererPath('extensions.html') })
+    return
+  }
+  if (url.startsWith('extensions/')) {
+    const relative = url.substring('extensions/'.length)
+    callback({ path: resolveRendererPath(relative) })
+    return
+  }
   if (url === 'extension-menu' || url === 'extension-menu/') {
     callback({ path: resolveRendererPath('extensionMenu.html') })
     return
