@@ -88,11 +88,11 @@ const SETTINGS_NAV_GROUPS: SettingsNavItem[][] = [
     { id: 'proxy', label: 'Proxy', icon: Globe },
     { id: 'downloads', label: 'Downloads', icon: Download },
     { id: 'clear-browsing-data', label: 'Clear browsing data', icon: Trash2 },
-    { id: 'data', label: 'Data', icon: Database }
+    { id: 'data', label: 'Data', icon: Database },
+    { id: 'extensions', label: 'Extensions', icon: Puzzle }
   ],
   [
     { id: 'developer', label: 'Developer', icon: Wrench },
-    { id: 'extensions', label: 'Extensions', icon: Puzzle },
     { id: 'about', label: 'About', icon: Info }
   ]
 ]
