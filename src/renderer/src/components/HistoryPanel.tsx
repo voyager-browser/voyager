@@ -70,6 +70,13 @@ export function HistoryPanel({
     }
   }, [clearPrompt])
 
+  useEffect(() => {
+    if (!open) {
+      setQuery('')
+      setConfirmClear(false)
+    }
+  }, [open])
+
   useOverlaySignal(open)
 
   // Filtering a very large history can take longer than a keystroke; let the
