@@ -70,6 +70,25 @@ const closedApps = new WeakSet<ElectronApplication>()
 export async function closeElectronApp(app: ElectronApplication): Promise<void> {
   if (closedApps.has(app)) return
   closedApps.add(app)
+
+  const proc = app.process()
+  const exited = (): boolean => proc.exitCode !== null || proc.signalCode !== null
+  const waitForExit = async (ms: number): Promise<boolean> => {
+    if (exited()) return true
+    return await new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => {
+        proc.off('exit', onExit)
+        resolve(exited())
+      }, ms)
+      const onExit = (): void => {
+        clearTimeout(timer)
+        resolve(true)
+      }
+      proc.once('exit', onExit)
+    })
+  }
+
+  let graceful = true
   try {
     await Promise.race([
       app.close(),
@@ -78,12 +97,36 @@ export async function closeElectronApp(app: ElectronApplication): Promise<void> 
       })
     ])
   } catch {
-    try {
-      app.process().kill()
-    } catch {
-      // The process may already be gone.
-    }
+    graceful = false
   }
+
+  if (exited()) {
+    if (!graceful) {
+      throw new Error('Electron did not close gracefully; process exited after close timeout')
+    }
+    return
+  }
+
+  if (await waitForExit(graceful ? 5_000 : 1_000)) {
+    if (!graceful) {
+      throw new Error('Electron did not close gracefully; process exited after close timeout')
+    }
+    return
+  }
+
+  let killed = false
+  try {
+    killed = proc.kill()
+  } catch {
+    // The process may already be gone.
+  }
+  if (exited() || (await waitForExit(5_000))) {
+    throw new Error(
+      `Electron did not close gracefully; ${killed ? 'terminated process' : 'process exit not confirmed'}`
+    )
+  }
+
+  throw new Error('Electron process did not exit after forced termination')
 }
 
 export interface AppRegistry {

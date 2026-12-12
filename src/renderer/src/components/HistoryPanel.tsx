@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Search, Trash2, X } from 'lucide-react'
 import { useOverlaySignal } from '../lib/overlay'
 import { useBrowserStore } from '../state/browserStore'
@@ -63,6 +63,8 @@ export function HistoryPanel({
   const [query, setQuery] = useState('')
   const [confirmClear, setConfirmClear] = useState(false)
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const listRef = useRef<HTMLDivElement | null>(null)
+  const loadMoreRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     if (clearPrompt > 0) {
@@ -89,6 +91,23 @@ export function HistoryPanel({
   useEffect(() => {
     setVisibleCount(PAGE_SIZE)
   }, [deferredQuery, open])
+
+  useEffect(() => {
+    if (!open || visibleCount >= results.length) return
+    const node = loadMoreRef.current
+    if (!node) return
+    // Load the next page when the user scrolls near the end of the list.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleCount((count) => Math.min(count + PAGE_SIZE, results.length))
+        }
+      },
+      { root: listRef.current, rootMargin: '0px 0px 500px 0px' }
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [open, results.length, visibleCount])
 
   if (!open) return null
 
@@ -163,7 +182,7 @@ export function HistoryPanel({
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto py-2">
+        <div ref={listRef} className="flex-1 overflow-y-auto py-2">
           {results.length === 0 ? (
             <p className="px-4 py-6 text-[13px] text-muted">No matching history</p>
           ) : (
@@ -212,10 +231,12 @@ export function HistoryPanel({
                 </section>
               ))}
               {visibleCount < results.length && (
-                <div className="px-4 py-3">
+                <div ref={loadMoreRef} className="px-4 py-3">
                   <button
                     type="button"
-                    onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+                    onClick={() =>
+                      setVisibleCount((count) => Math.min(count + PAGE_SIZE, results.length))
+                    }
                     className="w-full rounded-md border border-border px-3 py-2 text-[12.5px] text-fg transition-colors hover:bg-hover"
                   >
                     Show more ({results.length - visibleCount} remaining)
