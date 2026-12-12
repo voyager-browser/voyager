@@ -9,6 +9,7 @@ let settingsWindow: BrowserWindow | null = null
 /** Profile whose data the open settings window is showing. */
 let settingsProfileId: string = DEFAULT_PROFILE_ID
 let settingsLoad: Promise<void> | null = null
+let settingsLoadFailed = false
 
 /**
  * In development the renderer is served by Vite, so the settings window has to
@@ -49,9 +50,21 @@ function showSettingsWindowIfAllowed(win: BrowserWindow): void {
 }
 
 function loadSettingsWindow(win: BrowserWindow, url: string): void {
+  settingsLoadFailed = false
   const load = win.loadURL(url).then(() => undefined)
   settingsLoad = load
-  void load.then(() => showSettingsWindowIfAllowed(win)).catch(() => undefined)
+  void load
+    .then(() => {
+      settingsLoadFailed = false
+      showSettingsWindowIfAllowed(win)
+    })
+    .catch(() => {
+      // Allow a later plain open to retry the load instead of focusing a broken hidden window.
+      if (settingsWindow === win && settingsLoad === load) {
+        settingsLoadFailed = true
+        settingsLoad = null
+      }
+    })
 }
 
 /** Open the settings window, or focus it when it is already open. */
@@ -62,13 +75,21 @@ export function openSettingsWindow(target?: SettingsTarget, profileId?: string):
   if (existing && !existing.isDestroyed()) {
     if (existing.isMinimized()) existing.restore()
     existing.focus()
-    if (target || targetProfile !== settingsProfileId) {
+    const needsReload = Boolean(target) || targetProfile !== settingsProfileId || settingsLoadFailed
+    if (needsReload) {
       settingsProfileId = targetProfile
       loadSettingsWindow(existing, url)
     } else {
       const pending = settingsLoad
       if (pending) {
-        void pending.then(() => showSettingsWindowIfAllowed(existing)).catch(() => undefined)
+        void pending
+          .then(() => showSettingsWindowIfAllowed(existing))
+          .catch(() => {
+            if (settingsWindow === existing && settingsLoad === pending) {
+              settingsLoadFailed = true
+              settingsLoad = null
+            }
+          })
       } else {
         showSettingsWindowIfAllowed(existing)
       }
