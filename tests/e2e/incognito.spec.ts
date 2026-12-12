@@ -264,6 +264,66 @@ test('incognito autofill data stays isolated from the owning profile', async ({
   expect(normalState.contacts.map((contact) => contact.email)).toContain('alice@example.com')
 })
 
+test('incognito sessions receive live proxy and spellcheck updates', async ({
+  voyager,
+  server
+}) => {
+  const owner = await voyager.chrome.evaluate(() => window.voyager.windows.getState())
+  const incognitoUrl = server.url('/second')
+  await voyager.chrome.evaluate((url) => window.voyager.windows.openIncognito(url), incognitoUrl)
+  await chromePageForProfile(voyager.app, owner.profile.id, true)
+
+  await expect
+    .poll(async () =>
+      voyager.app.evaluate(
+        ({ webContents }, url) =>
+          webContents.getAllWebContents().some((c) => !c.isDestroyed() && c.getURL() === url),
+        incognitoUrl
+      )
+    )
+    .toBe(true)
+
+  const otherProfile = await voyager.chrome.evaluate(() => window.voyager.profiles.create({ name: 'Other' }))
+  const before = await windowCount(voyager.app)
+  await voyager.chrome.evaluate(
+    (profileId) => window.voyager.profiles.openWindow(profileId),
+    otherProfile.id
+  )
+  await expect.poll(() => windowCount(voyager.app)).toBe(before + 1)
+  await chromePageForProfile(voyager.app, otherProfile.id, false)
+
+  await voyager.chrome.evaluate(() => window.voyager.settings.set('spellcheck', false))
+  await voyager.chrome.evaluate(() => window.voyager.settings.set('proxyMode', 'fixed_servers'))
+  await voyager.chrome.evaluate(() => window.voyager.settings.set('proxyHost', '127.0.0.1'))
+  await voyager.chrome.evaluate(() => window.voyager.settings.set('proxyPort', 18888))
+  await voyager.chrome.evaluate(() => window.voyager.settings.set('proxyBypassRules', '127.0.0.1'))
+
+  await expect
+    .poll(async () =>
+      voyager.app.evaluate(async ({ webContents }, url) => {
+        const tab = webContents
+          .getAllWebContents()
+          .find((candidate) => !candidate.isDestroyed() && candidate.getURL() === url)
+        if (!tab) return null
+        return {
+          proxy: await tab.session.resolveProxy('http://example.com'),
+          spellcheck: tab.session.isSpellCheckerEnabled()
+        }
+      }, incognitoUrl)
+    )
+    .toEqual({ proxy: 'PROXY 127.0.0.1:18888', spellcheck: false })
+
+  const otherSession = await voyager.app.evaluate(async ({ session }, profileId) => {
+    const ses = session.fromPartition(`persist:voyager-profile-${profileId}`)
+    return {
+      proxy: await ses.resolveProxy('http://example.com'),
+      spellcheck: ses.isSpellCheckerEnabled()
+    }
+  }, otherProfile.id)
+  expect(otherSession.proxy).not.toContain('127.0.0.1:18888')
+  expect(otherSession.spellcheck).toBe(true)
+})
+
 test('incognito sessions inherit the owner proxy, spellcheck and content blocking', async ({
   voyager,
   server
