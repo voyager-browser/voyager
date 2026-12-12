@@ -1,5 +1,13 @@
 import { join } from 'node:path'
-import { app, BaseWindow, WebContentsView, session, type WebContents } from 'electron'
+import {
+  app,
+  BaseWindow,
+  screen,
+  WebContentsView,
+  session,
+  type Session,
+  type WebContents
+} from 'electron'
 import { randomUUID } from 'node:crypto'
 import { IpcChannels } from '../../shared/ipc-channels'
 import type { BrowserState } from '../../shared/types'
@@ -15,6 +23,7 @@ import {
   ensureProfileSession
 } from '../profiles/session'
 import { profileById, profilePartition } from '../profiles/profiles'
+import { publishExtensionTabState } from '../extensions/tabEvents'
 
 import {
   currentBookmarksState,
@@ -61,17 +70,26 @@ export class WindowController {
   private overlayOpen = false
   private layout: WindowLayout
   private layoutSettleTimer: NodeJS.Timeout | null = null
+  private extensionPanel: WebContentsView | null = null
+  private extensionPanelBounds = { x: 0, y: 0, width: 0, height: 0 }
+  private extensionPanelOpenedAt = 0
+  private extensionPanelHadFocus = false
+  private extensionPanelBlurTimer: NodeJS.Timeout | null = null
+  private readonly extensionPanelClosedListeners = new Set<(owner: WindowController) => void>()
   private disposed = false
   private incognito: boolean
   private incognitoPartition: string | null
   private readonly profileId: string
+  private readonly popup: boolean
 
-  constructor(options: { incognito?: boolean; profileId?: string } = {}) {
+  constructor(options: { incognito?: boolean; profileId?: string; popup?: boolean; title?: string } = {}) {
     this.incognito = options.incognito ?? false
+    this.popup = options.popup ?? false
     this.profileId = options.profileId ?? DEFAULT_PROFILE_ID
     // Incognito profiles live in an in-memory session and are never persisted.
     this.incognitoPartition = this.incognito ? `${INCOGNITO_PARTITION_PREFIX}${randomUUID()}` : null
-    this.verticalTabs = getSettings(this.profileId, 'verticalTabs', false) === true
+    this.verticalTabs = this.popup ? false : getSettings(this.profileId, 'verticalTabs', false) === true
+    this.chromeHeight = this.popup ? 0 : DEFAULT_CHROME_HEIGHT
     if (this.incognito) this.attachIncognitoSession()
     else ensureProfileSession(this.profileId)
     this.layout = computeLayout(1280, 800)
@@ -82,13 +100,15 @@ export class WindowController {
       minWidth: 640,
       minHeight: 480,
       show: false,
-      title: withDevSuffix(this.incognito ? 'Incognito - Voyager' : 'Voyager'),
+      title: options.title ?? withDevSuffix(this.incognito ? 'Incognito - Voyager' : 'Voyager'),
       backgroundColor: this.incognito ? '#101018' : '#1a1b22',
-      ...(process.platform === 'darwin'
-        ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 8, y: 13 } }
-        : process.platform === 'win32'
-          ? { frame: false as const }
-          : { frame: true as const })
+      ...(this.popup
+        ? {}
+        : process.platform === 'darwin'
+          ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 8, y: 13 } }
+          : process.platform === 'win32'
+            ? { frame: false as const }
+            : { frame: true as const })
     })
 
     this.chrome = new WebContentsView({
@@ -106,6 +126,7 @@ export class WindowController {
     this.tabs = new TabManager(this, (state) => {
       this.sendToChrome(IpcChannels.TabsStateChanged, state)
       this.persistSession(state)
+      publishExtensionTabState(this.profileId, this, state)
     })
 
     this.window.contentView.addChildView(this.chrome)
@@ -117,13 +138,52 @@ export class WindowController {
     this.window.on('unmaximize', this.handleWindowShapeChange)
     this.window.on('enter-full-screen', this.handleWindowShapeChange)
     this.window.on('leave-full-screen', this.handleWindowShapeChange)
+    // Popups follow Chrome's focus rule: clicking off the window dismisses the
+    // popup, but the extension and its background session keep running. Ignore
+    // transient focus churn while the view is created and automation-driven
+    // focus changes by requiring the pointer to be outside the window.
+    this.window.on('focus', () => {
+      this.extensionPanelHadFocus = true
+      this.cancelExtensionPanelBlur()
+    })
+    this.window.on('blur', () => {
+      if (!this.extensionPanel || !this.extensionPanelHadFocus) return
+      if (Date.now() - this.extensionPanelOpenedAt < 250) return
+      const point = screen.getCursorScreenPoint()
+      const bounds = this.window.getBounds()
+      const outside =
+        point.x < bounds.x ||
+        point.x > bounds.x + bounds.width ||
+        point.y < bounds.y ||
+        point.y > bounds.y + bounds.height
+      if (!outside) return
+      this.cancelExtensionPanelBlur()
+      const panel = this.extensionPanel
+      this.extensionPanelBlurTimer = setTimeout(() => {
+        this.extensionPanelBlurTimer = null
+        if (
+          this.extensionPanel === panel &&
+          !this.window.isDestroyed() &&
+          !this.window.isFocused()
+        ) {
+          this.closeExtensionPanel()
+        }
+      }, 150)
+    })
 
     // Cancel the post-show layout refresh as soon as teardown starts; the
     // timer must not re-enter the window while it is closing.
     this.window.on('close', () => this.cancelLayoutSettle())
     this.window.on('closed', () => {
+      // Emit final tab removals so extension listeners do not keep stale tabs.
+      publishExtensionTabState(this.profileId, this, {
+        tabs: [],
+        activeTabId: null,
+        splitTabId: null
+      })
       this.disposed = true
       this.cancelLayoutSettle()
+      this.cancelExtensionPanelBlur()
       this.clearPrivateBlockingCounters()
     })
     this.setBookmarksBarVisible(currentBookmarksState(this.profileId).barVisible)
@@ -300,12 +360,213 @@ export class WindowController {
     this.applyLayout()
   }
 
+  /**
+   * Show an extension menu or popup as a child view of this window, anchored
+   * just below the toolbar button. This keeps the chrome view at its normal
+   * height — expanding it was the cause of the blank tab-strip glitch — and
+   * keeps the panel visually inside the browser like Chrome's UI.
+   */
+  /**
+   * `x`/`y` are the bottom-right corner of the toolbar icon that opened the
+   * panel, in window coordinates. The panel is aligned under that icon.
+   */
+  showExtensionPanel(options: {
+    url: string
+    session?: Session
+    x: number
+    y: number
+    width: number
+    height: number
+    menuPayload?: unknown
+    /** Extension documents must not receive the browser-management bridge. */
+    restricted?: boolean
+    /** Allow same-origin navigation within an extension popup. */
+    allowedOrigin?: string
+    onNavigateAway?: (url: string) => void
+  }): void {
+    this.closeExtensionPanel()
+    if (this.disposed || this.window.isDestroyed()) return
+
+    const view = new WebContentsView({
+      webPreferences: {
+        preload: join(
+          __dirname,
+          options.restricted ? '../preload/extensionPanel.js' : '../preload/index.js'
+        ),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        ...(options.session ? { session: options.session } : {})
+      }
+    })
+    view.setBackgroundColor('#00000000')
+    this.extensionPanel = view
+    this.extensionPanelBounds = {
+      x: options.x,
+      y: options.y,
+      width: options.width,
+      height: options.height
+    }
+    this.extensionPanelOpenedAt = Date.now()
+    this.extensionPanelHadFocus = this.window.isFocused()
+    this.window.contentView.addChildView(view)
+    this.applyExtensionPanelBounds()
+
+    view.webContents.on('before-input-event', (_event, input) => {
+      if (input.type === 'keyDown' && input.key === 'Escape') this.closeExtensionPanel()
+    })
+    const sendMenuPayload = (): void => {
+      if (this.extensionPanel === view && options.menuPayload !== undefined) {
+        view.webContents.send(IpcChannels.ExtensionsMenuOpen, options.menuPayload)
+      }
+    }
+    view.webContents.on('did-finish-load', sendMenuPayload)
+    if (options.menuPayload !== undefined) {
+      // The React listener mounts after the document finishes loading; resend
+      // once so the panel always receives its anchor even on a fast first load.
+      const retry = setTimeout(sendMenuPayload, 150)
+      retry.unref()
+    }
+    if (options.onNavigateAway) {
+      const onNavigateAway = options.onNavigateAway
+      const allowedPrefix = options.allowedOrigin ?? options.url.split(/[?#]/)[0]
+      view.webContents.on('will-navigate', (event, url) => {
+        if (url.startsWith(allowedPrefix)) return
+        event.preventDefault()
+        onNavigateAway(url)
+        this.closeExtensionPanel()
+      })
+    }
+    void view.webContents.loadURL(options.url).catch((error) => {
+      console.warn('[extensions] Could not open in-window panel:', error)
+      if (this.extensionPanel === view) this.closeExtensionPanel()
+    })
+  }
+
+  /** WebContents of the current extension menu or popup panel, if any. */
+  extensionPanelWebContents(): WebContents | null {
+    return this.extensionPanel?.webContents ?? null
+  }
+
+  /** Whether `webContents` belongs to this window (chrome, tab, or panel). */
+  ownsWebContents(webContents: WebContents | undefined | null): boolean {
+    if (!webContents) return false
+    if (this.chrome.webContents === webContents) return true
+    if (this.extensionPanel?.webContents === webContents) return true
+    return this.tabIdForWebContents(webContents) !== null
+  }
+
+  /** Whether `webContents` is the current extension menu or popup panel. */
+  isExtensionPanelWebContents(webContents: WebContents): boolean {
+    return this.extensionPanel?.webContents === webContents
+  }
+
+  /** Top-left of the panel in window coordinates, for anchoring native menus. */
+  extensionPanelOrigin(): { x: number; y: number } | null {
+    if (!this.extensionPanel) return null
+    const bounds = this.extensionPanel.getBounds()
+    return { x: bounds.x, y: bounds.y }
+  }
+
+  /** Observe every close path, including Escape, navigation and tab switches. */
+  onExtensionPanelClosed(listener: (owner: WindowController) => void): () => void {
+    this.extensionPanelClosedListeners.add(listener)
+    return () => this.extensionPanelClosedListeners.delete(listener)
+  }
+
+  /** Dismiss the current extension menu or popup, if one is open. */
+  closeExtensionPanel(): void {
+    const view = this.extensionPanel
+    if (!view) return
+    this.cancelExtensionPanelBlur()
+    this.extensionPanelOpenedAt = 0
+    this.extensionPanelHadFocus = false
+    this.extensionPanel = null
+    try {
+      if (!this.window.isDestroyed()) this.window.contentView.removeChildView(view)
+    } catch {
+      // Window or view may already be torn down.
+    }
+    try {
+      if (!view.webContents.isDestroyed()) view.webContents.close()
+    } catch {
+      // WebContents may already be closed.
+    }
+    for (const listener of [...this.extensionPanelClosedListeners]) listener(this)
+  }
+
+  /** Cancel a pending focus-loss dismissal. */
+  private cancelExtensionPanelBlur(): void {
+    if (!this.extensionPanelBlurTimer) return
+    clearTimeout(this.extensionPanelBlurTimer)
+    this.extensionPanelBlurTimer = null
+  }
+
+  private applyExtensionPanelBounds(): void {
+    if (!this.extensionPanel || this.window.isDestroyed()) return
+    const [windowWidth, windowHeight] = this.window.getContentSize()
+    const { x, y, width, height } = this.extensionPanelBounds
+    const panelWidth = Math.max(160, Math.min(width, windowWidth - 16))
+    const panelHeight = Math.max(120, Math.min(height, windowHeight - 16))
+    // Match Chrome: the panel's top-right corner sits just below the button.
+    const left = x - panelWidth
+    const top = y + 8
+    this.extensionPanel.setBounds({
+      x: Math.max(8, Math.min(Math.round(left), windowWidth - panelWidth - 8)),
+      y: Math.max(8, Math.min(Math.round(top), windowHeight - panelHeight - 8)),
+      width: panelWidth,
+      height: panelHeight
+    })
+  }
+
+  private raiseExtensionPanel(): void {
+    if (this.extensionPanel && !this.window.isDestroyed()) {
+      this.window.contentView.addChildView(this.extensionPanel)
+    }
+  }
+
   attachTabView(view: WebContentsView): void {
     this.tabViews.add(view)
     this.window.contentView.addChildView(view)
     // Keep chrome topmost so expanded overlays always render above the page.
-    this.window.contentView.addChildView(this.chrome)
+    if (!this.popup) {
+      this.window.contentView.addChildView(this.chrome)
+    } else {
+      view.webContents.once('destroyed', () => {
+        if (!this.disposed && !this.window.isDestroyed()) this.window.close()
+      })
+      const installCloseShim = (): void => {
+        if (this.disposed || this.window.isDestroyed() || view.webContents.isDestroyed()) return
+        void view.webContents
+          .executeJavaScript(`(() => {
+            const close = () => {
+              const attempt = (tries) => {
+                try {
+                  const c = globalThis.chrome;
+                  if (c?.windows?.getCurrent && c?.windows?.remove) {
+                    c.windows.getCurrent((w) => {
+                      if (w && typeof w.id === 'number') {
+                        c.windows.remove(w.id, () => void c?.runtime?.lastError);
+                      }
+                    });
+                    return;
+                  }
+                } catch {}
+                if (tries > 0) setTimeout(() => attempt(tries - 1), 50);
+              };
+              attempt(40);
+            };
+            window.close = close;
+            self.close = close;
+          })()`)
+          .catch(() => undefined)
+      }
+      view.webContents.on('dom-ready', installCloseShim)
+      view.webContents.on('did-navigate', installCloseShim)
+      view.webContents.on('did-navigate-in-page', installCloseShim)
+    }
     this.applyLayout()
+    this.raiseExtensionPanel()
   }
 
   detachTabView(view: WebContentsView): void {
@@ -318,6 +579,7 @@ export class WindowController {
       this.splitSecondaryView = null
     }
     this.applyLayout()
+    this.raiseExtensionPanel()
   }
 
   hideTabView(view: WebContentsView): void {
@@ -326,12 +588,15 @@ export class WindowController {
   }
 
   showTabView(view: WebContentsView): void {
+    // A toolbar panel belongs to the tab that opened it; switch tabs dismisses it.
+    this.closeExtensionPanel()
     this.activeTabView = view
     for (const other of this.tabViews) {
       other.setVisible(other === view || other === this.splitSecondaryView)
     }
     view.webContents.focus()
     this.applyLayout()
+    this.raiseExtensionPanel()
   }
 
   /** Show `view` as the secondary split pane, or clear it with null. */
@@ -343,6 +608,7 @@ export class WindowController {
     }
     if (view) view.setVisible(true)
     this.applyLayout()
+    this.raiseExtensionPanel()
   }
 
   /** Give keyboard focus to the chrome UI (tab strip + toolbar) view. */
@@ -374,15 +640,17 @@ export class WindowController {
 
   /** Load the chrome renderer, restore the last session, and reveal the window. */
   async show(initialUrl?: string): Promise<void> {
-    const devServerUrl = process.env['ELECTRON_RENDERER_URL']
-    if (devServerUrl) {
-      await this.chrome.webContents.loadURL(devServerUrl)
-    } else {
-      await this.chrome.webContents.loadFile(join(__dirname, '../renderer/index.html'))
+    if (!this.popup) {
+      const devServerUrl = process.env['ELECTRON_RENDERER_URL']
+      if (devServerUrl) {
+        await this.chrome.webContents.loadURL(devServerUrl)
+      } else {
+        await this.chrome.webContents.loadFile(join(__dirname, '../renderer/index.html'))
+      }
     }
     this.restoreSession(initialUrl)
     this.window.show()
-    this.settleLayout()
+    if (!this.popup) this.settleLayout()
   }
 
   /**
@@ -480,6 +748,16 @@ export class WindowController {
   private applyLayout(): void {
     if (this.disposed || this.window.isDestroyed()) return
     const [width, height] = this.window.getContentSize()
+    if (this.popup) {
+      this.layout = computeLayout(width, height, 0, 0)
+      this.activeTabView?.setBounds({ x: 0, y: 0, width, height })
+      if (this.splitSecondaryView && this.activeTabView) {
+        const leftWidth = Math.floor(width / 2)
+        this.activeTabView.setBounds({ x: 0, y: 0, width: leftWidth, height })
+        this.splitSecondaryView.setBounds({ x: leftWidth, y: 0, width: width - leftWidth, height })
+      }
+      return
+    }
     const railWidth = verticalRailExtent(this.verticalTabs)
     this.layout = computeLayout(width, height, this.chromeHeight, railWidth)
 
@@ -532,5 +810,8 @@ export class WindowController {
         height: this.layout.contentHeight
       })
     }
+
+    this.applyExtensionPanelBounds()
+    this.raiseExtensionPanel()
   }
 }

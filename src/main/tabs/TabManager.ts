@@ -1,12 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { WebContentsView, type WebContents, type Input } from 'electron'
-import { DEFAULT_NEW_TAB_URL, SETTINGS_URL } from '../../shared/constants'
+import { nativeTheme, WebContentsView, type WebContents, type Input } from 'electron'
+import { DEFAULT_NEW_TAB_URL, EXTENSIONS_URL, SETTINGS_URL } from '../../shared/constants'
 import { VOYAGER_FAVICON } from '../../shared/favicons'
 import { IpcChannels } from '../../shared/ipc-channels'
 import { matchShortcut, type BrowserAction } from '../../shared/keyboard'
 import type { BrowserState, NewTabRequest, TabState } from '../../shared/types'
-import { isNewTab, isVoyagerInternalUrl, startPageUrl } from '../../shared/url'
+import { isNewTab, isVoyagerInternalUrl, startPageQuery, startPageUrl } from '../../shared/url'
+import { chromeWebStoreExtensionId } from '../../shared/chromeWebStore'
+import {
+  requestStoreInstallPrompt,
+  sendStoreInstallProgress
+} from '../extensions/storeInstallPrompt'
+import { installExtensionFromStore } from '../extensions/extensions'
+import { sessionForProfile } from '../profiles/session'
 import { currentHistoryState, recordVisit, updateHistoryTitle } from '../history/history'
 import {
   clearContentBlockingPage,
@@ -14,6 +21,7 @@ import {
   trackContentBlockingPage
 } from '../contentBlocking/contentBlocking'
 import { openSettingsWindow } from '../window/settingsWindow'
+import { startPageAppearance } from '../theme/theme'
 import { getSettings } from '../store'
 import type { WindowController } from '../window/WindowController'
 
@@ -47,6 +55,7 @@ export class TabManager {
   private activeId: string | null = null
   private splitId: string | null = null
   private readonly closedTabs: { url: string; title: string }[] = []
+  private readonly promptedStoreInstalls = new Set<string>()
 
   constructor(
     private readonly window: WindowController,
@@ -64,15 +73,25 @@ export class TabManager {
 
   /** Resolve the tab that owns a WebContents, used for permission scoping. */
   tabIdForWebContents(webContents: WebContents): string | null {
+    if (webContents.isDestroyed()) return null
     for (const [id, entry] of this.entries) {
-      if (entry.view.webContents.id === webContents.id) return id
+      const candidate = entry.view.webContents
+      if (!candidate.isDestroyed() && candidate.id === webContents.id) return id
     }
     return null
   }
 
-  /** Numeric WebContents id for the active tab, when there is one. */
+  /** Numeric WebContents id used by Chrome's extension tab API. */
+  webContentsIdForTab(id: string): number | null {
+    const contents = this.entries.get(id)?.view.webContents
+    if (!contents || contents.isDestroyed()) return null
+    return contents.id
+  }
+
   activeWebContentsId(): number | null {
-    return this.activeWebContents()?.id ?? null
+    const contents = this.activeWebContents()
+    if (!contents || contents.isDestroyed()) return null
+    return contents.id
   }
 
   /** Keep internal pages on the Voyager favicon without shadowing site icons. */
@@ -84,12 +103,57 @@ export class TabManager {
     }
   }
 
+  private maybePromptStoreInstall(entry: TabEntry, url: string): void {
+    if (this.window.isIncognito) return
+    const extensionId = chromeWebStoreExtensionId(url)
+    if (!extensionId) return
+    const key = `${entry.id}:${url}`
+    if (this.promptedStoreInstalls.has(key)) return
+    this.promptedStoreInstalls.add(key)
+    requestStoreInstallPrompt(this.window, { tabId: entry.id, extensionId, url }, () => {
+      void this.installStoreExtension(entry.id, extensionId)
+    })
+  }
+
+  private async installStoreExtension(tabId: string, extensionId: string): Promise<void> {
+    const profileId = this.window.profile
+    const send = (
+      phase: 'downloading' | 'extracting' | 'installing' | 'done' | 'error',
+      progress: number | null,
+      message?: string
+    ): void => {
+      sendStoreInstallProgress(this.window, {
+        tabId,
+        extensionId,
+        phase,
+        progress,
+        ...(message ? { message } : {})
+      })
+    }
+    try {
+      send('downloading', 0)
+      const state = await installExtensionFromStore(
+        sessionForProfile(profileId),
+        profileId,
+        extensionId,
+        {
+          onProgress: (phase, progress) => send(phase, progress)
+        }
+      )
+      this.window.sendToChrome(IpcChannels.ExtensionsStateChanged, state)
+      send('done', 100)
+    } catch (error) {
+      send('error', null, error instanceof Error ? error.message : 'Extension install failed.')
+    }
+  }
+
   snapshot(): BrowserState {
     const tabs: TabState[] = []
     for (const id of this.order) {
       const entry = this.entries.get(id)
       if (!entry) continue
       const wc = entry.view.webContents
+      if (wc.isDestroyed()) continue
       tabs.push({
         id,
         title: isNewTab(entry.url) ? 'New Tab' : entry.title,
@@ -131,6 +195,18 @@ export class TabManager {
   }
 
   create(request: NewTabRequest = {}): string {
+    const requestedUrl = request.url ?? DEFAULT_NEW_TAB_URL
+    const isExtensionsPage = requestedUrl.startsWith(EXTENSIONS_URL)
+    const url = isNewTab(requestedUrl)
+      ? this.startUrl()
+      : isExtensionsPage
+        ? this.extensionsUrl()
+        : requestedUrl
+    // Trusted internal management pages need the full chrome preload to access
+    // Voyager APIs; normal tabs keep the restricted tab preload.
+    const preload = isExtensionsPage
+      ? join(__dirname, '../preload/index.js')
+      : join(__dirname, '../preload/tab.js')
     const webPreferences: {
       contextIsolation: boolean
       nodeIntegration: boolean
@@ -138,7 +214,7 @@ export class TabManager {
       preload: string
       partition?: string
     } = {
-      preload: join(__dirname, '../preload/tab.js'),
+      preload,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
@@ -171,8 +247,6 @@ export class TabManager {
     this.window.attachTabView(entry.view)
     this.wireEvents(entry)
 
-    const requestedUrl = request.url ?? DEFAULT_NEW_TAB_URL
-    const url = isNewTab(requestedUrl) ? this.startUrl() : requestedUrl
     this.syncInternalFavicon(entry, url)
     void entry.view.webContents.loadURL(url)
 
@@ -300,6 +374,14 @@ export class TabManager {
     this.broadcast()
   }
 
+  /** Discard a tab on demand, independent of the Memory Saver setting. */
+  discard(id: string): void {
+    const entry = this.entries.get(id)
+    if (!entry || entry.discarded) return
+    this.discardTab(entry)
+    this.broadcast()
+  }
+
   duplicate(id: string): void {
     const entry = this.entries.get(id)
     if (!entry) return
@@ -334,8 +416,13 @@ export class TabManager {
 
   /** Refresh every open page, e.g. after an explicit theme-mode change. */
   reloadAll(): void {
+    // Start pages derive their colors from the URL, so reloading the old URL
+    // would preserve the previous theme. Rebuild them and reload other pages.
+    this.refreshStartPages()
     for (const entry of this.entries.values()) {
-      if (!entry.view.webContents.isDestroyed()) entry.view.webContents.reload()
+      if (!isNewTab(entry.url) && !entry.view.webContents.isDestroyed()) {
+        entry.view.webContents.reload()
+      }
     }
   }
 
@@ -355,6 +442,10 @@ export class TabManager {
   navigate(url: string): void {
     if (url.startsWith(SETTINGS_URL)) {
       openSettingsWindow(undefined, this.window.profile)
+      return
+    }
+    if (url.startsWith(EXTENSIONS_URL)) {
+      this.create({ url: EXTENSIONS_URL, active: true })
       return
     }
     const wc = this.activeWebContents()
@@ -490,13 +581,23 @@ export class TabManager {
 
   /** Resolve the internal start page for this window's profile. */
   private startUrl(): string {
+    const appearance = startPageAppearance(
+      this.window.profile,
+      nativeTheme.shouldUseDarkColors,
+      this.window.isIncognito
+    )
     const devServerUrl = process.env['ELECTRON_RENDERER_URL']
     if (devServerUrl) {
-      const params = new URLSearchParams({ engine: this.window.searchEngine })
-      if (this.window.isIncognito) params.set('incognito', '1')
-      return `${devServerUrl}/start.html?${params.toString()}`
+      const query = startPageQuery(this.window.searchEngine, this.window.isIncognito, appearance)
+      return `${devServerUrl}/start.html?${query.toString()}`
     }
-    return startPageUrl(this.window.searchEngine, this.window.isIncognito)
+    return startPageUrl(this.window.searchEngine, this.window.isIncognito, appearance)
+  }
+
+  private extensionsUrl(): string {
+    const devServerUrl = process.env['ELECTRON_RENDERER_URL']
+    if (devServerUrl) return `${devServerUrl.replace(/\/$/, '')}/extensions.html`
+    return EXTENSIONS_URL
   }
 
   /** Pinned tabs always win the leftmost block, in their relative order. */
@@ -554,6 +655,14 @@ export class TabManager {
       })
     })
 
+    // Extension popups behave like Chrome's toolbar popups: any click in page
+    // content dismisses them, including the new-tab page behind the toolbar.
+    wc.on('input-event', (_event, input) => {
+      if (input.type === 'mouseDown' || input.type === 'contextMenu') {
+        this.window.closeExtensionPanel()
+      }
+    })
+
     // Browser shortcuts keep working while the page itself has focus.
     wc.on('before-input-event', (event, input) => {
       this.handleBeforeInput(event, input)
@@ -570,7 +679,10 @@ export class TabManager {
         // stayed open. Real navigations are recorded by did-navigate / did-navigate-in-page.
         if (updateHistoryTitle(profileId, entry.url, newTitle)) {
           try {
-            this.window.sendToChrome(IpcChannels.HistoryStateChanged, currentHistoryState(profileId))
+            this.window.sendToChrome(
+              IpcChannels.HistoryStateChanged,
+              currentHistoryState(profileId)
+            )
           } catch {
             // Ignore.
           }
@@ -608,6 +720,7 @@ export class TabManager {
       entry.url = url
       this.syncInternalFavicon(entry, url)
       trackContentBlockingPage(wc.id, this.window.profile, url)
+      this.maybePromptStoreInstall(entry, url)
       // Record history for main frame navigations to real pages.
       if (!isNewTab(url) && url.startsWith('http') && !this.window.isIncognito) {
         try {
@@ -626,6 +739,7 @@ export class TabManager {
         entry.url = url
         this.syncInternalFavicon(entry, url)
         trackContentBlockingPage(wc.id, this.window.profile, url)
+        this.maybePromptStoreInstall(entry, url)
         if (!isNewTab(url) && url.startsWith('http') && !this.window.isIncognito) {
           try {
             const profileId = this.window.profile
@@ -667,6 +781,7 @@ export class TabManager {
   }
 
   private broadcast(): void {
+    if (this.window.window.isDestroyed()) return
     this.onStateChanged(this.snapshot())
   }
 
@@ -773,6 +888,8 @@ export class TabManager {
 
   private activeWebContents(): WebContents | null {
     if (this.activeId === null) return null
-    return this.entries.get(this.activeId)?.view.webContents ?? null
+    const contents = this.entries.get(this.activeId)?.view.webContents
+    if (!contents || contents.isDestroyed()) return null
+    return contents
   }
 }
