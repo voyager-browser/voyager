@@ -70,7 +70,20 @@ const closedApps = new WeakSet<ElectronApplication>()
 export async function closeElectronApp(app: ElectronApplication): Promise<void> {
   if (closedApps.has(app)) return
   closedApps.add(app)
-  await app.close().catch(() => undefined)
+  try {
+    await Promise.race([
+      app.close(),
+      delay(10_000).then(() => {
+        throw new Error('electron close timeout')
+      })
+    ])
+  } catch {
+    try {
+      app.process().kill()
+    } catch {
+      // The process may already be gone.
+    }
+  }
 }
 
 export interface AppRegistry {
