@@ -8,6 +8,7 @@ import type { SettingsTarget } from '../../shared/types'
 let settingsWindow: BrowserWindow | null = null
 /** Profile whose data the open settings window is showing. */
 let settingsProfileId: string = DEFAULT_PROFILE_ID
+let settingsLoad: Promise<void> | null = null
 
 /**
  * In development the renderer is served by Vite, so the settings window has to
@@ -47,6 +48,12 @@ function showSettingsWindowIfAllowed(win: BrowserWindow): void {
   win.show()
 }
 
+function loadSettingsWindow(win: BrowserWindow, url: string): void {
+  const load = win.loadURL(url).then(() => undefined)
+  settingsLoad = load
+  void load.then(() => showSettingsWindowIfAllowed(win)).catch(() => undefined)
+}
+
 /** Open the settings window, or focus it when it is already open. */
 export function openSettingsWindow(target?: SettingsTarget, profileId?: string): void {
   const targetProfile = profileId ?? settingsProfileId
@@ -57,12 +64,14 @@ export function openSettingsWindow(target?: SettingsTarget, profileId?: string):
     existing.focus()
     if (target || targetProfile !== settingsProfileId) {
       settingsProfileId = targetProfile
-      void existing
-        .loadURL(url)
-        .then(() => showSettingsWindowIfAllowed(existing))
-        .catch(() => undefined)
+      loadSettingsWindow(existing, url)
     } else {
-      showSettingsWindowIfAllowed(existing)
+      const pending = settingsLoad
+      if (pending) {
+        void pending.then(() => showSettingsWindowIfAllowed(existing)).catch(() => undefined)
+      } else {
+        showSettingsWindowIfAllowed(existing)
+      }
     }
     return
   }
@@ -82,15 +91,15 @@ export function openSettingsWindow(target?: SettingsTarget, profileId?: string):
   })
 
   win.on('closed', () => {
-    if (settingsWindow === win) settingsWindow = null
+    if (settingsWindow === win) {
+      settingsWindow = null
+      settingsLoad = null
+    }
   })
 
   settingsWindow = win
   settingsProfileId = targetProfile
-  void win
-    .loadURL(url)
-    .then(() => showSettingsWindowIfAllowed(win))
-    .catch(() => undefined)
+  loadSettingsWindow(win, url)
 }
 
 /** Profile targeted by the settings window that owns `webContents`. */
