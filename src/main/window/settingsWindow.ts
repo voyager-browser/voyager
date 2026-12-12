@@ -36,6 +36,17 @@ function settingsUrlFor(target?: SettingsTarget): string {
   return base
 }
 
+function showSettingsWindowIfAllowed(win: BrowserWindow): void {
+  if (win.isDestroyed()) return
+  if (
+    process.env['VOYAGER_E2E'] === '1' &&
+    existsSync(join(app.getPath('userData'), '.e2e-hide-windows'))
+  ) {
+    return
+  }
+  win.show()
+}
+
 /** Open the settings window, or focus it when it is already open. */
 export function openSettingsWindow(target?: SettingsTarget, profileId?: string): void {
   const targetProfile = profileId ?? settingsProfileId
@@ -46,7 +57,12 @@ export function openSettingsWindow(target?: SettingsTarget, profileId?: string):
     existing.focus()
     if (target || targetProfile !== settingsProfileId) {
       settingsProfileId = targetProfile
-      void existing.loadURL(url)
+      void existing
+        .loadURL(url)
+        .then(() => showSettingsWindowIfAllowed(existing))
+        .catch(() => undefined)
+    } else {
+      showSettingsWindowIfAllowed(existing)
     }
     return
   }
@@ -71,15 +87,10 @@ export function openSettingsWindow(target?: SettingsTarget, profileId?: string):
 
   settingsWindow = win
   settingsProfileId = targetProfile
-  void win.loadURL(url).then(() => {
-    if (win.isDestroyed()) return
-    if (!(
-      process.env['VOYAGER_E2E'] === '1' &&
-      existsSync(join(app.getPath('userData'), '.e2e-hide-windows'))
-    )) {
-      win.show()
-    }
-  })
+  void win
+    .loadURL(url)
+    .then(() => showSettingsWindowIfAllowed(win))
+    .catch(() => undefined)
 }
 
 /** Profile targeted by the settings window that owns `webContents`. */
