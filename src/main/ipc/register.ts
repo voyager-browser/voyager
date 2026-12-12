@@ -52,6 +52,7 @@ import {
   recordVisit,
   removeHistory
 } from '../history/history'
+import { clearTopSitesCache } from '../preload/preloadTopSites'
 import {
   clearSitePermissions,
   configurePermissionPromptRouter,
@@ -1024,6 +1025,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   ipcMain.handle(IpcChannels.HistoryClear, (event) => {
     const profileId = profileFor(event as any)
     clearHistory(profileId)
+    clearTopSitesCache(profileId)
     return publishHistory(profileId, (state) =>
       sendToProfile(profileId, IpcChannels.HistoryStateChanged, state)
     )

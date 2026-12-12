@@ -9,6 +9,8 @@ import {
   type RenameProfileInput
 } from '../../shared/profiles'
 import { dropProfileStores, profileDataDir } from '../store'
+import { invalidateBookmarksState } from '../bookmarks/bookmarks'
+import { clearTopSitesCache } from '../preload/preloadTopSites'
 import { readJsonFile, writeJsonFile } from '../store/jsonFile'
 
 interface ProfilesRegistry {
@@ -174,5 +176,7 @@ export async function deleteProfile(id: string): Promise<void> {
   if (registry().lastProfileId === id) registry().lastProfileId = DEFAULT_PROFILE_ID
   persist()
   dropProfileStores(id)
+  invalidateBookmarksState(id)
+  clearTopSitesCache(id)
   rmSync(profileDataDir(id), { recursive: true, force: true })
 }

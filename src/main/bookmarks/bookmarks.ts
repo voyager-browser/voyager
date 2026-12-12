@@ -27,7 +27,7 @@ type Broadcast = (state: BookmarksState, stateProfileId?: string) => void
 let bookmarkClipboard: BookmarkClipboard | null = null
 const stateCache = new Map<string, BookmarksState>()
 
-function invalidateBookmarksState(profileId?: string): void {
+export function invalidateBookmarksState(profileId?: string): void {
   if (profileId) {
     stateCache.delete(profileId)
     return
