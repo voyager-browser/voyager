@@ -1,6 +1,13 @@
 import { isNewTab } from '../../src/shared/url'
+import type { ElectronApplication, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { primaryKey, waitForRenderedText } from './helpers/voyager'
+import { pollUntil, primaryKey, waitForRenderedText, windowCount } from './helpers/voyager'
+
+async function chromePages(app: ElectronApplication): Promise<Page[]> {
+  return app
+    .windows()
+    .filter((page) => !page.isClosed() && /\/renderer\/index\.html(?:[?#]|$)/.test(page.url()))
+}
 
 test('records a visit as a page is navigated', async ({ voyager, server }) => {
   await voyager.navigate(server.url('/home'))
@@ -85,6 +92,52 @@ test('history remove deletes a single entry', async ({ voyager, server }) => {
     )
     .toBe(0)
   await voyager.chrome.locator('body').press('Escape') // noop safe
+})
+
+test('history updates broadcast to other windows in the same profile only', async ({ voyager, server }) => {
+  await voyager.chrome.evaluate(() => window.voyager.windows.open())
+  await expect.poll(async () => (await chromePages(voyager.app)).length).toBe(2)
+  const pages = await chromePages(voyager.app)
+  const second = pages.find((page) => page !== voyager.chrome)
+  if (!second) throw new Error('Second browser window not found')
+
+  const otherProfile = await voyager.chrome.evaluate(() =>
+    window.voyager.profiles.create({ name: 'History Other' })
+  )
+  const beforeOther = await windowCount(voyager.app)
+  await voyager.chrome.evaluate(
+    (profileId) => window.voyager.profiles.openWindow(profileId),
+    otherProfile.id
+  )
+  await expect.poll(() => windowCount(voyager.app)).toBe(beforeOther + 1)
+  const other = await pollUntil(async () => {
+    for (const page of await chromePages(voyager.app)) {
+      try {
+        const state = await page.evaluate(() => window.voyager?.windows?.getState())
+        if (state?.profile.id === otherProfile.id && state.incognito === false) return page
+      } catch {
+        // ignore
+      }
+    }
+    return undefined
+  })
+
+  await voyager.navigate(server.url('/home'))
+  await expect
+    .poll(async () => (await second.evaluate(() => window.voyager.history.getState())).entries[0]?.url)
+    .toBe(server.url('/home'))
+
+  await voyager.tab.evaluate(() => {
+    document.title = 'Updated Home'
+  })
+  await expect
+    .poll(
+      async () => (await second.evaluate(() => window.voyager.history.getState())).entries[0]?.title
+    )
+    .toBe('Updated Home')
+
+  const otherEntries = await other.evaluate(() => window.voyager.history.getState())
+  expect(otherEntries.entries.some((entry: any) => entry.url === server.url('/home'))).toBe(false)
 })
 
 test('history clear empties the list via the panel', async ({ voyager, server }) => {
