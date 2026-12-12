@@ -1215,9 +1215,50 @@ export function registerIpcHandlers(context: IpcContext): void {
       throw new Error('Profile cannot be deleted')
     }
     // Close windows using the profile before clearing its session and files.
-    for (const window of allWindows()) {
-      if (window.profile === id && !window.window.isDestroyed()) window.window.close()
+    // Wait for each window to actually close; if any refuses (beforeunload
+    // veto), abort so profile storage is never removed while a renderer is alive.
+    const affected = allWindows().filter(
+      (window) => window.profile === id && !window.window.isDestroyed()
+    )
+    for (const controller of affected) {
+      const win = controller.window
+      await new Promise<void>((resolve, reject) => {
+        if (win.isDestroyed()) return resolve()
+        let settled = false
+        const finish = (error?: Error): void => {
+          if (settled) return
+          settled = true
+          win.removeListener('closed', onClosed)
+          win.removeListener('close', onClose)
+          if (error) reject(error)
+          else resolve()
+        }
+        const onClosed = (): void => finish()
+        const onClose = (closeEvent: { defaultPrevented: boolean }): void => {
+          // Defer so every close listener has run before we inspect the outcome.
+          setImmediate(() => {
+            if (settled || win.isDestroyed()) return
+            if (closeEvent.defaultPrevented) {
+              finish(new Error('Profile deletion cancelled because a window refused to close'))
+              return
+            }
+            // Still alive after a close attempt that did not complete: treat as refused.
+            finish(new Error('Profile deletion cancelled because a window refused to close'))
+          })
+        }
+        win.once('closed', onClosed)
+        win.on('close', onClose)
+        win.close()
+        if (!settled && win.isDestroyed()) finish()
+      })
     }
+    if (affected.some((window) => !window.window.isDestroyed())) {
+      throw new Error('Profile deletion cancelled because a window is still open')
+    }
+    // BaseWindow close does not guarantee child WebContentsView webContents
+    // have stopped. Close them explicitly so deleted profile pages cannot emit
+    // late navigation/history events that recreate profile state.
+    await Promise.all(affected.map((window) => window.destroyOwnedWebContents()))
     await deleteProfile(id)
     setLastProfileId(DEFAULT_PROFILE_ID)
     // A Settings window opened for the deleted profile must not keep reading or

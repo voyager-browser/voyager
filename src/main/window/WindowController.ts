@@ -368,6 +368,26 @@ export class WindowController {
     this.sendToChrome(IpcChannels.UiFocusOmnibox)
   }
 
+  /** Close owned webContents and wait for them to stop. */
+  async destroyOwnedWebContents(): Promise<void> {
+    const contents = [this.chrome.webContents, ...this.tabs.allWebContents()]
+    await Promise.all(
+      contents.map(
+        (wc) =>
+          new Promise<void>((resolve) => {
+            if (wc.isDestroyed()) return resolve()
+            wc.once('destroyed', () => resolve())
+            try {
+              wc.close()
+            } catch {
+              // ignore close errors; destroyed event or destroyed state will settle
+            }
+            if (wc.isDestroyed()) resolve()
+          })
+      )
+    )
+  }
+
   onDestroyed(callback: () => void): void {
     this.window.once('closed', callback)
   }
