@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { webContents, type Session } from 'electron'
 import { join } from 'node:path'
-import { BUILTIN_BLOCKED_DOMAINS } from '../../shared/content-blocking'
+import { BUILTIN_BLOCKED_DOMAINS, isBlockedHostname } from '../../shared/content-blocking'
 import {
   DEFAULT_FILTER_LISTS,
   filterListFor,
@@ -26,6 +26,27 @@ export const BLOCKED_DOMAINS = BUILTIN_BLOCKED_DOMAINS
 
 /** Per-profile merged domain sets; profiles can toggle blocking independently. */
 const blockedByProfile = new Map<string, Set<string>>()
+const enabledByProfile = new Map<string, boolean>()
+
+export function clearContentBlockingProfileCache(profileId: string): void {
+  blockedByProfile.delete(profileId)
+  enabledByProfile.delete(profileId)
+  exceptionsCache.delete(profileId)
+  exceptionSets.delete(profileId)
+  primedProfiles.delete(profileId)
+  // Withdraw in-flight refresh ownership so stale downloads cannot commit after
+  // deletion. Mark keys as cancelled (not owned) so a later legitimate refresh
+  // for the same profile ID can recover.
+  for (const [key] of refreshInProgress) {
+    if (key.startsWith(`${profileId}\n`)) refreshInProgress.set(key, CANCELLED_REFRESH)
+  }
+  sessionCounters.delete(profileId)
+  for (const [webContentsId, page] of pageCounters) {
+    if (page.profileId === profileId || page.statsKey === profileId) {
+      pageCounters.delete(webContentsId)
+    }
+  }
+}
 
 function blockedSet(profileId: string): Set<string> {
   let set = blockedByProfile.get(profileId)
@@ -36,15 +57,21 @@ function blockedSet(profileId: string): Set<string> {
   return set
 }
 
+export function isContentBlockingEnabled(profileId: string): boolean {
+  const cached = enabledByProfile.get(profileId)
+  if (cached !== undefined) return cached
+  const value = (getSettings(profileId, 'contentBlocking', false) as boolean) === true
+  enabledByProfile.set(profileId, value)
+  return value
+}
+
+export function setContentBlockingEnabled(profileId: string, value: boolean): void {
+  enabledByProfile.set(profileId, value)
+}
+
 /** True when `hostname` is a blocked domain or a subdomain of one. */
 export function isBlockedHost(profileId: string, hostname: string): boolean {
-  const exact = blockedSet(profileId)
-  const host = hostname.toLowerCase().replace(/\.$/, '')
-  const labels = host.split('.')
-  for (let i = 0; i < labels.length; i += 1) {
-    if (exact.has(labels.slice(i).join('.'))) return true
-  }
-  return false
+  return isBlockedHostname(blockedSet(profileId), hostname)
 }
 
 interface RemoteBlocklistCacheEntry {
@@ -72,7 +99,8 @@ const CUSTOM_CACHE_PREFIX = 'custom:'
 const FILE_CACHE_PREFIX = 'file:'
 
 const primedProfiles = new Set<string>()
-const refreshInProgress = new Set<string>()
+const refreshInProgress = new Map<string, symbol>()
+const CANCELLED_REFRESH = Symbol('cancelled-content-blocking-refresh')
 
 function normalizeDomain(value: string): string | null {
   const domain = value.trim().toLowerCase().replace(/\.$/, '')
@@ -291,14 +319,17 @@ function refreshKey(profileId: string, key: string): string {
 
 async function refreshRemoteBlocklist(profileId: string, target: RefreshTarget): Promise<void> {
   const rk = refreshKey(profileId, target.key)
-  if (refreshInProgress.has(rk)) return
-  refreshInProgress.add(rk)
+  const current = refreshInProgress.get(rk)
+  if (current && current !== CANCELLED_REFRESH) return
+  const owner = Symbol(rk)
+  refreshInProgress.set(rk, owner)
   const isCustom = target.key.startsWith(CUSTOM_CACHE_PREFIX)
   const minDomains = isCustom ? MIN_USER_LIST_DOMAINS : MIN_CATALOG_DOMAINS
   try {
     const response = await fetch(target.url, {
       signal: AbortSignal.timeout(15_000)
     })
+    if (refreshInProgress.get(rk) !== owner) return
     if (!response.ok) {
       if (isCustom) {
         setCustomFilterListError(
@@ -310,6 +341,7 @@ async function refreshRemoteBlocklist(profileId: string, target: RefreshTarget):
       return
     }
     const domains = parseHostsBlocklist(await response.text())
+    if (refreshInProgress.get(rk) !== owner) return
     if (domains.length < minDomains) {
       if (isCustom) {
         setCustomFilterListError(
@@ -334,11 +366,11 @@ async function refreshRemoteBlocklist(profileId: string, target: RefreshTarget):
     )
   } catch {
     // Network or storage failures fall back to whatever is already cached.
-    if (isCustom) {
+    if (refreshInProgress.get(rk) === owner && isCustom) {
       setCustomFilterListError(profileId, target.url, 'Could not apply the list. Check the URL.')
     }
   } finally {
-    refreshInProgress.delete(rk)
+    if (refreshInProgress.get(rk) === owner) refreshInProgress.delete(rk)
   }
 }
 
@@ -467,6 +499,7 @@ export function normalizeBlockingHost(value: string): string | null {
 }
 
 const exceptionsCache = new Map<string, string[]>()
+const exceptionSets = new Map<string, Set<string>>()
 
 /** Hostnames where tracker blocking is turned off for a profile. */
 export function contentBlockingExceptions(profileId: string): string[] {
@@ -478,6 +511,7 @@ export function contentBlockingExceptions(profileId: string): string[] {
     : []
   const normalized = [...new Set(hosts.filter((host): host is string => host !== null))].sort()
   exceptionsCache.set(profileId, normalized)
+  exceptionSets.set(profileId, new Set(normalized))
   return normalized
 }
 
@@ -492,11 +526,17 @@ export function setContentBlockingExceptions(profileId: string, hosts: string[])
   ].sort()
   setSettings(profileId, 'contentBlockingExceptions', normalized)
   exceptionsCache.set(profileId, normalized)
+  exceptionSets.set(profileId, new Set(normalized))
   return normalized
 }
 
 function isContentBlockingExempt(profileId: string, hostname: string): boolean {
-  return contentBlockingExceptions(profileId).includes(hostname)
+  let set = exceptionSets.get(profileId)
+  if (!set) {
+    contentBlockingExceptions(profileId)
+    set = exceptionSets.get(profileId)
+  }
+  return set?.has(hostname) ?? false
 }
 
 /** Turn tracker blocking on or off for one hostname. */
@@ -679,7 +719,7 @@ export function attachContentBlocking(
   sessionStatsKeys.set(ses, statsKey)
 
   ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
-    if ((getSettings(profileId, 'contentBlocking', false) as boolean) !== true) {
+    if (!isContentBlockingEnabled(profileId)) {
       callback({ cancel: false })
       return
     }

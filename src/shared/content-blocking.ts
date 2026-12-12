@@ -95,3 +95,26 @@ export const BUILTIN_BLOCKED_DOMAINS = [
   // Consent-adjacent telemetry used by ad tech
   'atwola.com'
 ] as const
+
+/**
+ * True when `hostname` is a blocked domain or a subdomain of one.
+ *
+ * This runs for every outgoing request while content blocking is enabled, so
+ * it avoids splitting the hostname into an array of labels and rejoining the
+ * suffixes. It walks the dot positions instead and slices only the candidate
+ * domain it is about to look up.
+ */
+export function isBlockedHostname(blocked: ReadonlySet<string>, hostname: string): boolean {
+  const trimmed = hostname.endsWith('.') ? hostname.slice(0, -1) : hostname
+  if (trimmed === '') return false
+  const host = trimmed.toLowerCase()
+
+  let start = 0
+  while (start < host.length) {
+    if (blocked.has(host.slice(start))) return true
+    const dot = host.indexOf('.', start)
+    if (dot === -1) return false
+    start = dot + 1
+  }
+  return false
+}

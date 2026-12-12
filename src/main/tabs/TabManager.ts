@@ -46,11 +46,14 @@ export class TabManager {
   private order: string[] = []
   private activeId: string | null = null
   private splitId: string | null = null
+  private broadcastQueued = false
+  private pendingState: BrowserState | null = null
   private readonly closedTabs: { url: string; title: string }[] = []
 
   constructor(
     private readonly window: WindowController,
-    private readonly onStateChanged: (state: BrowserState) => void
+    private readonly onStateChanged: (state: BrowserState) => void,
+    private readonly onStatePersist: (state: BrowserState) => void = () => {}
   ) {}
 
   get activeTabId(): string | null {
@@ -285,8 +288,9 @@ export class TabManager {
   }
 
   reorder(ids: string[]): void {
+    const knownIds = new Set(ids)
     const known = ids.filter((id) => this.entries.has(id))
-    const missing = this.order.filter((id) => !known.includes(id))
+    const missing = this.order.filter((id) => !knownIds.has(id))
     this.order = [...known, ...missing]
     this.normalizeOrder()
     this.broadcast()
@@ -501,8 +505,13 @@ export class TabManager {
 
   /** Pinned tabs always win the leftmost block, in their relative order. */
   private normalizeOrder(): void {
-    const pinned = this.order.filter((id) => this.entries.get(id)?.pinned ?? false)
-    const rest = this.order.filter((id) => !pinned.includes(id))
+    const pinned: string[] = []
+    const rest: string[] = []
+    for (const id of this.order) {
+      const entry = this.entries.get(id)
+      if (entry?.pinned) pinned.push(id)
+      else rest.push(id)
+    }
     this.order = [...pinned, ...rest]
   }
 
@@ -666,8 +675,24 @@ export class TabManager {
     })
   }
 
+  /**
+   * Persist the session checkpoint immediately so a window close cannot lose the
+   * latest tab state, but coalesce renderer notifications within one turn of the
+   * event loop. A single page load emits several title, favicon, and loading
+   * events; without coalescing each one rebuilt and serialized a full snapshot.
+   */
   private broadcast(): void {
-    this.onStateChanged(this.snapshot())
+    const state = this.snapshot()
+    this.onStatePersist(state)
+    this.pendingState = state
+    if (this.broadcastQueued) return
+    this.broadcastQueued = true
+    queueMicrotask(() => {
+      this.broadcastQueued = false
+      const latest = this.pendingState
+      this.pendingState = null
+      if (latest) this.onStateChanged(latest)
+    })
   }
 
   private handleBeforeInput(event: Electron.Event, input: Input): void {

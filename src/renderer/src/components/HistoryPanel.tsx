@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Search, Trash2, X } from 'lucide-react'
 import { useOverlaySignal } from '../lib/overlay'
 import { useBrowserStore } from '../state/browserStore'
@@ -44,6 +44,9 @@ function groupHistory(entries: HistoryEntry[]): HistoryGroup[] {
   return Array.from(groups, ([label, grouped]) => ({ label, entries: grouped }))
 }
 
+/** Keep the initial render small; large histories can contain thousands of rows. */
+const PAGE_SIZE = 100
+
 export function HistoryPanel({
   open,
   onClose,
@@ -59,6 +62,9 @@ export function HistoryPanel({
   const navigate = useBrowserStore((state) => state.navigate)
   const [query, setQuery] = useState('')
   const [confirmClear, setConfirmClear] = useState(false)
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const listRef = useRef<HTMLDivElement | null>(null)
+  const loadMoreRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     if (clearPrompt > 0) {
@@ -75,8 +81,33 @@ export function HistoryPanel({
 
   useOverlaySignal(open)
 
-  const results = useMemo(() => searchHistory(entries, query), [entries, query])
-  const groups = useMemo(() => groupHistory(results), [results])
+  // Filtering a very large history can take longer than a keystroke; let the
+  // input update immediately and catch the results up in a transition.
+  const deferredQuery = useDeferredValue(query)
+  const results = useMemo(() => searchHistory(entries, deferredQuery), [entries, deferredQuery])
+  const visibleResults = useMemo(() => results.slice(0, visibleCount), [results, visibleCount])
+  const groups = useMemo(() => groupHistory(visibleResults), [visibleResults])
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE)
+  }, [deferredQuery, open])
+
+  useEffect(() => {
+    if (!open || visibleCount >= results.length) return
+    const node = loadMoreRef.current
+    if (!node) return
+    // Load the next page when the user scrolls near the end of the list.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleCount((count) => Math.min(count + PAGE_SIZE, results.length))
+        }
+      },
+      { root: listRef.current, rootMargin: '0px 0px 500px 0px' }
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [open, results.length, visibleCount])
 
   if (!open) return null
 
@@ -151,54 +182,68 @@ export function HistoryPanel({
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto py-2">
+        <div ref={listRef} className="flex-1 overflow-y-auto py-2">
           {results.length === 0 ? (
             <p className="px-4 py-6 text-[13px] text-muted">No matching history</p>
           ) : (
-            groups.map((group) => (
-              <section key={group.label} className="mb-4 last:mb-2">
-                <h3 className="px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
-                  {group.label}
-                </h3>
-                <div>
-                  {group.entries.map((entry) => (
-                    <div
-                      key={entry.id}
-                      className="group relative flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-hover"
-                    >
-                      <button
-                        type="button"
-                        className="min-w-0 flex-1 text-left"
-                        onClick={() => {
-                          navigate(entry.url)
-                          onClose()
-                        }}
-                        title={entry.url}
+            <>
+              {groups.map((group) => (
+                <section key={group.label} className="mb-4 last:mb-2">
+                  <h3 className="px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                    {group.label}
+                  </h3>
+                  <div>
+                    {group.entries.map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="group relative flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-hover"
                       >
-                        <span className="block truncate text-[13px] text-fg">
-                          {entry.title || entry.url}
-                        </span>
-                        <span className="block truncate text-[11.5px] text-muted">
-                          {entry.url} · {formatHistoryTime(entry.visitedAt)}
-                          {entry.visitCount > 1 ? ` · ${entry.visitCount} visits` : ''}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          remove(entry.id)
-                        }}
-                        aria-label="Remove from history"
-                        className="no-drag flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted opacity-0 transition-opacity hover:bg-hover hover:text-fg group-hover:opacity-100"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                        <button
+                          type="button"
+                          className="min-w-0 flex-1 text-left"
+                          onClick={() => {
+                            navigate(entry.url)
+                            onClose()
+                          }}
+                          title={entry.url}
+                        >
+                          <span className="block truncate text-[13px] text-fg">
+                            {entry.title || entry.url}
+                          </span>
+                          <span className="block truncate text-[11.5px] text-muted">
+                            {entry.url} · {formatHistoryTime(entry.visitedAt)}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            remove(entry.id)
+                          }}
+                          aria-label="Remove from history"
+                          className="no-drag flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted opacity-0 transition-opacity hover:bg-hover hover:text-fg group-hover:opacity-100"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ))}
+              {visibleCount < results.length && (
+                <div ref={loadMoreRef} className="px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setVisibleCount((count) => Math.min(count + PAGE_SIZE, results.length))
+                    }
+                    className="w-full rounded-md border border-border px-3 py-2 text-[12.5px] text-fg transition-colors hover:bg-hover"
+                  >
+                    Show more ({results.length - visibleCount} remaining)
+                  </button>
                 </div>
-              </section>
-            ))
+              )}
+            </>
           )}
         </div>
       </div>

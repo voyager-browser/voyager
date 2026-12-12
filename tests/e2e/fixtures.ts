@@ -54,9 +54,24 @@ export const test = base.extend<Fixtures>({
       return voyager
     }
     await provide(launch)
-    for (const voyager of launched) await voyager.close()
+    const errors: unknown[] = []
+    for (const voyager of launched) {
+      try {
+        await voyager.close()
+      } catch (error) {
+        errors.push(error)
+      }
+    }
     // Apps registered before a failed setup never became VoyagerApps.
-    await apps.closeAll()
+    try {
+      await apps.closeAll()
+    } catch (error) {
+      errors.push(error)
+    }
+    if (errors.length === 1) throw errors[0]
+    if (errors.length > 1) {
+      throw new AggregateError(errors, 'Failed to close one or more Voyager apps during teardown')
+    }
   },
 
   voyager: async ({ launchVoyager }, provide) => {
