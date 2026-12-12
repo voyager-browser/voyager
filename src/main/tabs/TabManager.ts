@@ -47,11 +47,13 @@ export class TabManager {
   private activeId: string | null = null
   private splitId: string | null = null
   private broadcastQueued = false
+  private pendingState: BrowserState | null = null
   private readonly closedTabs: { url: string; title: string }[] = []
 
   constructor(
     private readonly window: WindowController,
-    private readonly onStateChanged: (state: BrowserState) => void
+    private readonly onStateChanged: (state: BrowserState) => void,
+    private readonly onStatePersist: (state: BrowserState) => void = () => {}
   ) {}
 
   get activeTabId(): string | null {
@@ -674,16 +676,22 @@ export class TabManager {
   }
 
   /**
-   * Coalesce snapshots within one turn of the event loop. A single page load
-   * emits several title, favicon, and loading events; without this each one
-   * rebuilt the full tab snapshot and serialized it to the chrome renderer.
+   * Persist the session checkpoint immediately so a window close cannot lose the
+   * latest tab state, but coalesce renderer notifications within one turn of the
+   * event loop. A single page load emits several title, favicon, and loading
+   * events; without coalescing each one rebuilt and serialized a full snapshot.
    */
   private broadcast(): void {
+    const state = this.snapshot()
+    this.onStatePersist(state)
+    this.pendingState = state
     if (this.broadcastQueued) return
     this.broadcastQueued = true
     queueMicrotask(() => {
       this.broadcastQueued = false
-      this.onStateChanged(this.snapshot())
+      const latest = this.pendingState
+      this.pendingState = null
+      if (latest) this.onStateChanged(latest)
     })
   }
 

@@ -103,10 +103,15 @@ export class WindowController {
     // an overlay (dropdown / palette / menu) below the toolbar.
     this.chrome.setBackgroundColor('#00000000')
 
-    this.tabs = new TabManager(this, (state) => {
-      this.sendToChrome(IpcChannels.TabsStateChanged, state)
-      this.persistSession(state)
-    })
+    this.tabs = new TabManager(
+      this,
+      (state) => {
+        this.sendToChrome(IpcChannels.TabsStateChanged, state)
+      },
+      (state) => {
+        this.persistSession(state)
+      }
+    )
 
     this.window.contentView.addChildView(this.chrome)
 

@@ -28,6 +28,23 @@ export const BLOCKED_DOMAINS = BUILTIN_BLOCKED_DOMAINS
 const blockedByProfile = new Map<string, Set<string>>()
 const enabledByProfile = new Map<string, boolean>()
 
+export function clearContentBlockingProfileCache(profileId: string): void {
+  blockedByProfile.delete(profileId)
+  enabledByProfile.delete(profileId)
+  exceptionsCache.delete(profileId)
+  exceptionSets.delete(profileId)
+  primedProfiles.delete(profileId)
+  for (const key of refreshInProgress) {
+    if (key.startsWith(`${profileId}\n`)) refreshInProgress.delete(key)
+  }
+  sessionCounters.delete(profileId)
+  for (const [webContentsId, page] of pageCounters) {
+    if (page.profileId === profileId || page.statsKey === profileId) {
+      pageCounters.delete(webContentsId)
+    }
+  }
+}
+
 function blockedSet(profileId: string): Set<string> {
   let set = blockedByProfile.get(profileId)
   if (!set) {
