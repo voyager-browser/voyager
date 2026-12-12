@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, BaseWindow, WebContentsView, session, type WebContents } from 'electron'
 import { randomUUID } from 'node:crypto'
@@ -381,7 +382,12 @@ export class WindowController {
       await this.chrome.webContents.loadFile(join(__dirname, '../renderer/index.html'))
     }
     this.restoreSession(initialUrl)
-    this.window.show()
+    if (!(
+      process.env['VOYAGER_E2E'] === '1' &&
+      existsSync(join(app.getPath('userData'), '.e2e-hide-windows'))
+    )) {
+      this.window.show()
+    }
     this.settleLayout()
   }
 
