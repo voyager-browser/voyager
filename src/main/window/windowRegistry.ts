@@ -4,6 +4,15 @@ import type { WindowController } from './WindowController'
 const controllers = new Set<WindowController>()
 const activeWindowListeners = new Set<() => void>()
 let active: WindowController | null = null
+let quitting = false
+
+export function markAppQuitting(): void {
+  quitting = true
+}
+
+export function isAppQuitting(): boolean {
+  return quitting
+}
 
 /**
  * Observe focus changes so shared UI (currently the application menu) can
