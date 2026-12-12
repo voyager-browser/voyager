@@ -35,10 +35,10 @@ export function clearContentBlockingProfileCache(profileId: string): void {
   exceptionSets.delete(profileId)
   primedProfiles.delete(profileId)
   // Withdraw in-flight refresh ownership so stale downloads cannot commit after
-  // deletion and cannot clear a newer refresh's key. Keep the key occupied to
-  // prevent overlapping refreshes for the retired profile id.
+  // deletion. Mark keys as cancelled (not owned) so a later legitimate refresh
+  // for the same profile ID can recover.
   for (const [key] of refreshInProgress) {
-    if (key.startsWith(`${profileId}\n`)) refreshInProgress.set(key, Symbol('cancelled'))
+    if (key.startsWith(`${profileId}\n`)) refreshInProgress.set(key, CANCELLED_REFRESH)
   }
   sessionCounters.delete(profileId)
   for (const [webContentsId, page] of pageCounters) {
@@ -100,6 +100,7 @@ const FILE_CACHE_PREFIX = 'file:'
 
 const primedProfiles = new Set<string>()
 const refreshInProgress = new Map<string, symbol>()
+const CANCELLED_REFRESH = Symbol('cancelled-content-blocking-refresh')
 
 function normalizeDomain(value: string): string | null {
   const domain = value.trim().toLowerCase().replace(/\.$/, '')
@@ -318,7 +319,8 @@ function refreshKey(profileId: string, key: string): string {
 
 async function refreshRemoteBlocklist(profileId: string, target: RefreshTarget): Promise<void> {
   const rk = refreshKey(profileId, target.key)
-  if (refreshInProgress.has(rk)) return
+  const current = refreshInProgress.get(rk)
+  if (current && current !== CANCELLED_REFRESH) return
   const owner = Symbol(rk)
   refreshInProgress.set(rk, owner)
   const isCustom = target.key.startsWith(CUSTOM_CACHE_PREFIX)
