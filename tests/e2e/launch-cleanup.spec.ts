@@ -16,7 +16,14 @@ test('closes and registers a raw app when setup fails after launch', async () =>
     },
     close: async () => {
       closeCalls += 1
-    }
+    },
+    process: () => ({
+      exitCode: 0,
+      signalCode: null,
+      once: () => app.process(),
+      off: () => app.process(),
+      kill: () => true
+    })
   } as unknown as ElectronApplication
   const registry = createAppRegistry()
 

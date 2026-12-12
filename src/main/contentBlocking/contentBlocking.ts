@@ -34,8 +34,11 @@ export function clearContentBlockingProfileCache(profileId: string): void {
   exceptionsCache.delete(profileId)
   exceptionSets.delete(profileId)
   primedProfiles.delete(profileId)
-  for (const key of refreshInProgress) {
-    if (key.startsWith(`${profileId}\n`)) refreshInProgress.delete(key)
+  // Withdraw in-flight refresh ownership so stale downloads cannot commit after
+  // deletion and cannot clear a newer refresh's key. Keep the key occupied to
+  // prevent overlapping refreshes for the retired profile id.
+  for (const [key] of refreshInProgress) {
+    if (key.startsWith(`${profileId}\n`)) refreshInProgress.set(key, Symbol('cancelled'))
   }
   sessionCounters.delete(profileId)
   for (const [webContentsId, page] of pageCounters) {
@@ -96,7 +99,7 @@ const CUSTOM_CACHE_PREFIX = 'custom:'
 const FILE_CACHE_PREFIX = 'file:'
 
 const primedProfiles = new Set<string>()
-const refreshInProgress = new Set<string>()
+const refreshInProgress = new Map<string, symbol>()
 
 function normalizeDomain(value: string): string | null {
   const domain = value.trim().toLowerCase().replace(/\.$/, '')
@@ -316,13 +319,15 @@ function refreshKey(profileId: string, key: string): string {
 async function refreshRemoteBlocklist(profileId: string, target: RefreshTarget): Promise<void> {
   const rk = refreshKey(profileId, target.key)
   if (refreshInProgress.has(rk)) return
-  refreshInProgress.add(rk)
+  const owner = Symbol(rk)
+  refreshInProgress.set(rk, owner)
   const isCustom = target.key.startsWith(CUSTOM_CACHE_PREFIX)
   const minDomains = isCustom ? MIN_USER_LIST_DOMAINS : MIN_CATALOG_DOMAINS
   try {
     const response = await fetch(target.url, {
       signal: AbortSignal.timeout(15_000)
     })
+    if (refreshInProgress.get(rk) !== owner) return
     if (!response.ok) {
       if (isCustom) {
         setCustomFilterListError(
@@ -334,6 +339,7 @@ async function refreshRemoteBlocklist(profileId: string, target: RefreshTarget):
       return
     }
     const domains = parseHostsBlocklist(await response.text())
+    if (refreshInProgress.get(rk) !== owner) return
     if (domains.length < minDomains) {
       if (isCustom) {
         setCustomFilterListError(
@@ -358,11 +364,11 @@ async function refreshRemoteBlocklist(profileId: string, target: RefreshTarget):
     )
   } catch {
     // Network or storage failures fall back to whatever is already cached.
-    if (isCustom) {
+    if (refreshInProgress.get(rk) === owner && isCustom) {
       setCustomFilterListError(profileId, target.url, 'Could not apply the list. Check the URL.')
     }
   } finally {
-    refreshInProgress.delete(rk)
+    if (refreshInProgress.get(rk) === owner) refreshInProgress.delete(rk)
   }
 }
 
