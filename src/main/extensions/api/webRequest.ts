@@ -73,7 +73,8 @@ const BLOCKING_EVENTS: BlockingEventName[] = [
   'onHeadersReceived'
 ]
 const LISTENER_KEY_PREFIX = 'webRequest:listeners:'
-const REQUEST_FILTER = { urls: ['http://*/*', 'https://*/*'] }
+// Scheme wildcard covers http and https for request interception.
+const REQUEST_FILTER = { urls: ['*://*/*'] }
 const DECISION_TIMEOUT_MS = 40
 const WEB_REQUEST_PERMISSIONS = ['webRequest'] as const
 const BLOCKING_PERMISSIONS = ['webRequest', 'webRequestBlocking'] as const

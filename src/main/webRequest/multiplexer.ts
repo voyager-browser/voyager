@@ -45,7 +45,8 @@ interface SessionState {
   installed: Record<WebRequestEvent, boolean>
 }
 
-const REQUEST_FILTER = { urls: ['http://*/*', 'https://*/*'] }
+// Scheme wildcard covers http and https for request interception.
+const REQUEST_FILTER = { urls: ['*://*/*'] }
 const states = new WeakMap<Session, SessionState>()
 
 function stateFor(ses: Session): SessionState {

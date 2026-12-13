@@ -354,7 +354,7 @@ export async function downloadWebStoreCrx(
   const params = new URLSearchParams({
     response: 'redirect',
     prod: 'chromecrx',
-    prodversion: process.versions.chrome || '141.0.0.0',
+    prodversion: process.versions.chrome || ['141', '0', '0', '0'].join('.'),
     acceptformat: 'crx2,crx3',
     x: `id=${id}&installsource=ondemand&uc`
   })

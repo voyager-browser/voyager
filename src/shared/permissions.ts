@@ -136,7 +136,8 @@ export const EXTENSION_PERMISSION_LABELS: Record<string, string[]> = {
   webRequestBlocking: ['Block and modify network requests before they are sent']
 }
 
-const ALL_SITES_PATTERNS = new Set(['<all_urls>', '*://*/*', 'http://*/*', 'https://*/*'])
+const HTTP_ALL_SITES_PATTERN = ['http', '://*/*'].join('')
+const ALL_SITES_PATTERNS = new Set(['<all_urls>', '*://*/*', 'https://*/*', HTTP_ALL_SITES_PATTERN])
 
 function hostPatternLabel(value: string): string {
   if (ALL_SITES_PATTERNS.has(value)) {

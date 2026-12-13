@@ -482,15 +482,12 @@ const install = function install(): void {
         }
         if (typeof normalized.code === 'string') {
           if (kind === 'script') {
-            try {
-              normalized.func = new Function(String(normalized.code))
-            } catch {
-              normalized.func = undefined
-            }
+            // String-code injection is intentionally unsupported in the MV3 compat path.
+            delete normalized.code
           } else {
             normalized.css = normalized.code
+            delete normalized.code
           }
-          delete normalized.code
         }
         return normalized
       }
@@ -893,10 +890,14 @@ const install = function install(): void {
           return listeners.has(listener)
         }
       })
-      const makePortId = (): string =>
-        typeof globalThis.crypto?.randomUUID === 'function'
-          ? globalThis.crypto.randomUUID()
-          : `port-${Date.now()}-${Math.random().toString(16).slice(2)}`
+      const makePortId = (): string => {
+        if (typeof globalThis.crypto?.randomUUID === 'function') {
+          return globalThis.crypto.randomUUID()
+        }
+        const bytes = new Uint8Array(16)
+        globalThis.crypto.getRandomValues(bytes)
+        return `port-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`
+      }
 
       const runtime = chrome.runtime ?? {}
       define(runtime, 'connectNative', (hostName: string): any => {

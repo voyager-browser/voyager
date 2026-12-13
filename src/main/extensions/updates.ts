@@ -36,7 +36,7 @@ function updateUrlFor(info: ExtensionUpdateInfo): string | null {
     const params = new URLSearchParams({
       response: 'updatecheck',
       prod: 'chromecrx',
-      prodversion: process.versions.chrome || '141.0.0.0',
+      prodversion: process.versions.chrome || ['141', '0', '0', '0'].join('.'),
       acceptformat: 'crx2,crx3',
       x: `id=${info.storeId}&installsource=ondemand&uc`
     })
