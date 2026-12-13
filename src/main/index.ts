@@ -117,19 +117,15 @@ app.whenReady().then(async (): Promise<void> => {
     if (controller?.window.isDestroyed()) controller = null
   })
   const startupUrls = takePendingUrls()
-  let shown = false
   try {
     await controller.show(startupUrls[0])
     for (const url of startupUrls.slice(1)) controller.openUrl(url)
-    shown = true
   } finally {
-    if (shown) starting = false
+    starting = false
   }
   // Links delivered during startup were queued rather than opened against a
   // half-initialized window; open them now, in arrival order.
-  if (shown) {
-    for (const url of takePendingUrls()) controller.openUrl(url)
-  }
+  for (const url of takePendingUrls()) controller.openUrl(url)
 })
 
 app.on('activate', () => {

@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, BrowserWindow, type WebContents } from 'electron'
 import { SETTINGS_URL } from '../../shared/constants'
@@ -40,12 +39,7 @@ function settingsUrlFor(target?: SettingsTarget): string {
 
 function showSettingsWindowIfAllowed(win: BrowserWindow): void {
   if (win.isDestroyed()) return
-  if (
-    process.env['VOYAGER_E2E'] === '1' &&
-    existsSync(join(app.getPath('userData'), '.e2e-hide-windows'))
-  ) {
-    return
-  }
+  if (process.env['VOYAGER_E2E_HIDE_WINDOWS'] === '1') return
   win.show()
 }
 
@@ -83,7 +77,9 @@ export function openSettingsWindow(target?: SettingsTarget, profileId?: string):
       const pending = settingsLoad
       if (pending) {
         void pending
-          .then(() => showSettingsWindowIfAllowed(existing))
+          .then(() => {
+            showSettingsWindowIfAllowed(existing)
+          })
           .catch(() => {
             if (settingsWindow === existing && settingsLoad === pending) {
               settingsLoadFailed = true

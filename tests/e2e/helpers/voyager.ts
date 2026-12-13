@@ -190,18 +190,14 @@ async function launchWithRetry(
 
 export async function launchVoyager(options: LaunchOptions): Promise<VoyagerApp> {
   if (options.seed) seedUserData(options.userDataDir, options.seed)
-  mkdirSync(options.userDataDir, { recursive: true })
   mkdirSync(options.downloadDir, { recursive: true })
-  // Test harness only (temp userDataDir): hide windows on local E2E runs to
-  // avoid desktop popups; keep them visible on CI where xvfb/Linux focus tests
-  // were flaky/failing with hidden windows.
-  if (!process.env.CI) {
-    writeFileSync(join(options.userDataDir, '.e2e-hide-windows'), '')
-  }
 
   const env = {
     ...process.env,
     VOYAGER_E2E: '1',
+    // Hide windows locally to avoid desktop popups; keep them visible on CI
+    // where xvfb/Linux focus tests were flaky/failing with hidden windows.
+    VOYAGER_E2E_HIDE_WINDOWS: process.env.CI ? '0' : '1',
     ELECTRON_DISABLE_SECURITY_WARNINGS: '1'
   } as Record<string, string>
 
