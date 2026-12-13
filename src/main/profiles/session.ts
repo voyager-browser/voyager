@@ -53,7 +53,20 @@ export function sessionsForProfile(profileId: string): Session[] {
  */
 export async function applyProxyForProfileSessions(profileId: string): Promise<void> {
   const config = proxyConfigForProfile(profileId)
-  await Promise.all(sessionsForProfile(profileId).map((ses) => applyProxyConfig(ses, config)))
+  const [primary, ...incognitoSessions] = sessionsForProfile(profileId)
+  if (!primary) return
+  // The profile's own session is authoritative: if it rejects, the saved policy
+  // is not live and the caller needs to know. Incognito partitions are best
+  // effort because a closing window must not block acknowledging the change.
+  await applyProxyConfig(primary, config)
+  const results = await Promise.allSettled(
+    incognitoSessions.map((ses) => applyProxyConfig(ses, config))
+  )
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      console.error('[proxy] failed to apply profile policy to an incognito session', result.reason)
+    }
+  }
 }
 
 export function applySpellcheckForProfileSessions(profileId: string): void {

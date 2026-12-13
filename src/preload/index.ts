@@ -88,8 +88,8 @@ const api = {
       key: keyof UserPreferences,
       value: boolean | string | string[] | number
     ): Promise<UserPreferences> => ipcRenderer.invoke(IpcChannels.SettingsSet, key, value),
-    setProxy: (config: ProxyConfig): Promise<UserPreferences> =>
-      ipcRenderer.invoke(IpcChannels.SettingsSetProxy, config),
+    setProxy: (config: ProxyConfig, profileId?: string): Promise<UserPreferences> =>
+      ipcRenderer.invoke(IpcChannels.SettingsSetProxy, config, profileId),
     importFilterFile: (name: string, content: string): Promise<UserPreferences> =>
       ipcRenderer.invoke(IpcChannels.ContentBlockingImportFile, { name, content }),
     removeFilterFile: (id: string): Promise<UserPreferences> =>

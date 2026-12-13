@@ -238,6 +238,9 @@ export function SettingsPage(): React.JSX.Element {
   const [contactDraft, setContactDraft] = useState<Partial<AutofillContact>>({})
   const [showPaymentForm, setShowPaymentForm] = useState(false)
   const [paymentDraft, setPaymentDraft] = useState<Partial<AutofillPaymentMethod>>({})
+  // Profile this document loaded for. Proxy commits carry it so a request queued
+  // before the shared Settings window is retargeted cannot land on the new profile.
+  const settingsProfileIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     const bookmarks = useBookmarksStore.getState()
@@ -253,7 +256,10 @@ export function SettingsPage(): React.JSX.Element {
     })
     void window.voyager.appInfo().then(setAppInfo)
     void window.voyager.defaultBrowser.isDefault().then(setIsDefaultBrowser)
-    void window.voyager.profiles.getState().then(setProfiles)
+    void window.voyager.profiles.getState().then((state) => {
+      settingsProfileIdRef.current = state.activeProfileId
+      setProfiles(state)
+    })
     void window.voyager.autofill.getState().then(setAutofill)
 
     const unsubscribes = [
@@ -303,7 +309,10 @@ export function SettingsPage(): React.JSX.Element {
 
   const proxyEditingRef = useRef(false)
   const proxyDraftRef = useRef(proxyDraft)
-  const proxyCommitRef = useRef<Promise<void>>(Promise.resolve())
+  // Each staged edit bumps the generation so a response for an older draft can
+  // never replace a newer one, even when its apply finishes later.
+  const proxyDraftGenerationRef = useRef(0)
+  const proxyPendingCommitsRef = useRef(0)
   const savedProxyConfig = useMemo<ProxyConfig>(
     () => ({
       mode: preferences.proxyMode,
@@ -322,17 +331,23 @@ export function SettingsPage(): React.JSX.Element {
   )
 
   const stageProxyDraft = (next: ProxyConfig): void => {
+    proxyDraftGenerationRef.current += 1
     proxyDraftRef.current = next
     setProxyDraft(next)
   }
 
   const commitProxy = (config: ProxyConfig): void => {
     const normalized = normalizeProxyConfig(config)
-    // Serialize commits so a slow apply cannot overwrite a newer complete config.
-    proxyCommitRef.current = proxyCommitRef.current
-      .catch(() => undefined)
-      .then(async () => {
-        const prefs = await window.voyager.settings.setProxy(normalized)
+    const generation = proxyDraftGenerationRef.current
+    // Send immediately and let the main process serialize applies per profile.
+    // Holding the request here would drop it if the Settings window closes while
+    // an earlier apply is still running.
+    proxyPendingCommitsRef.current += 1
+    void window.voyager.settings
+      .setProxy(normalized, settingsProfileIdRef.current ?? undefined)
+      .then((prefs) => {
+        // A newer staged draft owns the UI and the next commit's response.
+        if (proxyDraftGenerationRef.current !== generation) return
         setPreferences(prefs)
         if (!proxyEditingRef.current) {
           const saved = proxyConfigFromPreferences(prefs)
@@ -340,18 +355,20 @@ export function SettingsPage(): React.JSX.Element {
           setProxyDraft(saved)
         }
       })
+      .catch(() => undefined)
+      .finally(() => {
+        proxyPendingCommitsRef.current -= 1
+      })
   }
 
   const changeProxyMode = (mode: ProxyMode): void => {
-    const next = { ...proxyDraftRef.current, mode }
-    stageProxyDraft(next)
-    commitProxy(next)
+    // Mode and type belong to the same edit transaction as host, port, and
+    // bypass rules; committing them alone would publish a half-edited route.
+    stageProxyDraft({ ...proxyDraftRef.current, mode })
   }
 
   const changeProxyScheme = (scheme: ProxyScheme): void => {
-    const next = { ...proxyDraftRef.current, scheme }
-    stageProxyDraft(next)
-    commitProxy(next)
+    stageProxyDraft({ ...proxyDraftRef.current, scheme })
   }
 
   const handleProxyFocus = (): void => {
@@ -368,7 +385,9 @@ export function SettingsPage(): React.JSX.Element {
   }
 
   useEffect(() => {
-    if (proxyEditingRef.current) return
+    // Never replace a draft the user is editing or one that still has a commit
+    // in flight; the commit response will sync the draft when it is authoritative.
+    if (proxyEditingRef.current || proxyPendingCommitsRef.current > 0) return
     proxyDraftRef.current = savedProxyConfig
     setProxyDraft(savedProxyConfig)
   }, [savedProxyConfig])

@@ -99,6 +99,7 @@ import {
   createProfile,
   deleteProfile,
   listProfiles,
+  profileById,
   setLastProfileId,
   updateProfile
 } from '../profiles/profiles'
@@ -493,12 +494,39 @@ export function registerIpcHandlers(context: IpcContext): void {
     }
   )
 
+  // Applies are serialized per profile so two complete drafts committed in
+  // quick succession cannot finish out of order. Each apply re-reads the
+  // persisted config, so the newest committed config always wins.
+  const proxyApplyQueues = new Map<string, Promise<void>>()
+  const applyProxyForProfileSerially = async (profileId: string): Promise<void> => {
+    const previous = proxyApplyQueues.get(profileId) ?? Promise.resolve()
+    const apply = previous
+      .catch(() => undefined)
+      .then(() => applyProxyForProfileSessions(profileId))
+    proxyApplyQueues.set(profileId, apply)
+    try {
+      await apply
+    } finally {
+      if (proxyApplyQueues.get(profileId) === apply) proxyApplyQueues.delete(profileId)
+    }
+  }
+
   ipcMain.handle(
     IpcChannels.SettingsSetProxy,
-    async (_event, input: unknown): Promise<UserPreferences> => {
-      const profileId = profileFor(_event as any)
+    async (_event, input: unknown, originProfileId?: unknown): Promise<UserPreferences> => {
       if (!input || typeof input !== 'object') {
         throw new Error('Invalid proxy configuration')
+      }
+      // A settings document is bound to the profile it loaded for. The shared
+      // Settings window can be retargeted while a commit is queued, and
+      // resolving only from the sender would write that draft to the new profile.
+      let profileId: string
+      if (originProfileId === undefined) {
+        profileId = profileFor(_event as any)
+      } else if (typeof originProfileId === 'string' && profileById(originProfileId)) {
+        profileId = originProfileId
+      } else {
+        throw new Error('Unknown proxy profile')
       }
       const config = input as Partial<ProxyConfig>
       if (!isProxyMode(config.mode)) throw new Error('Invalid proxy mode')
@@ -510,15 +538,15 @@ export function registerIpcHandlers(context: IpcContext): void {
       if (typeof config.bypassRules !== 'string') {
         throw new Error('Invalid proxy bypass rules')
       }
-      // Persist and apply the whole configuration in one step so sessions never
-      // observe a host from one edit with a port from another.
+      // Persist the whole configuration in one step so sessions never observe a
+      // host from one edit with a port from another.
       const normalized = normalizeProxyConfig(config)
       setSettings(profileId, 'proxyMode', normalized.mode)
       setSettings(profileId, 'proxyScheme', normalized.scheme)
       setSettings(profileId, 'proxyHost', normalized.host)
       setSettings(profileId, 'proxyPort', normalized.port)
       setSettings(profileId, 'proxyBypassRules', normalized.bypassRules)
-      await applyProxyForProfileSessions(profileId)
+      await applyProxyForProfileSerially(profileId)
       const prefs = userPreferences(profileId)
       sendToProfile(profileId, IpcChannels.SettingsChanged, prefs)
       return prefs
