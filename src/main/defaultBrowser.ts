@@ -1,6 +1,5 @@
 import { app } from 'electron'
 import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 
 /** URL schemes Voyager can own, including normal web browsing. */
@@ -17,51 +16,53 @@ const TRUSTED_XDG_DIRS = new Set([
   '/run/current-system/sw/bin'
 ])
 
-function resolveXdgTool(tool: 'xdg-settings' | 'xdg-mime'): string | null {
+function trustedXdgCommands(tool: 'xdg-settings' | 'xdg-mime'): string[] {
+  const commands: string[] = []
   for (const dir of (process.env.PATH ?? '').split(delimiter)) {
     if (!TRUSTED_XDG_DIRS.has(dir)) continue
-    const candidate = join(dir, tool)
-    if (existsSync(candidate)) return candidate
+    const command = join(dir, tool)
+    if (!commands.includes(command)) commands.push(command)
+  }
+  return commands
+}
+
+function linuxDefaultBrowser(): string | null {
+  for (const command of trustedXdgCommands('xdg-settings')) {
+    try {
+      const result = execFileSync(command, ['get', 'default-web-browser'], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore']
+      })
+      return result.trim() || null
+    } catch {
+      // Try the next trusted location; missing tooling falls through to null.
+    }
   }
   return null
 }
 
-function linuxDefaultBrowser(): string | null {
-  const command = resolveXdgTool('xdg-settings')
-  if (!command) return null
-  try {
-    const result = execFileSync(command, ['get', 'default-web-browser'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore']
-    })
-    return result.trim() || null
-  } catch {
-    return null
-  }
-}
-
 function setLinuxDefaultBrowser(): void {
-  const settings = resolveXdgTool('xdg-settings')
-  if (settings) {
+  for (const command of trustedXdgCommands('xdg-settings')) {
     try {
-      execFileSync(settings, ['set', 'default-web-browser', LINUX_DESKTOP_FILE], {
+      execFileSync(command, ['set', 'default-web-browser', LINUX_DESKTOP_FILE], {
         stdio: 'ignore'
       })
       return
     } catch {
-      // Fall through to xdg-mime below for minimal desktop environments.
+      // Try the next trusted location, then fall back to xdg-mime.
     }
   }
-  const mime = resolveXdgTool('xdg-mime')
-  if (!mime) return
-  try {
-    for (const scheme of ['http', 'https']) {
-      execFileSync(mime, ['default', LINUX_DESKTOP_FILE, `x-scheme-handler/${scheme}`], {
-        stdio: 'ignore'
-      })
+  for (const command of trustedXdgCommands('xdg-mime')) {
+    try {
+      for (const scheme of ['http', 'https']) {
+        execFileSync(command, ['default', LINUX_DESKTOP_FILE, `x-scheme-handler/${scheme}`], {
+          stdio: 'ignore'
+        })
+      }
+      return
+    } catch {
+      // Try the next trusted location.
     }
-  } catch {
-    // The desktop environment may not expose xdg tooling.
   }
 }
 
