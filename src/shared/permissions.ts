@@ -147,7 +147,12 @@ function hostPatternLabel(value: string): string {
   try {
     host = new URL(value).host || value
   } catch {
-    host = value.replace(/^\*:\/\//, '').replace(/\/.*$/, '')
+    host = value
+    if (host.startsWith('*://')) {
+      host = host.slice('*://'.length)
+    }
+    const slash = host.indexOf('/')
+    host = slash === -1 ? host : host.slice(0, slash)
   }
   return `Read and change your data on ${host}`
 }

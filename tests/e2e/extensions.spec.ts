@@ -477,6 +477,7 @@ test('opens a Voyager tab when an extension calls chrome.tabs.create', async ({
   })
   const extensions = await voyager.chrome.evaluate(() => window.voyager.extensions.getState())
   const id = extensions[0]?.id as string
+  expect(id).toBeTruthy()
   await voyager.chrome.evaluate(async (extensionId) => {
     await window.voyager.extensions.setSiteAccess(extensionId, 'all')
     await window.voyager.extensions.openPopup(extensionId, 'popup.html', 100, 100)
@@ -503,6 +504,7 @@ test('maps chrome.tabs queries and actions to Voyager tabs', async ({ launchVoya
   })
   const extensions = await voyager.chrome.evaluate(() => window.voyager.extensions.getState())
   const id = extensions[0]?.id as string
+  expect(id).toBeTruthy()
   await voyager.chrome.evaluate(async (extensionId) => {
     await window.voyager.extensions.setSiteAccess(extensionId, 'all')
   }, id)
@@ -645,6 +647,7 @@ test('serves permission IPC from an MV3 background service worker', async ({ lau
       timeout: 15_000
     })
     .toBe(true)
+  expect((await voyager.state()).tabs.some((tab) => tab.url.endsWith('/probe.html'))).toBe(true)
 })
 
 test('prompts before granting a new extension permission', async ({ launchVoyager }) => {
@@ -1195,6 +1198,7 @@ test('reopens an action popup after Escape dismisses it', async ({ launchVoyager
   })
   const extensions = await voyager.chrome.evaluate(() => window.voyager.extensions.getState())
   const id = extensions[0]?.id as string
+  expect(id).toBeTruthy()
   const open = () =>
     voyager.chrome.evaluate((extensionId) => {
       void window.voyager.extensions.openPopup(extensionId, 'popup.html', 100, 100)

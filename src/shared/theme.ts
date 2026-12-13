@@ -103,9 +103,9 @@ function rgbFromHex(hex: string): [number, number, number] {
           .join('')
       : value
   return [
-    parseInt(expanded.slice(0, 2), 16),
-    parseInt(expanded.slice(2, 4), 16),
-    parseInt(expanded.slice(4, 6), 16)
+    Number.parseInt(expanded.slice(0, 2), 16),
+    Number.parseInt(expanded.slice(2, 4), 16),
+    Number.parseInt(expanded.slice(4, 6), 16)
   ]
 }
 

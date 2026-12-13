@@ -1,7 +1,12 @@
 import type { ExtensionTab } from '../../../shared/extensionTabs'
 import { createWindow } from '../../window/createWindow'
 import type { WindowController } from '../../window/WindowController'
-import { activeWindow, allWindows, onActiveWindowChange, windowForAnyWebContents } from '../../window/windowRegistry'
+import {
+  activeWindow,
+  allWindows,
+  onActiveWindowChange,
+  windowForAnyWebContents
+} from '../../window/windowRegistry'
 import { asExtensionTab, entriesForWindow } from '../tabProjection'
 import { extensionCanAccessSite } from '../siteAccess'
 import { broadcastExtensionApiEvent } from './events'
@@ -105,11 +110,14 @@ function visibleWindowTab(
 ): ExtensionTab {
   const tab = { ...asExtensionTab(entry), windowId }
   if (extensionId && extensionCanAccessSite(profileId, extensionId, entry.tab.url)) return tab
-  delete tab.url
-  delete tab.pendingUrl
-  delete tab.title
-  delete tab.favIconUrl
-  return tab
+  const {
+    url: _url,
+    pendingUrl: _pendingUrl,
+    title: _title,
+    favIconUrl: _favIconUrl,
+    ...hidden
+  } = tab
+  return { ...hidden }
 }
 
 function asChromeWindow(
@@ -308,7 +316,7 @@ export function registerWindows(): void {
         const manifest = (context.manifest ?? {}) as Record<string, unknown>
         const shortName = typeof manifest.short_name === 'string' ? manifest.short_name : undefined
         const name = typeof manifest.name === 'string' ? manifest.name : undefined
-        const title = popup ? (shortName || name || 'Extension') : undefined
+        const title = popup ? shortName || name || 'Extension' : undefined
         const controller = createWindow({
           incognito: options.incognito === true,
           profileId,
@@ -371,7 +379,8 @@ export function registerWindows(): void {
         const id = resolveWindowId(profileId, args[0])
         let controller = id === null ? null : controllerForId(profileId, id)
         if (!controller) {
-          const sender = context.event && 'sender' in context.event ? context.event.sender : undefined
+          const sender =
+            context.event && 'sender' in context.event ? context.event.sender : undefined
           const owner = windowForAnyWebContents(sender)
           if (owner && owner.profile === profileId) controller = owner
         }

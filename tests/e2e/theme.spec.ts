@@ -398,6 +398,7 @@ test('imported Chrome theme leaves settings unchanged', async ({ voyager }) => {
   await expect
     .poll(() => settings.evaluate(() => document.documentElement.dataset.voyagerTheme ?? null))
     .toBeNull()
+  expect(before.background).not.toBe('')
 })
 
 test('Chrome Web Store install button downloads and applies the theme', async ({

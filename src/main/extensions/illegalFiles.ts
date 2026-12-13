@@ -42,13 +42,19 @@ const KNOWN_DEVICES = new Set([
 const MAGIC_NAMES = new Set(['desktop.ini', 'thumbs.db', 'conin$', 'conout$'])
 const ARCHIVE_METADATA = new Set(['_metadata', '__macosx'])
 
+function trimTrailing(name: string, chars: string): string {
+  let end = name.length
+  while (end > 0 && chars.includes(name[end - 1])) end -= 1
+  return name.slice(0, end)
+}
+
 /** Mirror Chromium's `IsReservedNameOnWindows` check. */
 export function isWindowsReservedName(name: string): boolean {
   const lower = name.toLowerCase()
-  const trimmed = lower.replace(/[ .]+$/, '')
+  const trimmed = trimTrailing(lower, ' .')
   if (MAGIC_NAMES.has(trimmed)) return true
   const separator = trimmed.indexOf('.')
-  const prefix = separator === -1 ? trimmed : trimmed.slice(0, separator).replace(/ +$/, '')
+  const prefix = separator === -1 ? trimmed : trimTrailing(trimmed.slice(0, separator), ' ')
   return KNOWN_DEVICES.has(trimmed) || KNOWN_DEVICES.has(prefix)
 }
 

@@ -150,7 +150,7 @@ function recentlyClosed(profileId: string, args: unknown[]): ChromeSession[] {
       const window: ChromeSessionWindow = {
         focused: false,
         incognito: false,
-        tabs: tabs.map(chromeTabFromRecord)
+        tabs: tabs.map((tab, index) => chromeTabFromRecord(tab, index))
       }
       sessions.push(makeSession(`saved:${profileId}`, [window], { window }))
     }
@@ -166,7 +166,7 @@ function deviceSessions(profileId: string): ChromeSession[] {
       windows.push({
         focused: false,
         incognito: false,
-        tabs: tabs.map(chromeTabFromRecord)
+        tabs: tabs.map((tab, index) => chromeTabFromRecord(tab, index))
       })
     }
   }

@@ -314,9 +314,14 @@ function applyThemeMode(mode: ThemeMode): void {
 
 function matchesHostPattern(pattern: string, origin: string): boolean {
   if (pattern === '<all_urls>' || pattern === '*://*/*' || pattern === '*://*') return true
-  const match = pattern.match(/^([^:]+):\/\/([^/]*)\/?(.*)$/)
-  if (!match) return false
-  const [, scheme, host, path] = match
+  const separator = pattern.indexOf('://')
+  if (separator === -1) return false
+  const scheme = pattern.slice(0, separator)
+  if (!scheme) return false
+  const rest = pattern.slice(separator + '://'.length)
+  const slash = rest.indexOf('/')
+  const host = slash === -1 ? rest : rest.slice(0, slash)
+  const path = slash === -1 ? undefined : rest.slice(slash + 1)
   let target: URL
   try {
     target = new URL(origin)
@@ -1054,11 +1059,14 @@ export function registerIpcHandlers(context: IpcContext): void {
       const visibleTab = (entry: ExtensionTabEntryWithContents) => {
         const tab = asExtensionTab(entry)
         if (canAccess(entry)) return tab
-        delete tab.url
-        delete tab.pendingUrl
-        delete tab.title
-        delete tab.favIconUrl
-        return tab
+        const {
+          url: _url,
+          pendingUrl: _pendingUrl,
+          title: _title,
+          favIconUrl: _favIconUrl,
+          ...hidden
+        } = tab
+        return { ...hidden }
       }
       const refreshed = (entry: ExtensionTabEntryWithContents): ExtensionTabEntryWithContents =>
         extensionTabEntries(context.profileId).find(
