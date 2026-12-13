@@ -23,7 +23,8 @@ function topSiteUrls(profileId: string): string[] {
   const cached = topSitesCache.get(profileId)
   if (cached && cached.store === store && cached.version === version) return cached.urls
 
-  const entries = store.get('entries')
+  const rawEntries = store.get('entries')
+  const entries = Array.isArray(rawEntries) ? rawEntries : []
   const byOrigin = new Map<string, { url: string; score: number; visitedAt: number }>()
   for (const entry of entries) {
     if (!entry?.url || !/^https?:\/\//i.test(entry.url)) continue

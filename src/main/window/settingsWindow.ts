@@ -3,6 +3,7 @@ import { app, BrowserWindow, type WebContents } from 'electron'
 import { SETTINGS_URL } from '../../shared/constants'
 import { DEFAULT_PROFILE_ID } from '../../shared/profiles'
 import type { SettingsTarget } from '../../shared/types'
+import { profileById } from '../profiles/profiles'
 
 let settingsWindow: BrowserWindow | null = null
 /** Profile whose data the open settings window is showing. */
@@ -37,7 +38,8 @@ function settingsUrlFor(target?: SettingsTarget): string {
 
 /** Open the settings window, or focus it when it is already open. */
 export function openSettingsWindow(target?: SettingsTarget, profileId?: string): void {
-  const targetProfile = profileId ?? settingsProfileId
+  const requestedProfile = profileId ?? settingsProfileId
+  const targetProfile = profileById(requestedProfile) ? requestedProfile : DEFAULT_PROFILE_ID
   const url = settingsUrlFor(target)
   const existing = settingsWindow
   if (existing && !existing.isDestroyed()) {

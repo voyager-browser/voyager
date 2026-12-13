@@ -102,6 +102,7 @@ import {
   createProfile,
   deleteProfile,
   listProfiles,
+  profileById,
   setLastProfileId,
   updateProfile
 } from '../profiles/profiles'
@@ -1237,7 +1238,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
 
   ipcMain.handle(IpcChannels.ProfilesOpenWindow, (event, id: string) => {
-    if (typeof id !== 'string') throw new Error('Invalid profile')
+    if (typeof id !== 'string' || !profileById(id)) throw new Error('Invalid profile')
     createWindow({ profileId: id })
     setLastProfileId(id)
     void event

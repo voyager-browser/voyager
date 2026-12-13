@@ -1,5 +1,6 @@
 import { queuePendingUrls, takePendingUrls } from '../launch/pendingUrls'
-import { lastProfileId, setLastProfileId } from '../profiles/profiles'
+import { lastProfileId, profileById, setLastProfileId } from '../profiles/profiles'
+import { DEFAULT_PROFILE_ID } from '../../shared/profiles'
 import { WindowController } from './WindowController'
 import { registerWindow } from './windowRegistry'
 
@@ -13,7 +14,8 @@ export interface CreateWindowOptions {
 /** Open another full Voyager window, replaying any queued external URLs. */
 export function createWindow(options: CreateWindowOptions | string = {}): WindowController {
   const normalized = typeof options === 'string' ? { url: options } : options
-  const profileId = normalized.profileId ?? lastProfileId()
+  const requestedProfileId = normalized.profileId ?? lastProfileId()
+  const profileId = profileById(requestedProfileId) ? requestedProfileId : DEFAULT_PROFILE_ID
   // An explicitly requested URL keeps its place; queued links follow it in
   // arrival order. Deduplicate so a repeated launch event opens one tab.
   const urls = [
