@@ -1,14 +1,36 @@
 import { app } from 'electron'
 import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
 
 /** URL schemes Voyager can own, including normal web browsing. */
 export const SUPPORTED_PROTOCOLS = ['http', 'https'] as const
 
 const LINUX_DESKTOP_FILE = 'voyager.desktop'
 
+// xdg tooling must come from fixed system locations. Searching every directory
+// in PATH would let a user-writable entry substitute the executable we launch.
+const TRUSTED_XDG_DIRS = new Set([
+  '/usr/bin',
+  '/bin',
+  '/usr/local/bin',
+  '/run/current-system/sw/bin'
+])
+
+function resolveXdgTool(tool: 'xdg-settings' | 'xdg-mime'): string | null {
+  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
+    if (!TRUSTED_XDG_DIRS.has(dir)) continue
+    const candidate = join(dir, tool)
+    if (existsSync(candidate)) return candidate
+  }
+  return null
+}
+
 function linuxDefaultBrowser(): string | null {
+  const command = resolveXdgTool('xdg-settings')
+  if (!command) return null
   try {
-    const result = execFileSync('xdg-settings', ['get', 'default-web-browser'], {
+    const result = execFileSync(command, ['get', 'default-web-browser'], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore']
     })
@@ -19,17 +41,22 @@ function linuxDefaultBrowser(): string | null {
 }
 
 function setLinuxDefaultBrowser(): void {
-  try {
-    execFileSync('xdg-settings', ['set', 'default-web-browser', LINUX_DESKTOP_FILE], {
-      stdio: 'ignore'
-    })
-    return
-  } catch {
-    // Fall through to xdg-mime below for minimal desktop environments.
+  const settings = resolveXdgTool('xdg-settings')
+  if (settings) {
+    try {
+      execFileSync(settings, ['set', 'default-web-browser', LINUX_DESKTOP_FILE], {
+        stdio: 'ignore'
+      })
+      return
+    } catch {
+      // Fall through to xdg-mime below for minimal desktop environments.
+    }
   }
+  const mime = resolveXdgTool('xdg-mime')
+  if (!mime) return
   try {
     for (const scheme of ['http', 'https']) {
-      execFileSync('xdg-mime', ['default', LINUX_DESKTOP_FILE, `x-scheme-handler/${scheme}`], {
+      execFileSync(mime, ['default', LINUX_DESKTOP_FILE, `x-scheme-handler/${scheme}`], {
         stdio: 'ignore'
       })
     }
