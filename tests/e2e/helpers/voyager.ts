@@ -92,15 +92,18 @@ export async function closeElectronApp(app: ElectronApplication): Promise<void> 
     }
 
     let graceful = true
+    let closeTimeout: NodeJS.Timeout | undefined
     try {
       await Promise.race([
         app.close(),
-        delay(10_000).then(() => {
-          throw new Error('electron close timeout')
+        new Promise<never>((_, reject) => {
+          closeTimeout = setTimeout(() => reject(new Error('electron close timeout')), 10_000)
         })
       ])
     } catch {
       graceful = false
+    } finally {
+      if (closeTimeout) clearTimeout(closeTimeout)
     }
 
     if (exited()) {
@@ -167,7 +170,10 @@ export function createAppRegistry(): AppRegistry {
       }
       if (errors.length === 1) throw errors[0]
       if (errors.length > 1) {
-        throw new AggregateError(errors, 'Failed to close one or more Electron apps during teardown')
+        throw new AggregateError(
+          errors,
+          'Failed to close one or more Electron apps during teardown'
+        )
       }
     }
   }
@@ -368,7 +374,10 @@ export async function launchVoyager(options: LaunchOptions): Promise<VoyagerApp>
       if (closeError === error) throw error
       const message = error instanceof Error ? error.message : String(error)
       throw Object.assign(
-        new AggregateError([error, closeError], `Voyager setup failed and cleanup also failed: ${message}`),
+        new AggregateError(
+          [error, closeError],
+          `Voyager setup failed and cleanup also failed: ${message}`
+        ),
         { cause: error }
       )
     }
