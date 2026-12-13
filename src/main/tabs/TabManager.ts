@@ -49,12 +49,17 @@ export class TabManager {
   private broadcastQueued = false
   private pendingState: BrowserState | null = null
   private readonly closedTabs: { url: string; title: string }[] = []
+  private readonly onStateChanged: (state: BrowserState) => void
+  private readonly onStatePersist: (state: BrowserState) => void
 
   constructor(
     private readonly window: WindowController,
-    private readonly onStateChanged: (state: BrowserState) => void,
-    private readonly onStatePersist: (state: BrowserState) => void = () => {}
-  ) {}
+    onStateChanged: (state: BrowserState) => void,
+    onStatePersist: (state: BrowserState) => void = () => undefined
+  ) {
+    this.onStateChanged = onStateChanged
+    this.onStatePersist = onStatePersist
+  }
 
   get activeTabId(): string | null {
     return this.activeId
@@ -579,7 +584,10 @@ export class TabManager {
         // stayed open. Real navigations are recorded by did-navigate / did-navigate-in-page.
         if (updateHistoryTitle(profileId, entry.url, newTitle)) {
           try {
-            this.window.sendToChrome(IpcChannels.HistoryStateChanged, currentHistoryState(profileId))
+            this.window.sendToChrome(
+              IpcChannels.HistoryStateChanged,
+              currentHistoryState(profileId)
+            )
           } catch {
             // Ignore.
           }

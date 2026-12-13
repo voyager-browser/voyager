@@ -106,7 +106,9 @@ export function HistoryPanel({
       { root: listRef.current, rootMargin: '0px 0px 500px 0px' }
     )
     observer.observe(node)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+    }
   }, [open, results.length, visibleCount])
 
   if (!open) return null
@@ -234,9 +236,9 @@ export function HistoryPanel({
                 <div ref={loadMoreRef} className="px-4 py-3">
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
                       setVisibleCount((count) => Math.min(count + PAGE_SIZE, results.length))
-                    }
+                    }}
                     className="w-full rounded-md border border-border px-3 py-2 text-[12.5px] text-fg transition-colors hover:bg-hover"
                   >
                     Show more ({results.length - visibleCount} remaining)

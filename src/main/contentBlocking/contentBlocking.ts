@@ -60,7 +60,7 @@ function blockedSet(profileId: string): Set<string> {
 export function isContentBlockingEnabled(profileId: string): boolean {
   const cached = enabledByProfile.get(profileId)
   if (cached !== undefined) return cached
-  const value = (getSettings(profileId, 'contentBlocking', false) as boolean) === true
+  const value = Boolean(getSettings(profileId, 'contentBlocking', false))
   enabledByProfile.set(profileId, value)
   return value
 }
