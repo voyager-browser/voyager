@@ -283,7 +283,9 @@ test('incognito sessions receive live proxy and spellcheck updates', async ({
     )
     .toBe(true)
 
-  const otherProfile = await voyager.chrome.evaluate(() => window.voyager.profiles.create({ name: 'Other' }))
+  const otherProfile = await voyager.chrome.evaluate(() =>
+    window.voyager.profiles.create({ name: 'Other' })
+  )
   const before = await windowCount(voyager.app)
   await voyager.chrome.evaluate(
     (profileId) => window.voyager.profiles.openWindow(profileId),
@@ -293,10 +295,15 @@ test('incognito sessions receive live proxy and spellcheck updates', async ({
   await chromePageForProfile(voyager.app, otherProfile.id, false)
 
   await voyager.chrome.evaluate(() => window.voyager.settings.set('spellcheck', false))
-  await voyager.chrome.evaluate(() => window.voyager.settings.set('proxyMode', 'fixed_servers'))
-  await voyager.chrome.evaluate(() => window.voyager.settings.set('proxyHost', '127.0.0.1'))
-  await voyager.chrome.evaluate(() => window.voyager.settings.set('proxyPort', 18888))
-  await voyager.chrome.evaluate(() => window.voyager.settings.set('proxyBypassRules', '127.0.0.1'))
+  await voyager.chrome.evaluate(() =>
+    window.voyager.settings.setProxy({
+      mode: 'fixed_servers',
+      scheme: 'http',
+      host: '127.0.0.1',
+      port: 18888,
+      bypassRules: '127.0.0.1'
+    })
+  )
 
   await expect
     .poll(async () =>
@@ -330,11 +337,16 @@ test('incognito sessions inherit the owner proxy, spellcheck and content blockin
 }) => {
   await voyager.chrome.evaluate(() => window.voyager.settings.set('spellcheck', false))
   await voyager.chrome.evaluate(() => window.voyager.settings.set('contentBlocking', true))
-  await voyager.chrome.evaluate(() => window.voyager.settings.set('proxyMode', 'fixed_servers'))
-  await voyager.chrome.evaluate(() => window.voyager.settings.set('proxyHost', '127.0.0.1'))
-  await voyager.chrome.evaluate(() => window.voyager.settings.set('proxyPort', 18888))
   // Keep the local test server reachable while external URLs use the proxy.
-  await voyager.chrome.evaluate(() => window.voyager.settings.set('proxyBypassRules', '127.0.0.1'))
+  await voyager.chrome.evaluate(() =>
+    window.voyager.settings.setProxy({
+      mode: 'fixed_servers',
+      scheme: 'http',
+      host: '127.0.0.1',
+      port: 18888,
+      bypassRules: '127.0.0.1'
+    })
+  )
 
   const owner = await voyager.chrome.evaluate(() => window.voyager.windows.getState())
   const before = await windowCount(voyager.app)

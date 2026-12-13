@@ -10,7 +10,7 @@ import {
   currentSitePermissions
 } from '../permissions/permissions'
 import { registerVoyagerProtocol } from '../protocol/voyagerProtocol'
-import { applyProxyForProfile } from '../proxy/proxy'
+import { applyProxyConfig, applyProxyForProfile, proxyConfigForProfile } from '../proxy/proxy'
 import { applyUserAgentForProfile } from '../userAgent/userAgent'
 import { runTopSitesPreload } from '../preload/preloadTopSites'
 import { getSettings } from '../store'
@@ -44,6 +44,25 @@ export function sessionsForProfile(profileId: string): Session[] {
     result.push(ses)
   }
   return result
+}
+
+/**
+ * Apply a profile policy to every session it currently owns, including open
+ * incognito partitions. Live settings edits and the application menu must share
+ * this path so they cannot disagree about which sessions received the change.
+ */
+export async function applyProxyForProfileSessions(profileId: string): Promise<void> {
+  const config = proxyConfigForProfile(profileId)
+  await Promise.all(sessionsForProfile(profileId).map((ses) => applyProxyConfig(ses, config)))
+}
+
+export function applySpellcheckForProfileSessions(profileId: string): void {
+  const enabled = getSettings(profileId, 'spellcheck', true) !== false
+  for (const ses of sessionsForProfile(profileId)) ses.setSpellCheckerEnabled(enabled)
+}
+
+export function applyUserAgentForProfileSessions(profileId: string): void {
+  for (const ses of sessionsForProfile(profileId)) applyUserAgentForProfile(ses, profileId)
 }
 
 /** Send a profile-scoped event to that profile's windows and settings page. */

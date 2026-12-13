@@ -41,6 +41,7 @@ import type {
   ProfilesState,
   RenameProfileInput
 } from '../shared/profiles'
+import type { ProxyConfig } from '../shared/proxy'
 
 const allowedChannels = new Set<string>(ALL_IPC_CHANNELS)
 
@@ -87,6 +88,8 @@ const api = {
       key: keyof UserPreferences,
       value: boolean | string | string[] | number
     ): Promise<UserPreferences> => ipcRenderer.invoke(IpcChannels.SettingsSet, key, value),
+    setProxy: (config: ProxyConfig): Promise<UserPreferences> =>
+      ipcRenderer.invoke(IpcChannels.SettingsSetProxy, config),
     importFilterFile: (name: string, content: string): Promise<UserPreferences> =>
       ipcRenderer.invoke(IpcChannels.ContentBlockingImportFile, { name, content }),
     removeFilterFile: (id: string): Promise<UserPreferences> =>

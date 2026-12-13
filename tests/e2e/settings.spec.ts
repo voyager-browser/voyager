@@ -298,6 +298,8 @@ test('proxy settings default to system and persist per profile', async ({ voyage
   await proxy.getByLabel('Host').fill('127.0.0.1')
   await proxy.getByLabel('Port').fill('1080')
   await proxy.getByLabel('Type').selectOption('socks5')
+  // Manual proxy fields are staged and committed together when focus leaves the section.
+  await proxy.getByLabel('Type').blur()
 
   await expect
     .poll(async () => (await settings.evaluate(() => window.voyager.settings.get())).proxyMode)
