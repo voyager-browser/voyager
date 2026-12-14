@@ -38,8 +38,11 @@ function settingsUrlFor(target?: SettingsTarget): string {
 
 /** Open the settings window, or focus it when it is already open. */
 export function openSettingsWindow(target?: SettingsTarget, profileId?: string): void {
-  const requestedProfile = profileId ?? settingsProfileId
-  const targetProfile = profileById(requestedProfile) ? requestedProfile : DEFAULT_PROFILE_ID
+  // An explicit profile that no longer exists must not silently become Default:
+  // its caller (for example Page Info from a closing window) would then read and
+  // change another profile's site permissions.
+  if (profileId !== undefined && !profileById(profileId)) return
+  const targetProfile = profileId ?? settingsProfileId
   const url = settingsUrlFor(target)
   const existing = settingsWindow
   if (existing && !existing.isDestroyed()) {
@@ -66,7 +69,12 @@ export function openSettingsWindow(target?: SettingsTarget, profileId?: string):
   })
 
   win.on('closed', () => {
-    if (settingsWindow === win) settingsWindow = null
+    if (settingsWindow === win) {
+      settingsWindow = null
+      // Do not let a later menu open reuse a profile that may have been deleted
+      // while this window was closing.
+      settingsProfileId = DEFAULT_PROFILE_ID
+    }
   })
 
   settingsWindow = win

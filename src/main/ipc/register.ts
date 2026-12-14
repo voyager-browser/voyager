@@ -1261,14 +1261,15 @@ export function registerIpcHandlers(context: IpcContext): void {
     // Otherwise a surviving window can still send actions with the stale id
     // while the session and stores are being cleared.
     await closeProfileWindows(id)
-    // A Settings window opened for the deleted profile must not keep reading or
-    // writing that profile's stores. Retarget it before the async store teardown
-    // so IPC from that window cannot reopen the profile being deleted.
+    await deleteProfile(id)
+    setLastProfileId(DEFAULT_PROFILE_ID)
+    // Retarget only after teardown: doing it earlier would rebind the existing
+    // Settings page to Default while that page is still live and loading its
+    // replacement. Repeat the check here so a Settings window reopened during
+    // teardown is also moved off the deleted profile.
     if (settingsTargetProfileId() === id) {
       openSettingsWindow(undefined, DEFAULT_PROFILE_ID)
     }
-    await deleteProfile(id)
-    setLastProfileId(DEFAULT_PROFILE_ID)
     broadcastProfiles()
     void event
     return profilesState(DEFAULT_PROFILE_ID)

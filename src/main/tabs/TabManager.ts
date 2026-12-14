@@ -36,6 +36,12 @@ function isInternalUrl(url: string): boolean {
   return url.startsWith('voyager://')
 }
 
+function ignoreState(state: BrowserState): void {
+  void state
+}
+
+type StateCallback = typeof ignoreState
+
 /**
  * Owns every tab in the window. Each tab is a sandboxed WebContentsView whose
  * lifecycle events are projected into a TabState snapshot; any change is
@@ -49,13 +55,13 @@ export class TabManager {
   private broadcastQueued = false
   private pendingState: BrowserState | null = null
   private readonly closedTabs: { url: string; title: string }[] = []
-  private readonly onStateChanged: (state: BrowserState) => void
-  private readonly onStatePersist: (_state: BrowserState) => void
+  private readonly onStateChanged: StateCallback
+  private readonly onStatePersist: StateCallback
 
   constructor(
     private readonly window: WindowController,
-    onStateChanged: (_state: BrowserState) => void,
-    onStatePersist: (_state: BrowserState) => void = () => undefined
+    onStateChanged: StateCallback,
+    onStatePersist: StateCallback = ignoreState
   ) {
     this.onStateChanged = onStateChanged
     this.onStatePersist = onStatePersist
