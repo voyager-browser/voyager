@@ -244,6 +244,43 @@ function userPreferences(profileId: string): UserPreferences {
   }
 }
 
+const PROFILE_CLOSE_TIMEOUT_MS = 10_000
+
+function profileWindows(profileId: string): WindowController[] {
+  return allWindows().filter(
+    (controller) => controller.profile === profileId && !controller.window.isDestroyed()
+  )
+}
+
+/**
+ * Wait until every window for a profile is really gone before the profile is
+ * removed. A window whose close is vetoed can otherwise outlive the registry
+ * entry and later open a URL in another profile's session.
+ */
+async function closeProfileWindows(profileId: string): Promise<void> {
+  let windows = profileWindows(profileId)
+  while (windows.length > 0) {
+    await Promise.all(
+      windows.map((controller) => {
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const closed = new Promise<void>((resolve) => {
+          controller.onDestroyed(resolve)
+          controller.window.close()
+        })
+        const timedOut = new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error('Profile window did not close before deletion')),
+            PROFILE_CLOSE_TIMEOUT_MS
+          )
+        })
+        return Promise.race([closed, timedOut]).finally(() => clearTimeout(timer))
+      })
+    )
+    // A close handler may open another window while these are shutting down.
+    windows = profileWindows(profileId)
+  }
+}
+
 export function registerIpcHandlers(context: IpcContext): void {
   // Apply the persisted theme before any renderer starts.
   nativeTheme.themeSource = getThemeMode()
@@ -1220,18 +1257,18 @@ export function registerIpcHandlers(context: IpcContext): void {
     if (typeof id !== 'string' || id === DEFAULT_PROFILE_ID) {
       throw new Error('Profile cannot be deleted')
     }
-    // Close windows using the profile before clearing its session and files.
-    for (const window of allWindows()) {
-      if (window.profile === id && !window.window.isDestroyed()) window.window.close()
-    }
-    await deleteProfile(id)
-    setLastProfileId(DEFAULT_PROFILE_ID)
+    // Close and wait for every profile window before removing the profile.
+    // Otherwise a surviving window can still send actions with the stale id
+    // while the session and stores are being cleared.
+    await closeProfileWindows(id)
     // A Settings window opened for the deleted profile must not keep reading or
-    // writing that profile's stores. Reload it against the default profile
-    // before sending the updated registry so its active id is accurate.
+    // writing that profile's stores. Retarget it before the async store teardown
+    // so IPC from that window cannot reopen the profile being deleted.
     if (settingsTargetProfileId() === id) {
       openSettingsWindow(undefined, DEFAULT_PROFILE_ID)
     }
+    await deleteProfile(id)
+    setLastProfileId(DEFAULT_PROFILE_ID)
     broadcastProfiles()
     void event
     return profilesState(DEFAULT_PROFILE_ID)

@@ -50,12 +50,12 @@ export class TabManager {
   private pendingState: BrowserState | null = null
   private readonly closedTabs: { url: string; title: string }[] = []
   private readonly onStateChanged: (state: BrowserState) => void
-  private readonly onStatePersist: (state: BrowserState) => void
+  private readonly onStatePersist: (_state: BrowserState) => void
 
   constructor(
     private readonly window: WindowController,
-    onStateChanged: (state: BrowserState) => void,
-    onStatePersist: (state: BrowserState) => void = () => undefined
+    onStateChanged: (_state: BrowserState) => void,
+    onStatePersist: (_state: BrowserState) => void = () => undefined
   ) {
     this.onStateChanged = onStateChanged
     this.onStatePersist = onStatePersist
