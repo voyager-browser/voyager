@@ -1,5 +1,5 @@
 import { queuePendingUrls, takePendingUrls } from '../launch/pendingUrls'
-import { lastProfileId, profileById, setLastProfileId } from '../profiles/profiles'
+import { lastProfileId, profileIsAvailable, setLastProfileId } from '../profiles/profiles'
 import { DEFAULT_PROFILE_ID } from '../../shared/profiles'
 import { WindowController } from './WindowController'
 import { registerWindow } from './windowRegistry'
@@ -15,7 +15,7 @@ export interface CreateWindowOptions {
 export function createWindow(options: CreateWindowOptions | string = {}): WindowController {
   const normalized = typeof options === 'string' ? { url: options } : options
   const requestedProfileId = normalized.profileId ?? lastProfileId()
-  const profileId = profileById(requestedProfileId) ? requestedProfileId : DEFAULT_PROFILE_ID
+  const profileId = profileIsAvailable(requestedProfileId) ? requestedProfileId : DEFAULT_PROFILE_ID
   // An explicitly requested URL keeps its place; queued links follow it in
   // arrival order. Deduplicate so a repeated launch event opens one tab.
   const urls = [

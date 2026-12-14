@@ -3,7 +3,7 @@ import { app, BrowserWindow, type WebContents } from 'electron'
 import { SETTINGS_URL } from '../../shared/constants'
 import { DEFAULT_PROFILE_ID } from '../../shared/profiles'
 import type { SettingsTarget } from '../../shared/types'
-import { profileById } from '../profiles/profiles'
+import { profileIsAvailable } from '../profiles/profiles'
 
 let settingsWindow: BrowserWindow | null = null
 /** Profile whose data the open settings window is showing. */
@@ -41,7 +41,7 @@ export function openSettingsWindow(target?: SettingsTarget, profileId?: string):
   // An explicit profile that no longer exists must not silently become Default:
   // its caller (for example Page Info from a closing window) would then read and
   // change another profile's site permissions.
-  if (profileId !== undefined && !profileById(profileId)) return
+  if (profileId !== undefined && !profileIsAvailable(profileId)) return
   const targetProfile = profileId ?? settingsProfileId
   const url = settingsUrlFor(target)
   const existing = settingsWindow

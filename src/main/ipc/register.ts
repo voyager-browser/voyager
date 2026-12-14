@@ -99,10 +99,12 @@ import {
   syncContentBlocking
 } from '../contentBlocking/contentBlocking'
 import {
+  beginProfileDeletion,
   createProfile,
   deleteProfile,
+  endProfileDeletion,
   listProfiles,
-  profileById,
+  profileIsAvailable,
   setLastProfileId,
   updateProfile
 } from '../profiles/profiles'
@@ -1254,29 +1256,36 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
 
   ipcMain.handle(IpcChannels.ProfilesDelete, async (event, id: string) => {
-    if (typeof id !== 'string' || id === DEFAULT_PROFILE_ID) {
+    if (typeof id !== 'string' || id === DEFAULT_PROFILE_ID || !profileIsAvailable(id)) {
       throw new Error('Profile cannot be deleted')
     }
-    // Close and wait for every profile window before removing the profile.
-    // Otherwise a surviving window can still send actions with the stale id
-    // while the session and stores are being cleared.
-    await closeProfileWindows(id)
-    await deleteProfile(id)
-    setLastProfileId(DEFAULT_PROFILE_ID)
-    // Retarget only after teardown: doing it earlier would rebind the existing
-    // Settings page to Default while that page is still live and loading its
-    // replacement. Repeat the check here so a Settings window reopened during
-    // teardown is also moved off the deleted profile.
-    if (settingsTargetProfileId() === id) {
-      openSettingsWindow(undefined, DEFAULT_PROFILE_ID)
+    // Mark the profile unavailable before the first await so no window can be
+    // admitted for it while its windows close and its session is cleared.
+    beginProfileDeletion(id)
+    try {
+      // Close and wait for every profile window before removing the profile.
+      // Otherwise a surviving window can still send actions with the stale id
+      // while the session and stores are being cleared.
+      await closeProfileWindows(id)
+      await deleteProfile(id)
+      setLastProfileId(DEFAULT_PROFILE_ID)
+      // Retarget only after teardown: doing it earlier would rebind the existing
+      // Settings page to Default while that page is still live and loading its
+      // replacement. Repeat the check here so a Settings window reopened during
+      // teardown is also moved off the deleted profile.
+      if (settingsTargetProfileId() === id) {
+        openSettingsWindow(undefined, DEFAULT_PROFILE_ID)
+      }
+      broadcastProfiles()
+      void event
+      return profilesState(DEFAULT_PROFILE_ID)
+    } finally {
+      endProfileDeletion(id)
     }
-    broadcastProfiles()
-    void event
-    return profilesState(DEFAULT_PROFILE_ID)
   })
 
   ipcMain.handle(IpcChannels.ProfilesOpenWindow, (event, id: string) => {
-    if (typeof id !== 'string' || !profileById(id)) throw new Error('Invalid profile')
+    if (typeof id !== 'string' || !profileIsAvailable(id)) throw new Error('Invalid profile')
     createWindow({ profileId: id })
     setLastProfileId(id)
     void event

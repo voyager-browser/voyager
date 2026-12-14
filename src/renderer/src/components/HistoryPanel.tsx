@@ -233,16 +233,12 @@ export function HistoryPanel({
                 </section>
               ))}
               {visibleCount < results.length && (
-                <div ref={loadMoreRef} className="px-4 py-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVisibleCount((count) => Math.min(count + PAGE_SIZE, results.length))
-                    }}
-                    className="w-full rounded-md border border-border px-3 py-2 text-[12.5px] text-fg transition-colors hover:bg-hover"
-                  >
-                    Show more ({results.length - visibleCount} remaining)
-                  </button>
+                <div
+                  ref={loadMoreRef}
+                  className="px-4 py-3 text-center text-[12px] text-muted"
+                  aria-live="polite"
+                >
+                  Loading more…
                 </div>
               )}
             </>
