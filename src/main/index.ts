@@ -12,9 +12,9 @@ import {
 } from './window/windowRegistry'
 import { createWindow, createIncognitoWindow } from './window/createWindow'
 import { findLaunchUrl } from './launch/urlArgument'
-import { queuePendingUrls, takePendingUrls } from './launch/pendingUrls'
+import { hasPendingUrls, queuePendingUrls, takePendingUrls } from './launch/pendingUrls'
 import { DEFAULT_PROFILE_ID } from '../shared/profiles'
-import { lastProfileId } from './profiles/profiles'
+import { lastProfileId, onProfileDeletionEnded, profileIsAvailable } from './profiles/profiles'
 import { ensureProfileSession } from './profiles/session'
 
 app.setName('Voyager')
@@ -126,10 +126,16 @@ app.whenReady().then(async (): Promise<void> => {
 })
 
 app.on('activate', () => {
-  if (allWindows().length === 0) {
-    // createWindow drains any links queued while no window was open.
-    createWindow()
-  }
+  if (allWindows().length !== 0 || !profileIsAvailable(lastProfileId())) return
+  // A deleting profile stays last-used until teardown finishes. Replaying
+  // global queued links in Default here would pick cookies, proxy, blocking
+  // policy, and history for the wrong profile.
+  createWindow()
+})
+
+// Once deletion settles, replay links that were held during teardown.
+onProfileDeletionEnded(() => {
+  if (allWindows().length === 0 && hasPendingUrls()) createWindow()
 })
 
 app.on('window-all-closed', () => {

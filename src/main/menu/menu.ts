@@ -6,6 +6,7 @@ import { USER_AGENT_PRESETS, userAgentPresetId } from '../../shared/user-agent'
 import { getSettings, setSettings } from '../store'
 import { applyUserAgentForProfile } from '../userAgent/userAgent'
 import { sessionForProfile } from '../profiles/session'
+import { lastProfileId, profileIsAvailable } from '../profiles/profiles'
 import { openSettingsWindow } from '../window/settingsWindow'
 import { createWindow, createIncognitoWindow } from '../window/createWindow'
 import { activeWindow, onActiveWindowChange } from '../window/windowRegistry'
@@ -27,6 +28,12 @@ export function createAppMenu(): void {
   // Always resolve commands against the focused window: a single refresh must
   // never pin the shared application menu to the window that triggered it.
   const controller = (): WindowController | null => activeWindow()
+  // A focused window may still be closing while its profile is unavailable; do
+  // not turn that explicit profile into a Default window via createWindow().
+  const newWindowProfileId = (): string | undefined => {
+    const id = controller()?.profile ?? lastProfileId()
+    return profileIsAvailable(id) ? id : undefined
+  }
 
   const recentClosed: MenuItemConstructorOptions[] =
     controller()
@@ -82,12 +89,18 @@ export function createAppMenu(): void {
       {
         label: 'New Window',
         accelerator: 'CmdOrCtrl+N',
-        click: () => createWindow({ profileId: controller()?.profile })
+        click: () => {
+          const profileId = newWindowProfileId()
+          if (profileId !== undefined) createWindow({ profileId })
+        }
       },
       {
         label: 'New Incognito Window',
         accelerator: 'CmdOrCtrl+Shift+N',
-        click: () => createIncognitoWindow(undefined, controller()?.profile)
+        click: () => {
+          const profileId = newWindowProfileId()
+          if (profileId !== undefined) createIncognitoWindow(undefined, profileId)
+        }
       },
       { type: 'separator' },
       { role: 'close' },

@@ -21,15 +21,20 @@ export function createWindow(options: CreateWindowOptions | string = {}): Window
     throw new Error('Invalid profile')
   }
   const requestedProfileId = normalized.profileId ?? lastProfileId()
-  const profileId = profileIsAvailable(requestedProfileId) ? requestedProfileId : DEFAULT_PROFILE_ID
+  const usingFallback =
+    normalized.profileId === undefined && !profileIsAvailable(requestedProfileId)
+  const profileId = usingFallback ? DEFAULT_PROFILE_ID : requestedProfileId
+  // A fallback window must not consume links queued for the unavailable profile
+  // or rewrite the last-used selection while that profile is being deleted.
+  const pendingUrls = usingFallback ? [] : takePendingUrls()
   // An explicitly requested URL keeps its place; queued links follow it in
   // arrival order. Deduplicate so a repeated launch event opens one tab.
   const urls = [
-    ...new Set([normalized.url, ...takePendingUrls()].filter((url): url is string => Boolean(url)))
+    ...new Set([normalized.url, ...pendingUrls].filter((url): url is string => Boolean(url)))
   ]
   const [initialUrl, ...queuedUrls] = urls
   const controller = new WindowController({ incognito: normalized.incognito, profileId })
-  if (!normalized.incognito) setLastProfileId(profileId)
+  if (!normalized.incognito && !usingFallback) setLastProfileId(profileId)
   registerWindow(controller)
   void controller.show(initialUrl).then(
     () => {
@@ -37,7 +42,7 @@ export function createWindow(options: CreateWindowOptions | string = {}): Window
       // remaining queued links are still opened below.
       const seen = new Set(initialUrl ? [initialUrl] : [])
       // Include links that arrived while this window was starting.
-      for (const url of [...queuedUrls, ...takePendingUrls()]) {
+      for (const url of [...queuedUrls, ...(usingFallback ? [] : takePendingUrls())]) {
         if (seen.has(url)) continue
         seen.add(url)
         controller.openUrl(url)

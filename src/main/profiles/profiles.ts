@@ -24,6 +24,7 @@ const PARTITION_PREFIX = 'persist:voyager-profile-'
 
 let cached: ProfilesRegistry | null = null
 const deletingProfiles = new Set<string>()
+const deletionEndedListeners = new Set<() => void>()
 
 function registryPath(): string {
   return join(app.getPath('userData'), REGISTRY_FILE)
@@ -114,8 +115,13 @@ export function beginProfileDeletion(id: string): void {
   deletingProfiles.add(id)
 }
 
+export function onProfileDeletionEnded(listener: () => void): void {
+  deletionEndedListeners.add(listener)
+}
+
 export function endProfileDeletion(id: string): void {
   deletingProfiles.delete(id)
+  for (const listener of deletionEndedListeners) listener()
 }
 
 /**

@@ -112,8 +112,11 @@ export const useBrowserStore = create<BrowserStore>()((set, get) => ({
     const open = state.incognito
       ? window.voyager.windows.openIncognito
       : window.voyager.windows.open
+    // Keep the source until the destination accepts the URL. A refusal during
+    // profile deletion must leave the moved tab where the user can still see it.
     void open(tab.url)
-    state.closeTab(id)
+      .then(() => get().closeTab(id))
+      .catch(() => undefined)
   },
   createTab: (request) => {
     void window.voyager.tabs.create(request)
