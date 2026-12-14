@@ -175,8 +175,7 @@ export function updateProfile(input: RenameProfileInput): ProfileInfo {
  */
 export async function deleteProfile(id: string): Promise<void> {
   if (id === DEFAULT_PROFILE_ID) throw new Error('The default profile cannot be deleted')
-  const index = registry().profiles.findIndex((profile) => profile.id === id)
-  if (index === -1) throw new Error('Profile not found')
+  if (!profileById(id)) throw new Error('Profile not found')
 
   // Named profiles own a persistent partition. Clear its cookies, site data
   // and HTTP cache before removing the on-disk stores. The default profile has
@@ -188,6 +187,11 @@ export async function deleteProfile(id: string): Promise<void> {
     await profileSession.clearCache()
   }
 
+  // Resolve the entry after the awaits: a concurrent deletion can shift the
+  // array while this one clears its partition, so a precomputed index could
+  // remove the wrong profile.
+  const index = registry().profiles.findIndex((profile) => profile.id === id)
+  if (index === -1) throw new Error('Profile not found')
   registry().profiles.splice(index, 1)
   if (registry().lastProfileId === id) registry().lastProfileId = DEFAULT_PROFILE_ID
   persist()

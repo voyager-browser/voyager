@@ -14,6 +14,12 @@ export interface CreateWindowOptions {
 /** Open another full Voyager window, replaying any queued external URLs. */
 export function createWindow(options: CreateWindowOptions | string = {}): WindowController {
   const normalized = typeof options === 'string' ? { url: options } : options
+  // An explicit profile that is being deleted must be refused, not silently
+  // reopened in Default: callers such as bookmark and window IPC pass the
+  // profile of a window that is still closing.
+  if (normalized.profileId !== undefined && !profileIsAvailable(normalized.profileId)) {
+    throw new Error('Invalid profile')
+  }
   const requestedProfileId = normalized.profileId ?? lastProfileId()
   const profileId = profileIsAvailable(requestedProfileId) ? requestedProfileId : DEFAULT_PROFILE_ID
   // An explicitly requested URL keeps its place; queued links follow it in
