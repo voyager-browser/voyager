@@ -30,6 +30,7 @@ interface TabEntry {
   crashed: boolean
   discarded: boolean
   discarding: boolean
+  navId: number
 }
 
 function isInternalUrl(url: string): boolean {
@@ -116,7 +117,8 @@ export class TabManager {
         muted: entry.muted || wc.isAudioMuted(),
         hasAudio: entry.discarded ? false : entry.hasAudio,
         crashed: entry.crashed,
-        discarded: entry.discarded
+        discarded: entry.discarded,
+        navId: entry.navId
       })
     }
     return { tabs, activeTabId: this.activeId, splitTabId: this.splitId }
@@ -172,7 +174,8 @@ export class TabManager {
       hasAudio: false,
       crashed: false,
       discarded: false,
-      discarding: false
+      discarding: false,
+      navId: 0
     }
 
     this.entries.set(entry.id, entry)
@@ -262,12 +265,13 @@ export class TabManager {
     if (url) void entry.view.webContents.loadURL(url)
   }
 
-  closeIfUrl(id: string, expectedUrl: string): void {
+  closeIfUrl(id: string, expectedUrl: string, expectedNavId?: number): void {
     const entry = this.entries.get(id)
-    // Only close when the tab still shows the URL that was moved. The URL check
-    // and close happen together here so a navigation during the move cannot slip
-    // between a renderer-side check and the actual close.
+    // Only close when the tab still shows the same document the user moved.
+    // URL and nav token are checked together here so a navigation during the move
+    // cannot slip between a renderer-side check and the actual close.
     if (!entry || entry.url !== expectedUrl) return
+    if (typeof expectedNavId === 'number' && entry.navId !== expectedNavId) return
     this.close(id)
   }
 
@@ -632,7 +636,9 @@ export class TabManager {
       this.broadcast()
     })
     wc.on('did-start-navigation', (_event, url, isInPlace, isMainFrame) => {
-      if (!isMainFrame || isInPlace) return
+      if (!isMainFrame) return
+      entry.navId += 1
+      if (isInPlace) return
       resetContentBlockingPage(wc.id, this.window.profile, url)
     })
     wc.on('did-navigate', (_event, url) => {

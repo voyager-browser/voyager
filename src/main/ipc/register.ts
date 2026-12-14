@@ -103,6 +103,7 @@ import {
   createProfile,
   deleteProfile,
   endProfileDeletion,
+  lastProfileId,
   listProfiles,
   profileIsAvailable,
   setLastProfileId,
@@ -168,8 +169,8 @@ type SenderEvent =
 export interface IpcContext {
   send(channel: string, payload?: unknown): void
   getWindow(event?: SenderEvent): WindowController | null
-  openWindow?(url?: string, profileId?: string): Promise<void>
-  openIncognitoWindow?(url?: string, profileId?: string): Promise<void>
+  openWindow?(_url?: string, _profileId?: string): Promise<void>
+  openIncognitoWindow?(_url?: string, _profileId?: string): Promise<void>
 }
 
 function currentThemeState(): ThemeState {
@@ -270,10 +271,9 @@ async function closeProfileWindows(profileId: string): Promise<void> {
           controller.window.close()
         })
         const timedOut = new Promise<never>((_, reject) => {
-          timer = setTimeout(
-            () => reject(new Error('Profile window did not close before deletion')),
-            PROFILE_CLOSE_TIMEOUT_MS
-          )
+          timer = setTimeout(() => {
+            reject(new Error('Profile window did not close before deletion'))
+          }, PROFILE_CLOSE_TIMEOUT_MS)
         })
         return Promise.race([closed, timedOut]).finally(() => clearTimeout(timer))
       })
@@ -656,11 +656,14 @@ export function registerIpcHandlers(context: IpcContext): void {
     context.getWindow(event as any)?.tabs.create(request)
   )
 
-  ipcMain.handle(IpcChannels.TabsClose, (event, id: string, expectedUrl?: string) => {
-    const tabs = context.getWindow(event as any)?.tabs
-    if (typeof expectedUrl === 'string' && expectedUrl) tabs?.closeIfUrl(id, expectedUrl)
-    else tabs?.close(id)
-  })
+  ipcMain.handle(
+    IpcChannels.TabsClose,
+    (event, id: string, expectedUrl?: string, expectedNavId?: number) => {
+      const tabs = context.getWindow(event as any)?.tabs
+      if (typeof expectedUrl === 'string') tabs?.closeIfUrl(id, expectedUrl, expectedNavId)
+      else tabs?.close(id)
+    }
+  )
 
   ipcMain.handle(IpcChannels.TabsActivate, (event, id: string) =>
     context.getWindow(event as any)?.tabs.activate(id)
@@ -1269,8 +1272,8 @@ export function registerIpcHandlers(context: IpcContext): void {
       // Otherwise a surviving window can still send actions with the stale id
       // while the session and stores are being cleared.
       await closeProfileWindows(id)
+      const deletedLastProfile = lastProfileId() === id
       await deleteProfile(id)
-      setLastProfileId(DEFAULT_PROFILE_ID)
       // Retarget only after teardown: doing it earlier would rebind the existing
       // Settings page to Default while that page is still live and loading its
       // replacement. Repeat the check here so a Settings window reopened during
@@ -1280,7 +1283,7 @@ export function registerIpcHandlers(context: IpcContext): void {
       }
       broadcastProfiles()
       void event
-      return profilesState(DEFAULT_PROFILE_ID)
+      return profilesState(deletedLastProfile ? DEFAULT_PROFILE_ID : lastProfileId())
     } finally {
       endProfileDeletion(id)
     }
