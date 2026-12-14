@@ -103,7 +103,6 @@ import {
   createProfile,
   deleteProfile,
   endProfileDeletion,
-  lastProfileId,
   listProfiles,
   profileIsAvailable,
   setLastProfileId,
@@ -169,8 +168,8 @@ type SenderEvent =
 export interface IpcContext {
   send(channel: string, payload?: unknown): void
   getWindow(event?: SenderEvent): WindowController | null
-  openWindow?(_url?: string, _profileId?: string): Promise<void>
-  openIncognitoWindow?(_url?: string, _profileId?: string): Promise<void>
+  openWindow?: (...args: [url?: string, profileId?: string]) => Promise<void>
+  openIncognitoWindow?: (...args: [url?: string, profileId?: string]) => Promise<void>
 }
 
 function currentThemeState(): ThemeState {
@@ -275,7 +274,9 @@ async function closeProfileWindows(profileId: string): Promise<void> {
             reject(new Error('Profile window did not close before deletion'))
           }, PROFILE_CLOSE_TIMEOUT_MS)
         })
-        return Promise.race([closed, timedOut]).finally(() => clearTimeout(timer))
+        return Promise.race([closed, timedOut]).finally(() => {
+          clearTimeout(timer)
+        })
       })
     )
     // A close handler may open another window while these are shutting down.
@@ -1272,7 +1273,7 @@ export function registerIpcHandlers(context: IpcContext): void {
       // Otherwise a surviving window can still send actions with the stale id
       // while the session and stores are being cleared.
       await closeProfileWindows(id)
-      const deletedLastProfile = lastProfileId() === id
+      const callerProfile = profileFor(event)
       await deleteProfile(id)
       // Retarget only after teardown: doing it earlier would rebind the existing
       // Settings page to Default while that page is still live and loading its
@@ -1282,8 +1283,7 @@ export function registerIpcHandlers(context: IpcContext): void {
         openSettingsWindow(undefined, DEFAULT_PROFILE_ID)
       }
       broadcastProfiles()
-      void event
-      return profilesState(deletedLastProfile ? DEFAULT_PROFILE_ID : lastProfileId())
+      return profilesState(callerProfile === id ? DEFAULT_PROFILE_ID : callerProfile)
     } finally {
       endProfileDeletion(id)
     }

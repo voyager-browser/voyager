@@ -1,5 +1,10 @@
 import { queuePendingUrls, takePendingUrls } from '../launch/pendingUrls'
-import { lastProfileId, profileIsAvailable, setLastProfileId } from '../profiles/profiles'
+import {
+  isProfileDeletionPending,
+  lastProfileId,
+  profileIsAvailable,
+  setLastProfileId
+} from '../profiles/profiles'
 import { DEFAULT_PROFILE_ID } from '../../shared/profiles'
 import { WindowController } from './WindowController'
 import { registerWindow } from './windowRegistry'
@@ -24,9 +29,9 @@ export function createWindow(options: CreateWindowOptions | string = {}): Window
   const usingFallback =
     normalized.profileId === undefined && !profileIsAvailable(requestedProfileId)
   const profileId = usingFallback ? DEFAULT_PROFILE_ID : requestedProfileId
-  // A fallback window must not consume links queued for the unavailable profile
-  // or rewrite the last-used selection while that profile is being deleted.
-  const pendingUrls = usingFallback ? [] : takePendingUrls()
+  // A fallback window, or any window opened while profile deletion is pending,
+  // must not consume links queued for the profile that should own them.
+  const pendingUrls = usingFallback || isProfileDeletionPending() ? [] : takePendingUrls()
   // An explicitly requested URL keeps its place; queued links follow it in
   // arrival order. Deduplicate so a repeated launch event opens one tab.
   const urls = [
@@ -44,7 +49,10 @@ export function createWindow(options: CreateWindowOptions | string = {}): Window
       // remaining queued links are still opened below.
       const seen = new Set(initialUrl ? [initialUrl] : [])
       // Include links that arrived while this window was starting.
-      for (const url of [...queuedUrls, ...(usingFallback ? [] : takePendingUrls())]) {
+      for (const url of [
+        ...queuedUrls,
+        ...(usingFallback || isProfileDeletionPending() ? [] : takePendingUrls())
+      ]) {
         if (seen.has(url)) continue
         seen.add(url)
         controller.openUrl(url)
