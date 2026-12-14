@@ -168,8 +168,8 @@ type SenderEvent =
 export interface IpcContext {
   send(channel: string, payload?: unknown): void
   getWindow(event?: SenderEvent): WindowController | null
-  openWindow?(url?: string, profileId?: string): void
-  openIncognitoWindow?(url?: string, profileId?: string): void
+  openWindow?(url?: string, profileId?: string): Promise<void>
+  openIncognitoWindow?(url?: string, profileId?: string): Promise<void>
 }
 
 function currentThemeState(): ThemeState {
@@ -656,9 +656,11 @@ export function registerIpcHandlers(context: IpcContext): void {
     context.getWindow(event as any)?.tabs.create(request)
   )
 
-  ipcMain.handle(IpcChannels.TabsClose, (event, id: string) =>
-    context.getWindow(event as any)?.tabs.close(id)
-  )
+  ipcMain.handle(IpcChannels.TabsClose, (event, id: string, expectedUrl?: string) => {
+    const tabs = context.getWindow(event as any)?.tabs
+    if (typeof expectedUrl === 'string' && expectedUrl) tabs?.closeIfUrl(id, expectedUrl)
+    else tabs?.close(id)
+  })
 
   ipcMain.handle(IpcChannels.TabsActivate, (event, id: string) =>
     context.getWindow(event as any)?.tabs.activate(id)
@@ -932,20 +934,20 @@ export function registerIpcHandlers(context: IpcContext): void {
     (event) => (void event, consumePendingDragUrl())
   )
 
-  ipcMain.handle(IpcChannels.BookmarksOpenWindow, (event, url: string) => {
-    context.openWindow?.(url, profileFor(event as any))
+  ipcMain.handle(IpcChannels.BookmarksOpenWindow, async (event, url: string) => {
+    await context.openWindow?.(url, profileFor(event as any))
   })
 
-  ipcMain.handle(IpcChannels.BookmarksOpenIncognitoWindow, (event, url: string) => {
-    context.openIncognitoWindow?.(url, profileFor(event as any))
+  ipcMain.handle(IpcChannels.BookmarksOpenIncognitoWindow, async (event, url: string) => {
+    await context.openIncognitoWindow?.(url, profileFor(event as any))
   })
 
-  ipcMain.handle(IpcChannels.WindowsOpen, (event, url?: string) => {
-    context.openWindow?.(url, profileFor(event as any))
+  ipcMain.handle(IpcChannels.WindowsOpen, async (event, url?: string) => {
+    await context.openWindow?.(url, profileFor(event as any))
   })
 
-  ipcMain.handle(IpcChannels.WindowsOpenIncognito, (event, url?: string) => {
-    context.openIncognitoWindow?.(url, profileFor(event as any))
+  ipcMain.handle(IpcChannels.WindowsOpenIncognito, async (event, url?: string) => {
+    await context.openIncognitoWindow?.(url, profileFor(event as any))
   })
 
   ipcMain.handle(IpcChannels.WindowsGetState, (event): WindowState => {

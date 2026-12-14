@@ -122,7 +122,7 @@ export async function closeElectronApp(app: ElectronApplication): Promise<void> 
 
     let killed = false
     try {
-      killed = proc.kill()
+      killed = proc.kill('SIGKILL')
     } catch {
       // The process may already be gone.
     }

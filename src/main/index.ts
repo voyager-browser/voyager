@@ -14,7 +14,12 @@ import { createWindow, createIncognitoWindow } from './window/createWindow'
 import { findLaunchUrl } from './launch/urlArgument'
 import { hasPendingUrls, queuePendingUrls, takePendingUrls } from './launch/pendingUrls'
 import { DEFAULT_PROFILE_ID } from '../shared/profiles'
-import { lastProfileId, onProfileDeletionEnded, profileIsAvailable } from './profiles/profiles'
+import {
+  isProfileDeletionPending,
+  lastProfileId,
+  onProfileDeletionEnded,
+  profileIsAvailable
+} from './profiles/profiles'
 import { ensureProfileSession } from './profiles/session'
 
 app.setName('Voyager')
@@ -82,11 +87,13 @@ registerIpcHandlers({
     for (const window of allWindows()) window.sendToChrome(channel, payload)
   },
   getWindow: (event) => windowForAnyWebContents(event?.sender) ?? activeWindow(),
-  openWindow: (url, profileId) => {
-    createWindow({ url, profileId })
+  openWindow: async (url, profileId) => {
+    const controller = createWindow({ url, profileId })
+    await controller.whenReady()
   },
-  openIncognitoWindow: (url, profileId) => {
-    createIncognitoWindow(url, profileId)
+  openIncognitoWindow: async (url, profileId) => {
+    const controller = createIncognitoWindow(url, profileId)
+    await controller.whenReady()
   }
 })
 
@@ -125,17 +132,26 @@ app.whenReady().then(async (): Promise<void> => {
   for (const url of takePendingUrls()) controller.openUrl(url)
 })
 
+let pendingActivation = false
+
 app.on('activate', () => {
-  if (allWindows().length !== 0 || !profileIsAvailable(lastProfileId())) return
-  // A deleting profile stays last-used until teardown finishes. Replaying
-  // global queued links in Default here would pick cookies, proxy, blocking
-  // policy, and history for the wrong profile.
+  if (allWindows().length !== 0) return
+  if (isProfileDeletionPending() || !profileIsAvailable(lastProfileId())) {
+    // Defer plain activations and queued-link replays until no profile
+    // deletion is pending, so a fallback window cannot strand the queue.
+    pendingActivation = true
+    return
+  }
   createWindow()
 })
 
-// Once deletion settles, replay links that were held during teardown.
+// Once deletion settles, replay links or a deferred activation.
 onProfileDeletionEnded(() => {
-  if (allWindows().length === 0 && hasPendingUrls()) createWindow()
+  if (allWindows().length !== 0 || isProfileDeletionPending()) return
+  if (pendingActivation || hasPendingUrls()) {
+    pendingActivation = false
+    createWindow()
+  }
 })
 
 app.on('window-all-closed', () => {

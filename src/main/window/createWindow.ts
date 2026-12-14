@@ -36,6 +36,8 @@ export function createWindow(options: CreateWindowOptions | string = {}): Window
   const controller = new WindowController({ incognito: normalized.incognito, profileId })
   if (!normalized.incognito && !usingFallback) setLastProfileId(profileId)
   registerWindow(controller)
+  // Callers that only need the controller do not await readiness.
+  void controller.whenReady().catch(() => undefined)
   void controller.show(initialUrl).then(
     () => {
       // show() already opened initialUrl as a tab; only dedupe against it so the

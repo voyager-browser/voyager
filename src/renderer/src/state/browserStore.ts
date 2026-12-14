@@ -27,7 +27,7 @@ interface BrowserStore extends BrowserState {
   activateNext: () => void
   activatePrevious: () => void
   activateTabAt: (index: number) => void
-  closeTab: (id: string) => void
+  closeTab: (id: string, expectedUrl?: string) => void
   moveTabToWindow: (id: string) => void
   createTab: (request?: NewTabRequest) => void
   reorderTabs: (ids: string[]) => void
@@ -102,20 +102,21 @@ export const useBrowserStore = create<BrowserStore>()((set, get) => ({
     const tab = state.tabs[Math.min(Math.max(index, 0), state.tabs.length - 1)]
     if (tab) state.activateTab(tab.id)
   },
-  closeTab: (id) => {
-    void window.voyager.tabs.close(id)
+  closeTab: (id, expectedUrl) => {
+    void window.voyager.tabs.close(id, expectedUrl)
   },
   moveTabToWindow: (id) => {
     const state = get()
     const tab = state.tabs.find((candidate) => candidate.id === id)
     if (!tab) return
+    const movedUrl = tab.url
     const open = state.incognito
       ? window.voyager.windows.openIncognito
       : window.voyager.windows.open
     // Keep the source until the destination accepts the URL. A refusal during
-    // profile deletion must leave the moved tab where the user can still see it.
-    void open(tab.url)
-      .then(() => get().closeTab(id))
+    // profile deletion or a startup failure must leave the moved tab in place.
+    void open(movedUrl)
+      .then(() => get().closeTab(id, movedUrl))
       .catch(() => undefined)
   },
   createTab: (request) => {

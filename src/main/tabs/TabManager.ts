@@ -262,6 +262,15 @@ export class TabManager {
     if (url) void entry.view.webContents.loadURL(url)
   }
 
+  closeIfUrl(id: string, expectedUrl: string): void {
+    const entry = this.entries.get(id)
+    // Only close when the tab still shows the URL that was moved. The URL check
+    // and close happen together here so a navigation during the move cannot slip
+    // between a renderer-side check and the actual close.
+    if (!entry || entry.url !== expectedUrl) return
+    this.close(id)
+  }
+
   close(id: string): void {
     const entry = this.entries.get(id)
     if (!entry) return

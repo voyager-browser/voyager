@@ -110,6 +110,11 @@ export function profileIsAvailable(id: string): boolean {
   return !deletingProfiles.has(id) && profileById(id) !== undefined
 }
 
+/** Whether any profile deletion is still in progress. */
+export function isProfileDeletionPending(): boolean {
+  return deletingProfiles.size > 0
+}
+
 /** Mark a profile unavailable before closing its windows and clearing its data. */
 export function beginProfileDeletion(id: string): void {
   deletingProfiles.add(id)
