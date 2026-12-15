@@ -67,8 +67,7 @@ export class WindowController {
   private readonly profileId: string
   private readonly readyPromise: Promise<void>
   private resolveReady!: () => void
-  // codacy-disable-next-line
-  private rejectReady!: (_reason?: unknown) => void
+  private rejectReady!: (..._args: unknown[]) => void
 
   constructor(options: { incognito?: boolean; profileId?: string } = {}) {
     this.readyPromise = new Promise<void>((resolve, reject) => {
