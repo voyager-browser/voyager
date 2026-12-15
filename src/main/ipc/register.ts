@@ -164,12 +164,14 @@ import { requestPrompt, respondToPrompt } from '../prompt/prompt'
 type SenderEvent =
   { sender?: Electron.WebContents } | Electron.IpcMainInvokeEvent | Electron.IpcMainEvent
 
+type OpenWindow = (url?: string, profileId?: string) => Promise<void>
+
 /** Outbound channel + access to the live window so handlers can act on it. */
 export interface IpcContext {
   send(channel: string, payload?: unknown): void
   getWindow(event?: SenderEvent): WindowController | null
-  openWindow?: (_url?: string, _profileId?: string) => Promise<void>
-  openIncognitoWindow?: (_url?: string, _profileId?: string) => Promise<void>
+  openWindow?: OpenWindow
+  openIncognitoWindow?: OpenWindow
 }
 
 function currentThemeState(): ThemeState {
