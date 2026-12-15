@@ -164,8 +164,7 @@ import { requestPrompt, respondToPrompt } from '../prompt/prompt'
 type SenderEvent =
   { sender?: Electron.WebContents } | Electron.IpcMainInvokeEvent | Electron.IpcMainEvent
 
-// codacy-disable-next-line
-type OpenWindow = (url?: string, profileId?: string) => Promise<void>
+type OpenWindow = (...args: [url?: string, profileId?: string]) => Promise<void>
 
 /** Outbound channel + access to the live window so handlers can act on it. */
 export interface IpcContext {
