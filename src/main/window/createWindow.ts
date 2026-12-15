@@ -59,8 +59,9 @@ export function createWindow(options: CreateWindowOptions | string = {}): Window
       }
     },
     () => {
-      if (normalized.incognito) queuePendingUrls(queuedUrls)
-      else queuePendingUrls(urls)
+      // Do not requeue an explicitly requested URL: callers may keep/move the
+      // source tab on failure. Requeue only links drained from the global queue.
+      queuePendingUrls(normalized.url ? queuedUrls : urls)
     }
   )
   return controller

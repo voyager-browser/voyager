@@ -27,7 +27,11 @@ export function getHistoryVersion(profileId: string): number {
 function rememberHistory(store: HistoryStore, entries: HistoryEntry[]): HistoryState {
   const state: HistoryState = { entries }
   snapshots.set(store, state)
-  urlIndexes.set(store, new Map(entries.map((entry) => [entry.url, entry])))
+  const index = new Map<string, HistoryEntry>()
+  for (const entry of entries) {
+    if (!index.has(entry.url)) index.set(entry.url, entry)
+  }
+  urlIndexes.set(store, index)
   return state
 }
 
@@ -140,6 +144,10 @@ export function clearHistory(profileId: string): void {
   store.set('entries', [])
   rememberHistory(store, [])
   bumpHistoryVersion(profileId)
+}
+
+export function clearHistoryProfileCache(profileId: string): void {
+  historyVersions.delete(profileId)
 }
 
 export function updateHistoryTitle(profileId: string, url: string, title: string): boolean {

@@ -87,12 +87,20 @@ registerIpcHandlers({
     for (const window of allWindows()) window.sendToChrome(channel, payload)
   },
   getWindow: (event) => windowForAnyWebContents(event?.sender) ?? activeWindow(),
-  openWindow: async (url, profileId) => {
-    const controller = createWindow({ url, profileId })
+  openWindow: async (...args: unknown[]) => {
+    const [url, profileId] = args
+    const controller = createWindow({
+      url: typeof url === 'string' ? url : undefined,
+      profileId: typeof profileId === 'string' ? profileId : undefined
+    })
     await controller.whenReady()
   },
-  openIncognitoWindow: async (url, profileId) => {
-    const controller = createIncognitoWindow(url, profileId)
+  openIncognitoWindow: async (...args: unknown[]) => {
+    const [url, profileId] = args
+    const controller = createIncognitoWindow(
+      typeof url === 'string' ? url : undefined,
+      typeof profileId === 'string' ? profileId : undefined
+    )
     await controller.whenReady()
   }
 })
@@ -151,7 +159,8 @@ onProfileDeletionEnded(() => {
   if (allWindows().length !== 0) {
     pendingActivation = false
     if (hasPendingUrls() && profileIsAvailable(lastProfileId())) {
-      const window = activeWindow()
+      const targetId = lastProfileId()
+      const window = allWindows().find((entry) => !entry.isIncognito && entry.profile === targetId)
       if (window) for (const url of takePendingUrls()) window.openUrl(url)
     }
     return

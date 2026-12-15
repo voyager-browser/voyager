@@ -12,6 +12,7 @@ import { dropProfileStores, profileDataDir } from '../store'
 import { invalidateBookmarksState } from '../bookmarks/bookmarks'
 import { clearTopSitesCache } from '../preload/preloadTopSites'
 import { clearContentBlockingProfileCache } from '../contentBlocking/contentBlocking'
+import { clearHistoryProfileCache } from '../history/history'
 import { readJsonFile, writeJsonFile } from '../store/jsonFile'
 
 interface ProfilesRegistry {
@@ -210,5 +211,6 @@ export async function deleteProfile(id: string): Promise<void> {
   invalidateBookmarksState(id)
   clearTopSitesCache(id)
   clearContentBlockingProfileCache(id)
+  clearHistoryProfileCache(id)
   rmSync(profileDataDir(id), { recursive: true, force: true })
 }
