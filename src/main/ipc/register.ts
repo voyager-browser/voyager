@@ -168,8 +168,8 @@ type SenderEvent =
 export interface IpcContext {
   send(channel: string, payload?: unknown): void
   getWindow(event?: SenderEvent): WindowController | null
-  openWindow?: (..._args: [url?: string, profileId?: string]) => Promise<void>
-  openIncognitoWindow?: (..._args: [url?: string, profileId?: string]) => Promise<void>
+  openWindow?: (_?: string, __?: string) => Promise<void>
+  openIncognitoWindow?: (_?: string, __?: string) => Promise<void>
 }
 
 function currentThemeState(): ThemeState {

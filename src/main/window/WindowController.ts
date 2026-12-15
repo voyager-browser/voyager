@@ -67,7 +67,7 @@ export class WindowController {
   private readonly profileId: string
   private readonly readyPromise: Promise<void>
   private resolveReady!: () => void
-  private rejectReady!: (..._args: [unknown]) => void
+  private rejectReady!: (_?: unknown) => void
 
   constructor(options: { incognito?: boolean; profileId?: string } = {}) {
     this.readyPromise = new Promise<void>((resolve, reject) => {
