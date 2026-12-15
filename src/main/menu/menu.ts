@@ -91,7 +91,12 @@ export function createAppMenu(): void {
         accelerator: 'CmdOrCtrl+N',
         click: () => {
           const profileId = newWindowProfileId()
-          if (profileId !== undefined) createWindow({ profileId })
+          if (profileId === undefined) return
+          try {
+            createWindow({ profileId })
+          } catch {
+            // Profile can become unavailable after the check during teardown.
+          }
         }
       },
       {
@@ -99,7 +104,12 @@ export function createAppMenu(): void {
         accelerator: 'CmdOrCtrl+Shift+N',
         click: () => {
           const profileId = newWindowProfileId()
-          if (profileId !== undefined) createIncognitoWindow(undefined, profileId)
+          if (profileId === undefined) return
+          try {
+            createIncognitoWindow(undefined, profileId)
+          } catch {
+            // Profile can become unavailable after the check during teardown.
+          }
         }
       },
       { type: 'separator' },
