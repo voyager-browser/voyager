@@ -660,7 +660,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   ipcMain.handle(
     IpcChannels.TabsClose,
     (event, id: string, expectedUrl?: string, expectedNavId?: number) => {
-      const tabs = context.getWindow(event as any)?.tabs
+      const tabs = context.getWindow(event)?.tabs
       if (typeof expectedUrl === 'string') tabs?.closeIfUrl(id, expectedUrl, expectedNavId)
       else tabs?.close(id)
     }

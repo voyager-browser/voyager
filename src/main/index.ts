@@ -147,7 +147,16 @@ app.on('activate', () => {
 
 // Once deletion settles, replay links or a deferred activation.
 onProfileDeletionEnded(() => {
-  if (allWindows().length !== 0 || isProfileDeletionPending()) return
+  if (isProfileDeletionPending()) return
+  if (allWindows().length !== 0) {
+    pendingActivation = false
+    if (hasPendingUrls() && profileIsAvailable(lastProfileId())) {
+      const window = activeWindow()
+      if (window) for (const url of takePendingUrls()) window.openUrl(url)
+    }
+    return
+  }
+  if (!profileIsAvailable(lastProfileId())) return
   if (pendingActivation || hasPendingUrls()) {
     pendingActivation = false
     createWindow()

@@ -58,7 +58,10 @@ export function createWindow(options: CreateWindowOptions | string = {}): Window
         controller.openUrl(url)
       }
     },
-    () => queuePendingUrls(urls)
+    () => {
+      if (normalized.incognito) queuePendingUrls(queuedUrls)
+      else queuePendingUrls(urls)
+    }
   )
   return controller
 }
