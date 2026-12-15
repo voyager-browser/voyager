@@ -214,6 +214,7 @@ export function HistoryPanel({
                           </span>
                           <span className="block truncate text-[11.5px] text-muted">
                             {entry.url} · {formatHistoryTime(entry.visitedAt)}
+                            {entry.visitCount > 1 ? ` · ${entry.visitCount} visits` : ''}
                           </span>
                         </button>
                         <button
