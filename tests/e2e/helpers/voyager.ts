@@ -66,11 +66,43 @@ const closedApps = new WeakSet<ElectronApplication>()
 /**
  * Close an Electron app at most once. A failed setup and fixture teardown can
  * both try to close the same raw app, so the cleanup path stays idempotent.
+ *
+ * Prefer a graceful close, but force the process to exit if it stalls so a
+ * hung shutdown cannot consume Playwright's teardown timeout.
  */
 export async function closeElectronApp(app: ElectronApplication): Promise<void> {
   if (closedApps.has(app)) return
   closedApps.add(app)
-  await app.close().catch(() => undefined)
+
+  const proc = app.process()
+  const exited = new Promise<void>((resolve) => {
+    if (!proc || proc.exitCode !== null || proc.signalCode !== null) {
+      resolve()
+      return
+    }
+    proc.once('exit', () => resolve())
+  })
+
+  let forceTimer: ReturnType<typeof setTimeout> | undefined
+  const forceExit = new Promise<void>((resolve) => {
+    forceTimer = setTimeout(() => {
+      void app.evaluate(({ app: electronApp }) => electronApp.exit(0)).catch(() => undefined)
+      try {
+        if (proc && proc.exitCode === null && proc.signalCode === null) proc.kill()
+      } catch {
+        // Best-effort teardown; the process may already be gone.
+      }
+      resolve()
+    }, 10_000)
+  })
+
+  try {
+    await Promise.race([app.close().catch(() => undefined), forceExit, exited])
+    // Give a force-killed process a moment to disappear before returning.
+    await Promise.race([exited, delay(2_000)])
+  } finally {
+    if (forceTimer) clearTimeout(forceTimer)
+  }
 }
 
 export interface AppRegistry {
