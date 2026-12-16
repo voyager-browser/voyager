@@ -88,7 +88,7 @@ export async function closeElectronApp(app: ElectronApplication): Promise<void> 
     forceTimer = setTimeout(() => {
       void app.evaluate(({ app: electronApp }) => electronApp.exit(0)).catch(() => undefined)
       try {
-        if (proc && proc.exitCode === null && proc.signalCode === null) proc.kill()
+        if (proc && proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL')
       } catch {
         // Best-effort teardown; the process may already be gone.
       }
