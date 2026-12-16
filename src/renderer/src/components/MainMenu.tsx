@@ -2,6 +2,7 @@ import { Bookmark, Download, ExternalLink, Plus, QrCode, VenetianMask } from 'lu
 import { useEffect, useRef } from 'react'
 import { useActiveTab, useBrowserStore } from '../state/browserStore'
 import { useUiStore } from '../state/uiStore'
+import { isEscapeOwnedByModalDialog } from '../lib/escapeKey'
 import { useOverlaySignal } from '../lib/overlay'
 import type { MenuAnchor } from '../lib/menuAnchor'
 
@@ -45,11 +46,7 @@ export function MainMenu({ anchor, onClose }: MainMenuProps): React.JSX.Element 
     if (anchor === null) return
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
-        const menuEl = menuRef.current
-        const hasTopDialog = Array.from(
-          document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')
-        ).some((dialog) => !menuEl || !dialog.contains(menuEl))
-        if (hasTopDialog) return
+        if (isEscapeOwnedByModalDialog(menuRef.current)) return
         event.preventDefault()
         event.stopPropagation()
         onClose()

@@ -7,6 +7,7 @@ import {
   type ReactNode
 } from 'react'
 import { cn } from '../../lib/cn'
+import { isEscapeOwnedByModalDialog } from '../../lib/escapeKey'
 import { useOverlaySignal } from '../../lib/overlay'
 
 export interface ContextMenuItem {
@@ -130,11 +131,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps): React.J
     const close = (): void => onClose()
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
-        const menuEl = menuRef.current
-        const hasTopDialog = Array.from(
-          document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')
-        ).some((dialog) => !menuEl || !dialog.contains(menuEl))
-        if (hasTopDialog) return
+        if (isEscapeOwnedByModalDialog(menuRef.current)) return
         event.preventDefault()
         event.stopPropagation()
         onClose()
