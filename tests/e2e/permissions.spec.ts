@@ -204,7 +204,8 @@ test('undo restores every batch of auto-removed permissions', async ({ launchVoy
           .autoRemovedDecisions
     )
     .toHaveLength(3)
-  await first.close()
+  const firstClose = await first.close()
+  expect(firstClose, 'app must exit cleanly before reusing the profile').toBe('graceful')
 
   const afterFirstPass = readPermissions(first.userDataDir)
   expect(afterFirstPass.decisions).toEqual([])
@@ -225,7 +226,8 @@ test('undo restores every batch of auto-removed permissions', async ({ launchVoy
           .autoRemovedDecisions
     )
     .toHaveLength(4)
-  await second.close()
+  const secondClose = await second.close()
+  expect(secondClose, 'app must exit cleanly before reusing the profile').toBe('graceful')
 
   const afterSecondPass = readPermissions(first.userDataDir)
   expect(keys(afterSecondPass.autoRemovedDecisions)).toEqual(

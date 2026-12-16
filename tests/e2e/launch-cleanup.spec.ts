@@ -2,7 +2,6 @@ import { _electron as electron, expect, test, type ElectronApplication } from '@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
 import { closeElectronApp, createAppRegistry, launchVoyager, pollUntil } from './helpers/voyager'
 
 test('closes and registers a raw app when setup fails after launch', async () => {
@@ -137,12 +136,13 @@ test('waits for a live process after close rejects', async () => {
     }
   )
 
-  await delay(20)
+  await pollUntil(() => (stub.closeCalls() === 1 ? true : undefined), 500, 5)
   expect(settled).toBe(false)
-  expect(stub.closeCalls()).toBe(1)
+  expect(stub.killSignals).toEqual([])
 
   stub.emitExit()
   await expect(closing).resolves.toBe('graceful')
+  expect(settled).toBe(true)
   expect(stub.killSignals).toEqual([])
 })
 
@@ -156,12 +156,15 @@ test('forces a live process at the deadline and completes after exit', async () 
     }
   )
 
+  await pollUntil(() => (stub.closeCalls() === 1 ? true : undefined), 500, 5)
+  expect(settled).toBe(false)
   await pollUntil(() => (stub.killSignals.length > 0 ? true : undefined), 500, 5)
   expect(stub.killSignals).toEqual(['SIGKILL'])
   expect(settled).toBe(false)
 
   stub.emitExit(0, 'SIGKILL')
   await expect(closing).resolves.toBe('forced')
+  expect(settled).toBe(true)
 })
 
 test('attempts every app and keeps failed registry entries for retry', async () => {
