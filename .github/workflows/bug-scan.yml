@@ -29,14 +29,6 @@ jobs:
         with:
           node-version: '26.14.0'
 
-      - name: List open issues
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          mkdir -p .tmp
-          gh issue list --state open --limit 100 --json number,title,url --jq '.[] | "- #\(.number) \(.title) (\(.url))"' > .tmp/open-issues.txt
-
       - name: Run bug scan
         id: scan
         env:
@@ -49,23 +41,18 @@ jobs:
           Focus on real defects in current source code (not style nits, not hypothetical hardening ideas, not dependency bumps).
           Read the relevant code before concluding anything.
 
+          Before reporting any finding, check existing open GitHub issues via the GitHub API (for example: curl "https://api.github.com/repos/voyager-browser/voyager/issues?state=open&per_page=100") and omit any bug already covered by an open issue. Do not paste the issue list into your output.
+
           Output rules:
           - If you find no concrete bugs, output exactly: NO_BUGS_FOUND
           - Otherwise output markdown with:
             - A one-line summary
             - A "Findings" section
             - For each finding: title, affected file path(s), why it is a bug, and the smallest safe fix direction
-          - Do not report a bug that is already covered by an existing open GitHub issue.
           - Do not include secrets, tokens, or private data.
           - Do not invent bugs.
           PROMPT
           )
-          prompt="$prompt"$'\n\nExisting open GitHub issues (do not report duplicates of these):\n'
-          if [ -s .tmp/open-issues.txt ]; then
-            prompt="$prompt$(cat .tmp/open-issues.txt)"
-          else
-            prompt="${prompt}(none)"
-          fi
           npx -y opencode-ai@1.19.6 run --model opencode/big-pickle "$prompt" | tee .tmp/bug-scan.md
           if grep -qx 'NO_BUGS_FOUND' .tmp/bug-scan.md; then
             echo "found=false" >> "$GITHUB_OUTPUT"
