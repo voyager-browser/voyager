@@ -57,6 +57,11 @@ export class TabManager {
     return this.activeId
   }
 
+  /** All tab webContents owned by this manager. */
+  allWebContents(): WebContents[] {
+    return [...this.entries.values()].map((entry) => entry.view.webContents)
+  }
+
   /** Return keyboard focus to the active page, e.g. after a prompt closes. */
   focusActivePage(): void {
     this.activeWebContents()?.focus()
