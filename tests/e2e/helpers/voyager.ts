@@ -62,6 +62,7 @@ export async function pollUntil<T>(
 }
 
 const closedApps = new WeakSet<ElectronApplication>()
+const closeOperations = new WeakMap<ElectronApplication, Promise<void>>()
 
 /**
  * Close an Electron app at most once. A failed setup and fixture teardown can
@@ -72,38 +73,49 @@ const closedApps = new WeakSet<ElectronApplication>()
  */
 export async function closeElectronApp(app: ElectronApplication): Promise<void> {
   if (closedApps.has(app)) return
-  closedApps.add(app)
+  const inFlight = closeOperations.get(app)
+  if (inFlight) return inFlight
 
-  const proc = app.process()
-  const exited = new Promise<void>((resolve) => {
-    if (!proc || proc.exitCode !== null || proc.signalCode !== null) {
-      resolve()
-      return
-    }
-    proc.once('exit', () => resolve())
-  })
-
-  let forceTimer: ReturnType<typeof setTimeout> | undefined
-  const forceExit = new Promise<void>((resolve) => {
-    forceTimer = setTimeout(() => {
-      void app.evaluate(({ app: electronApp }) => electronApp.exit(0)).catch(() => undefined)
-      try {
-        if (proc && proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL')
-      } catch {
-        // Best-effort teardown; the process may already be gone.
+  const operation = (async (): Promise<void> => {
+    const proc = app.process()
+    const exited = new Promise<void>((resolve) => {
+      if (!proc || proc.exitCode !== null || proc.signalCode !== null) {
+        resolve()
+        return
       }
-      resolve()
-    }, 10_000)
-  })
+      proc.once('exit', () => resolve())
+    })
 
-  try {
-    void app.close().catch(() => undefined)
-    await Promise.race([forceExit, exited])
-    // Give a force-killed process a moment to disappear before returning.
-    await Promise.race([exited, delay(2_000)])
-  } finally {
-    if (forceTimer) clearTimeout(forceTimer)
-  }
+    let forceTimer: ReturnType<typeof setTimeout> | undefined
+    const forceExit = new Promise<void>((resolve) => {
+      forceTimer = setTimeout(() => {
+        void app.evaluate(({ app: electronApp }) => electronApp.exit(0)).catch(() => undefined)
+        try {
+          if (proc && proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL')
+        } catch {
+          // Best-effort teardown; the process may already be gone.
+        }
+        resolve()
+      }, 10_000)
+    })
+
+    try {
+      void app.close().catch(() => undefined)
+      await Promise.race([forceExit, exited])
+      // Give a force-killed process a moment to disappear before returning.
+      await Promise.race([exited, delay(2_000)])
+      if (proc && proc.exitCode === null && proc.signalCode === null) {
+        throw new Error('Electron process did not exit after teardown')
+      }
+      closedApps.add(app)
+    } finally {
+      if (forceTimer) clearTimeout(forceTimer)
+      closeOperations.delete(app)
+    }
+  })()
+
+  closeOperations.set(app, operation)
+  return operation
 }
 
 export interface AppRegistry {
