@@ -22,8 +22,12 @@ function resolveWithin(baseDirectory, name) {
   ) {
     throw new Error(`Invalid workflow path segment: ${String(name)}`)
   }
-  const base = fs.realpathSync(path.resolve(baseDirectory))
-  const resolved = path.resolve(base, name)
+  const segment = path.basename(name)
+  if (segment !== name) {
+    throw new Error(`Invalid workflow path segment: ${String(name)}`)
+  }
+  const base = fs.realpathSync(baseDirectory)
+  const resolved = path.join(base, segment)
   const relative = path.relative(base, resolved)
   if (
     relative === '' ||
@@ -37,7 +41,7 @@ function resolveWithin(baseDirectory, name) {
 }
 
 function workflowFiles(directory) {
-  const base = fs.realpathSync(path.resolve(directory))
+  const base = fs.realpathSync(directory)
   return fs.readdirSync(base, { withFileTypes: true }).flatMap((entry) => {
     const name = entry.name
     if (name === '.' || name === '..') return []
