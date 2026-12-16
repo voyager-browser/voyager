@@ -47,7 +47,7 @@ export function storesFor(profileId: string): ProfileStores {
   const directory = profileDataDir(profileId)
   const bundle: ProfileStores = {
     settings: new Store<SettingsShape>('settings.json', {}, directory),
-    session: new Store<SessionShape>('session.json', { tabs: [], activeIndex: 0 }, directory),
+    session: new Store<SessionShape>('session.json', { windows: [] }, directory),
     bookmarks: new Store<BookmarksShape>('bookmarks.json', { items: [], folders: [] }, directory),
     history: new Store<HistoryShape>('history.json', { entries: [] }, directory),
     downloads: new Store<DownloadsShape>('downloads.json', { items: [] }, directory),
