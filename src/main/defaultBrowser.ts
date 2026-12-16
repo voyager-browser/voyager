@@ -17,8 +17,13 @@ const TRUSTED_XDG_DIRS = new Set([
 ])
 
 function trustedXdgCommands(tool: 'xdg-settings' | 'xdg-mime'): string[] {
+  const rawPath = process.env.PATH
+  const pathDirs =
+    rawPath === undefined
+      ? [...TRUSTED_XDG_DIRS]
+      : rawPath.split(delimiter).map((dir) => dir.replace(/\/+$/, '') || '/')
   const commands: string[] = []
-  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
+  for (const dir of pathDirs) {
     if (!TRUSTED_XDG_DIRS.has(dir)) continue
     const command = join(dir, tool)
     if (!commands.includes(command)) commands.push(command)
@@ -26,12 +31,17 @@ function trustedXdgCommands(tool: 'xdg-settings' | 'xdg-mime'): string[] {
   return commands
 }
 
+function trustedEnv(): NodeJS.ProcessEnv {
+  return { ...process.env, PATH: [...TRUSTED_XDG_DIRS].join(delimiter) }
+}
+
 function linuxDefaultBrowser(): string | null {
   for (const command of trustedXdgCommands('xdg-settings')) {
     try {
       const result = execFileSync(command, ['get', 'default-web-browser'], {
         encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore']
+        stdio: ['ignore', 'pipe', 'ignore'],
+        env: trustedEnv()
       })
       return result.trim() || null
     } catch {
@@ -45,7 +55,8 @@ function setLinuxDefaultBrowser(): void {
   for (const command of trustedXdgCommands('xdg-settings')) {
     try {
       execFileSync(command, ['set', 'default-web-browser', LINUX_DESKTOP_FILE], {
-        stdio: 'ignore'
+        stdio: 'ignore',
+        env: trustedEnv()
       })
       return
     } catch {
@@ -56,7 +67,8 @@ function setLinuxDefaultBrowser(): void {
     try {
       for (const scheme of ['http', 'https']) {
         execFileSync(command, ['default', LINUX_DESKTOP_FILE, `x-scheme-handler/${scheme}`], {
-          stdio: 'ignore'
+          stdio: 'ignore',
+          env: trustedEnv()
         })
       }
       return
