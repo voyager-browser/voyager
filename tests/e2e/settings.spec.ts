@@ -298,6 +298,14 @@ test('proxy settings default to system and persist per profile', async ({ voyage
   await proxy.getByLabel('Host').fill('127.0.0.1')
   await proxy.getByLabel('Port').fill('1080')
   await proxy.getByLabel('Type').selectOption('socks5')
+  // Mode and manual fields stay staged until focus leaves the section, so no
+  // intermediate route (new host with the old port, or the old endpoint) leaks
+  // to sessions while the user is still editing.
+  expect((await settings.evaluate(() => window.voyager.settings.get())).proxyMode).toBe('system')
+  expect((await settings.evaluate(() => window.voyager.settings.get())).proxyHost).toBe('')
+  // selectOption does not move focus, so click a non-focusable element in the
+  // section to leave the transaction explicitly.
+  await proxy.getByRole('heading', { name: 'Proxy' }).click()
 
   await expect
     .poll(async () => (await settings.evaluate(() => window.voyager.settings.get())).proxyMode)
@@ -313,6 +321,8 @@ test('proxy settings default to system and persist per profile', async ({ voyage
     .toBe(1080)
 
   await settings.getByLabel('No proxy (direct connection)').check()
+  // Mode changes share the same transaction boundary as the manual fields.
+  await settings.getByRole('heading', { name: 'Proxy' }).click()
   await expect
     .poll(async () => (await settings.evaluate(() => window.voyager.settings.get())).proxyMode)
     .toBe('direct')

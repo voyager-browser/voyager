@@ -10,7 +10,7 @@ import {
   currentSitePermissions
 } from '../permissions/permissions'
 import { registerVoyagerProtocol } from '../protocol/voyagerProtocol'
-import { applyProxyForProfile } from '../proxy/proxy'
+import { applyProxyConfig, applyProxyForProfile, proxyConfigForProfile } from '../proxy/proxy'
 import { applyUserAgentForProfile } from '../userAgent/userAgent'
 import { runTopSitesPreload } from '../preload/preloadTopSites'
 import { getSettings } from '../store'
@@ -28,6 +28,54 @@ const attachedSessions = new WeakSet<Session>()
 export function sessionForProfile(profileId: string): Session {
   const partition = profilePartition(profileId)
   return partition ? session.fromPartition(partition) : session.defaultSession
+}
+
+/** All active Electron sessions that apply this profile's policies. */
+export function sessionsForProfile(profileId: string): Session[] {
+  const result: Session[] = [sessionForProfile(profileId)]
+  const seen = new Set<Session>(result)
+  for (const window of allWindows()) {
+    if (window.profile !== profileId || !window.isIncognito) continue
+    const partition = window.partition
+    if (!partition) continue
+    const ses = session.fromPartition(partition)
+    if (seen.has(ses)) continue
+    seen.add(ses)
+    result.push(ses)
+  }
+  return result
+}
+
+/**
+ * Apply a profile policy to every session it currently owns, including open
+ * incognito partitions. Live settings edits and the application menu must share
+ * this path so they cannot disagree about which sessions received the change.
+ */
+export async function applyProxyForProfileSessions(profileId: string): Promise<void> {
+  const config = proxyConfigForProfile(profileId)
+  const [primary, ...incognitoSessions] = sessionsForProfile(profileId)
+  if (!primary) return
+  // The profile's own session is authoritative: if it rejects, the saved policy
+  // is not live and the caller needs to know. Incognito partitions are best
+  // effort because a closing window must not block acknowledging the change.
+  await applyProxyConfig(primary, config)
+  const results = await Promise.allSettled(
+    incognitoSessions.map((ses) => applyProxyConfig(ses, config))
+  )
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      console.error('[proxy] failed to apply profile policy to an incognito session', result.reason)
+    }
+  }
+}
+
+export function applySpellcheckForProfileSessions(profileId: string): void {
+  const enabled = getSettings(profileId, 'spellcheck', true) !== false
+  for (const ses of sessionsForProfile(profileId)) ses.setSpellCheckerEnabled(enabled)
+}
+
+export function applyUserAgentForProfileSessions(profileId: string): void {
+  for (const ses of sessionsForProfile(profileId)) applyUserAgentForProfile(ses, profileId)
 }
 
 /** Send a profile-scoped event to that profile's windows and settings page. */

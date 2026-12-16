@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ChevronRight,
   CreditCard,
@@ -31,7 +31,13 @@ import { useBrowserStore } from '../state/browserStore'
 import { DEFAULT_SEARCH_ENGINE, SEARCH_ENGINES, type SearchEngineId } from '../../../shared/search'
 import { DEFAULT_FILTER_LISTS, FILTER_LISTS } from '../../../shared/filter-lists'
 import { DEFAULT_NEW_TAB_URL } from '../../../shared/constants'
-import { DEFAULT_PROXY_CONFIG, type ProxyMode, type ProxyScheme } from '../../../shared/proxy'
+import {
+  DEFAULT_PROXY_CONFIG,
+  normalizeProxyConfig,
+  type ProxyConfig,
+  type ProxyMode,
+  type ProxyScheme
+} from '../../../shared/proxy'
 import type {
   AppVersionInfo,
   AutofillAddress,
@@ -134,6 +140,26 @@ function reportBugUrl(): string {
   return `https://github.com/voyager-browser/voyager/issues/new?${params.toString()}`
 }
 
+function proxyConfigFromPreferences(preferences: UserPreferences): ProxyConfig {
+  return {
+    mode: preferences.proxyMode,
+    scheme: preferences.proxyScheme,
+    host: preferences.proxyHost,
+    port: preferences.proxyPort,
+    bypassRules: preferences.proxyBypassRules
+  }
+}
+
+function proxyConfigsEqual(a: ProxyConfig, b: ProxyConfig): boolean {
+  return (
+    a.mode === b.mode &&
+    a.scheme === b.scheme &&
+    a.host === b.host &&
+    a.port === b.port &&
+    a.bypassRules === b.bypassRules
+  )
+}
+
 export function SettingsPage(): React.JSX.Element {
   const { mode, setMode } = useTheme()
   const bookmarks = useBookmarksStore((state) => state.items)
@@ -176,6 +202,11 @@ export function SettingsPage(): React.JSX.Element {
     autofillPayments: true,
     saveFormHistory: true
   })
+  // Manual proxy edits are staged locally and committed as one complete config
+  // so sessions never see a new host paired with the previous port.
+  const [proxyDraft, setProxyDraft] = useState<ProxyConfig>(() =>
+    proxyConfigFromPreferences(preferences)
+  )
   const [customFilterUrl, setCustomFilterUrl] = useState('')
   const [customFilterError, setCustomFilterError] = useState<string | null>(null)
   const [importingFilterFile, setImportingFilterFile] = useState(false)
@@ -207,6 +238,9 @@ export function SettingsPage(): React.JSX.Element {
   const [contactDraft, setContactDraft] = useState<Partial<AutofillContact>>({})
   const [showPaymentForm, setShowPaymentForm] = useState(false)
   const [paymentDraft, setPaymentDraft] = useState<Partial<AutofillPaymentMethod>>({})
+  // Profile this document loaded for. Proxy commits carry it so a request queued
+  // before the shared Settings window is retargeted cannot land on the new profile.
+  const settingsProfileIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     const bookmarks = useBookmarksStore.getState()
@@ -222,7 +256,10 @@ export function SettingsPage(): React.JSX.Element {
     })
     void window.voyager.appInfo().then(setAppInfo)
     void window.voyager.defaultBrowser.isDefault().then(setIsDefaultBrowser)
-    void window.voyager.profiles.getState().then(setProfiles)
+    void window.voyager.profiles.getState().then((state) => {
+      settingsProfileIdRef.current = state.activeProfileId
+      setProfiles(state)
+    })
     void window.voyager.autofill.getState().then(setAutofill)
 
     const unsubscribes = [
@@ -269,6 +306,91 @@ export function SettingsPage(): React.JSX.Element {
     const prefs = await window.voyager.settings.set(key, value)
     setPreferences(prefs)
   }
+
+  const proxyEditingRef = useRef(false)
+  const proxyDraftRef = useRef(proxyDraft)
+  // Each staged edit bumps the generation so a response for an older draft can
+  // never replace a newer one, even when its apply finishes later.
+  const proxyDraftGenerationRef = useRef(0)
+  const proxyPendingCommitsRef = useRef(0)
+  const savedProxyConfig = useMemo<ProxyConfig>(
+    () => ({
+      mode: preferences.proxyMode,
+      scheme: preferences.proxyScheme,
+      host: preferences.proxyHost,
+      port: preferences.proxyPort,
+      bypassRules: preferences.proxyBypassRules
+    }),
+    [
+      preferences.proxyMode,
+      preferences.proxyScheme,
+      preferences.proxyHost,
+      preferences.proxyPort,
+      preferences.proxyBypassRules
+    ]
+  )
+
+  const stageProxyDraft = (next: ProxyConfig): void => {
+    proxyDraftGenerationRef.current += 1
+    proxyDraftRef.current = next
+    setProxyDraft(next)
+  }
+
+  const commitProxy = (config: ProxyConfig): void => {
+    const normalized = normalizeProxyConfig(config)
+    const generation = proxyDraftGenerationRef.current
+    // Send immediately and let the main process serialize applies per profile.
+    // Holding the request here would drop it if the Settings window closes while
+    // an earlier apply is still running.
+    proxyPendingCommitsRef.current += 1
+    void window.voyager.settings
+      .setProxy(normalized, settingsProfileIdRef.current ?? undefined)
+      .then((prefs) => {
+        // A newer staged draft owns the UI and the next commit's response.
+        if (proxyDraftGenerationRef.current !== generation) return
+        setPreferences(prefs)
+        if (!proxyEditingRef.current) {
+          const saved = proxyConfigFromPreferences(prefs)
+          proxyDraftRef.current = saved
+          setProxyDraft(saved)
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        proxyPendingCommitsRef.current -= 1
+      })
+  }
+
+  const changeProxyMode = (mode: ProxyMode): void => {
+    // Mode and type belong to the same edit transaction as host, port, and
+    // bypass rules; committing them alone would publish a half-edited route.
+    stageProxyDraft({ ...proxyDraftRef.current, mode })
+  }
+
+  const changeProxyScheme = (scheme: ProxyScheme): void => {
+    stageProxyDraft({ ...proxyDraftRef.current, scheme })
+  }
+
+  const handleProxyFocus = (): void => {
+    proxyEditingRef.current = true
+  }
+
+  const handleProxyBlur = (event: React.FocusEvent<HTMLElement>): void => {
+    const next = event.relatedTarget as Node | null
+    if (next && event.currentTarget.contains(next)) return
+    proxyEditingRef.current = false
+    if (!proxyConfigsEqual(proxyDraftRef.current, savedProxyConfig)) {
+      commitProxy(proxyDraftRef.current)
+    }
+  }
+
+  useEffect(() => {
+    // Never replace a draft the user is editing or one that still has a commit
+    // in flight; the commit response will sync the draft when it is authoritative.
+    if (proxyEditingRef.current || proxyPendingCommitsRef.current > 0) return
+    proxyDraftRef.current = savedProxyConfig
+    setProxyDraft(savedProxyConfig)
+  }, [savedProxyConfig])
 
   const topHosts = blockingStats?.topHosts ?? []
   const maxHostCount = topHosts[0]?.count ?? 1
@@ -1634,6 +1756,8 @@ export function SettingsPage(): React.JSX.Element {
             <section
               data-settings-section="proxy"
               className="rounded-lg border border-border bg-surface p-5"
+              onFocus={handleProxyFocus}
+              onBlur={handleProxyBlur}
             >
               <h2 className="mb-1 text-[15px] font-semibold text-fg">Proxy</h2>
               <p className="mb-4 text-[12px] text-muted">
@@ -1653,25 +1777,23 @@ export function SettingsPage(): React.JSX.Element {
                     <input
                       type="radio"
                       name="proxyMode"
-                      checked={preferences.proxyMode === option.id}
-                      onChange={() => void setPreference('proxyMode', option.id)}
+                      checked={proxyDraft.mode === option.id}
+                      onChange={() => changeProxyMode(option.id)}
                     />
                     <span>{option.label}</span>
                   </label>
                 ))}
               </div>
 
-              {preferences.proxyMode === 'fixed_servers' && (
+              {proxyDraft.mode === 'fixed_servers' && (
                 <div className="mt-4 space-y-3 border-t border-border pt-4">
                   <div className="grid gap-3 sm:grid-cols-3">
                     <label className="block">
                       <span className="mb-1 block text-[12px] text-muted">Type</span>
                       <select
                         className="w-full rounded-md border border-border bg-bg px-2 py-1.5 text-[13px] text-fg"
-                        value={preferences.proxyScheme}
-                        onChange={(e) =>
-                          void setPreference('proxyScheme', e.target.value as ProxyScheme)
-                        }
+                        value={proxyDraft.scheme}
+                        onChange={(e) => changeProxyScheme(e.target.value as ProxyScheme)}
                       >
                         <option value="http">HTTP</option>
                         <option value="https">HTTPS</option>
@@ -1684,9 +1806,11 @@ export function SettingsPage(): React.JSX.Element {
                       <input
                         type="text"
                         className="w-full rounded-md border border-border bg-bg px-2 py-1.5 text-[13px] text-fg"
-                        value={preferences.proxyHost}
+                        value={proxyDraft.host}
                         placeholder="proxy.example.com"
-                        onChange={(e) => void setPreference('proxyHost', e.target.value)}
+                        onChange={(e) =>
+                          stageProxyDraft({ ...proxyDraftRef.current, host: e.target.value })
+                        }
                       />
                     </label>
                   </div>
@@ -1698,10 +1822,12 @@ export function SettingsPage(): React.JSX.Element {
                         min={1}
                         max={65535}
                         className="w-full rounded-md border border-border bg-bg px-2 py-1.5 text-[13px] text-fg"
-                        value={preferences.proxyPort}
+                        value={proxyDraft.port}
                         onChange={(e) => {
                           const n = Number.parseInt(e.target.value, 10)
-                          if (Number.isFinite(n)) void setPreference('proxyPort', n)
+                          if (Number.isFinite(n)) {
+                            stageProxyDraft({ ...proxyDraftRef.current, port: n })
+                          }
                         }}
                       />
                     </label>
@@ -1710,9 +1836,14 @@ export function SettingsPage(): React.JSX.Element {
                       <input
                         type="text"
                         className="w-full rounded-md border border-border bg-bg px-2 py-1.5 text-[13px] text-fg"
-                        value={preferences.proxyBypassRules}
+                        value={proxyDraft.bypassRules}
                         placeholder="<local>"
-                        onChange={(e) => void setPreference('proxyBypassRules', e.target.value)}
+                        onChange={(e) =>
+                          stageProxyDraft({
+                            ...proxyDraftRef.current,
+                            bypassRules: e.target.value
+                          })
+                        }
                       />
                       <span className="mt-1 block text-[11px] text-muted">
                         Comma-separated rules (e.g. <code>&lt;local&gt;</code>,{' '}
@@ -1720,7 +1851,7 @@ export function SettingsPage(): React.JSX.Element {
                       </span>
                     </label>
                   </div>
-                  {!preferences.proxyHost.trim() && (
+                  {!proxyDraft.host.trim() && (
                     <p className="text-[12px] text-muted">
                       Enter a host to enable the manual proxy. System proxy settings are used until
                       a host is provided.

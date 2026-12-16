@@ -99,10 +99,14 @@ import {
   createProfile,
   deleteProfile,
   listProfiles,
+  profileById,
   setLastProfileId,
   updateProfile
 } from '../profiles/profiles'
 import {
+  applyProxyForProfileSessions,
+  applySpellcheckForProfileSessions,
+  applyUserAgentForProfileSessions,
   broadcastProfiles,
   broadcastToAll,
   broadcastToProfile,
@@ -110,17 +114,16 @@ import {
   sessionForProfile
 } from '../profiles/session'
 import {
-  applyProxyForProfile,
   isProxyMode,
   isProxyScheme,
   normalizeProxyBypassRules,
   normalizeProxyHost,
   normalizeProxyPort
 } from '../proxy/proxy'
-import { applyUserAgentForProfile, userAgentForProfile } from '../userAgent/userAgent'
+import { userAgentForProfile } from '../userAgent/userAgent'
 import { refreshAppMenu } from '../menu/menu'
 import { runTopSitesPreload } from '../preload/preloadTopSites'
-import { DEFAULT_PROXY_CONFIG } from '../../shared/proxy'
+import { DEFAULT_PROXY_CONFIG, normalizeProxyConfig, type ProxyConfig } from '../../shared/proxy'
 import { DEFAULT_NEW_TAB_URL } from '../../shared/constants'
 import { createWindow } from '../window/createWindow'
 import { getSettings, getThemeMode, setSettings, setThemeMode, storesFor } from '../store'
@@ -351,11 +354,6 @@ export function registerIpcHandlers(context: IpcContext): void {
     'filterLists',
     'customFilterLists',
     'contentBlockingExceptions',
-    'proxyMode',
-    'proxyScheme',
-    'proxyHost',
-    'proxyPort',
-    'proxyBypassRules',
     'spellcheck',
     'showHomeButton',
     'homeUrl',
@@ -383,9 +381,6 @@ export function registerIpcHandlers(context: IpcContext): void {
         const prefs = userPreferences(profileId)
         sendToProfile(profileId, IpcChannels.SettingsChanged, prefs)
         return prefs
-      }
-      const applyProxy = async (): Promise<void> => {
-        await applyProxyForProfile(sessionForProfile(profileId), profileId)
       }
       if (key === 'searchEngine') {
         if (!isSearchEngineId(value)) {
@@ -459,7 +454,7 @@ export function registerIpcHandlers(context: IpcContext): void {
           throw new Error('Expected a boolean for setting: spellcheck')
         }
         setSettings(profileId, key, value)
-        sessionForProfile(profileId).setSpellCheckerEnabled(value)
+        applySpellcheckForProfileSessions(profileId)
         return respond()
       }
       if (key === 'developerMode') {
@@ -473,37 +468,8 @@ export function registerIpcHandlers(context: IpcContext): void {
       if (key === 'userAgent') {
         if (typeof value !== 'string') throw new Error('Invalid user agent')
         setSettings(profileId, 'userAgent', value)
-        applyUserAgentForProfile(sessionForProfile(profileId), profileId)
+        applyUserAgentForProfileSessions(profileId)
         refreshAppMenu()
-        return respond()
-      }
-      if (key === 'proxyMode') {
-        if (!isProxyMode(value)) throw new Error('Invalid proxy mode')
-        setSettings(profileId, 'proxyMode', value)
-        await applyProxy()
-        return respond()
-      }
-      if (key === 'proxyScheme') {
-        if (!isProxyScheme(value)) throw new Error('Invalid proxy scheme')
-        setSettings(profileId, 'proxyScheme', value)
-        await applyProxy()
-        return respond()
-      }
-      if (key === 'proxyHost') {
-        if (typeof value !== 'string') throw new Error('Invalid proxy host')
-        setSettings(profileId, 'proxyHost', normalizeProxyHost(value))
-        await applyProxy()
-        return respond()
-      }
-      if (key === 'proxyPort') {
-        setSettings(profileId, 'proxyPort', normalizeProxyPort(value))
-        await applyProxy()
-        return respond()
-      }
-      if (key === 'proxyBypassRules') {
-        if (typeof value !== 'string') throw new Error('Invalid proxy bypass rules')
-        setSettings(profileId, 'proxyBypassRules', normalizeProxyBypassRules(value))
-        await applyProxy()
         return respond()
       }
       if (key === 'homeUrl') {
@@ -525,6 +491,65 @@ export function registerIpcHandlers(context: IpcContext): void {
       }
       setSettings(profileId, key, value)
       return respond()
+    }
+  )
+
+  // Applies are serialized per profile so two complete drafts committed in
+  // quick succession cannot finish out of order. Each apply re-reads the
+  // persisted config, so the newest committed config always wins.
+  const proxyApplyQueues = new Map<string, Promise<void>>()
+  const applyProxyForProfileSerially = async (profileId: string): Promise<void> => {
+    const previous = proxyApplyQueues.get(profileId) ?? Promise.resolve()
+    const apply = previous
+      .catch(() => undefined)
+      .then(() => applyProxyForProfileSessions(profileId))
+    proxyApplyQueues.set(profileId, apply)
+    try {
+      await apply
+    } finally {
+      if (proxyApplyQueues.get(profileId) === apply) proxyApplyQueues.delete(profileId)
+    }
+  }
+
+  ipcMain.handle(
+    IpcChannels.SettingsSetProxy,
+    async (_event, input: unknown, originProfileId?: unknown): Promise<UserPreferences> => {
+      if (!input || typeof input !== 'object') {
+        throw new Error('Invalid proxy configuration')
+      }
+      // A settings document is bound to the profile it loaded for. The shared
+      // Settings window can be retargeted while a commit is queued, and
+      // resolving only from the sender would write that draft to the new profile.
+      let profileId: string
+      if (originProfileId === undefined) {
+        profileId = profileFor(_event as any)
+      } else if (typeof originProfileId === 'string' && profileById(originProfileId)) {
+        profileId = originProfileId
+      } else {
+        throw new Error('Unknown proxy profile')
+      }
+      const config = input as Partial<ProxyConfig>
+      if (!isProxyMode(config.mode)) throw new Error('Invalid proxy mode')
+      if (!isProxyScheme(config.scheme)) throw new Error('Invalid proxy scheme')
+      if (typeof config.host !== 'string') throw new Error('Invalid proxy host')
+      if (typeof config.port !== 'number' || !Number.isFinite(config.port)) {
+        throw new Error('Invalid proxy port')
+      }
+      if (typeof config.bypassRules !== 'string') {
+        throw new Error('Invalid proxy bypass rules')
+      }
+      // Persist the whole configuration in one step so sessions never observe a
+      // host from one edit with a port from another.
+      const normalized = normalizeProxyConfig(config)
+      setSettings(profileId, 'proxyMode', normalized.mode)
+      setSettings(profileId, 'proxyScheme', normalized.scheme)
+      setSettings(profileId, 'proxyHost', normalized.host)
+      setSettings(profileId, 'proxyPort', normalized.port)
+      setSettings(profileId, 'proxyBypassRules', normalized.bypassRules)
+      await applyProxyForProfileSerially(profileId)
+      const prefs = userPreferences(profileId)
+      sendToProfile(profileId, IpcChannels.SettingsChanged, prefs)
+      return prefs
     }
   )
 
