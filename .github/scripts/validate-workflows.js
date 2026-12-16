@@ -7,10 +7,31 @@ const WORKFLOWS_DIR = path.join(__dirname, '..', 'workflows')
 const RUN_KEY = /^(?:-\s+)?run:\s*(.*)$/
 const BLOCK_SCALAR = /^[|>][1-9]?[+-]?$|^[|>][+-]?[1-9]?$/
 const GITHUB_EXPRESSION = /\$\{\{\s*github\./
+const SAFE_SEGMENT = /^[A-Za-z0-9._-]+$/
+
+function resolveWithin(baseDirectory, name) {
+  if (
+    typeof name !== 'string' ||
+    name.length === 0 ||
+    name === '.' ||
+    name === '..' ||
+    !SAFE_SEGMENT.test(name)
+  ) {
+    throw new Error(`Invalid workflow path segment: ${String(name)}`)
+  }
+  const base = path.resolve(baseDirectory)
+  const resolved = path.resolve(base, name)
+  const relative = path.relative(base, resolved)
+  if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) {
+    throw new Error(`Workflow path escapes base directory: ${name}`)
+  }
+  return resolved
+}
 
 function workflowFiles(directory) {
-  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const entryPath = path.join(directory, entry.name)
+  const base = path.resolve(directory)
+  return fs.readdirSync(base, { withFileTypes: true }).flatMap((entry) => {
+    const entryPath = resolveWithin(base, entry.name)
     if (entry.isDirectory()) return workflowFiles(entryPath)
     if (entry.isFile() && /\.ya?ml$/.test(entry.name)) return [entryPath]
     return []
