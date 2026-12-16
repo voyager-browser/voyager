@@ -33,6 +33,18 @@ export function normalizeProxyPort(value: unknown): number {
   return int
 }
 
+function isIpv6Literal(host: string): boolean {
+  // IPv6 literals contain multiple colons. Hostnames do not; host:port has one.
+  const first = host.indexOf(':')
+  return first !== -1 && first !== host.lastIndexOf(':')
+}
+
+export function formatProxyHost(host: string): string {
+  const normalized = normalizeProxyHost(host)
+  if (!normalized) return ''
+  return isIpv6Literal(normalized) ? `[${normalized}]` : normalized
+}
+
 export function normalizeProxyHost(value: unknown): string {
   if (typeof value !== 'string') return ''
   return value.trim().replace(/^\[|\]$/g, '')
@@ -45,7 +57,7 @@ export function normalizeProxyBypassRules(value: unknown): string {
 
 /** Build Electron proxyRules for a fixed proxy server. */
 export function proxyRulesFor(config: Pick<ProxyConfig, 'scheme' | 'host' | 'port'>): string {
-  const host = normalizeProxyHost(config.host)
+  const host = formatProxyHost(config.host)
   const port = normalizeProxyPort(config.port)
   if (!host) return ''
   // Electron/Chromium proxy rules: scheme=host:port

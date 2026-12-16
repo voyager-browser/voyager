@@ -385,7 +385,7 @@ function renderReleaseNotes(groups, tagDescription) {
   lines.push(...categories.improvements)
   lines.push('', '# Fixes')
   lines.push(...categories.fixes)
-  lines.push('', '# Other stuff')
+  lines.push('', '# Other things')
   lines.push(...categories.other)
   lines.push('')
 

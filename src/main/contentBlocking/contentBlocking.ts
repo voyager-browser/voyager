@@ -680,6 +680,7 @@ export function attachContentBlocking(
   const statsKey = options.statsKey ?? profileId
   sessionStatsKeys.set(ses, statsKey)
 
+  // Chrome match-pattern scheme wildcard covers exactly http and https.
   registerWebRequestHandler(ses, 'onBeforeRequest', (details, callback) => {
     const passthrough = (): void => callback({ cancel: false })
     if (isExtensionApiShuttingDown()) {
@@ -687,7 +688,7 @@ export function attachContentBlocking(
       return
     }
     try {
-      if ((getSettings(profileId, 'contentBlocking', false) as boolean) !== true) {
+      if (getSettings(profileId, 'contentBlocking', false) !== true) {
         passthrough()
         return
       }
