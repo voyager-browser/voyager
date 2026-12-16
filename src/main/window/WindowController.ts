@@ -65,8 +65,15 @@ export class WindowController {
   private incognito: boolean
   private incognitoPartition: string | null
   private readonly profileId: string
+  private readonly readyPromise: Promise<void>
+  private resolveReady!: () => void
+  private rejectReady!: (...args: [reason?: unknown]) => void
 
   constructor(options: { incognito?: boolean; profileId?: string } = {}) {
+    this.readyPromise = new Promise<void>((resolve, reject) => {
+      this.resolveReady = resolve
+      this.rejectReady = reject
+    })
     this.incognito = options.incognito ?? false
     this.profileId = options.profileId ?? DEFAULT_PROFILE_ID
     // Incognito profiles live in an in-memory session and are never persisted.
@@ -103,10 +110,15 @@ export class WindowController {
     // an overlay (dropdown / palette / menu) below the toolbar.
     this.chrome.setBackgroundColor('#00000000')
 
-    this.tabs = new TabManager(this, (state) => {
-      this.sendToChrome(IpcChannels.TabsStateChanged, state)
-      this.persistSession(state)
-    })
+    this.tabs = new TabManager(
+      this,
+      (state) => {
+        this.sendToChrome(IpcChannels.TabsStateChanged, state)
+      },
+      (state) => {
+        this.persistSession(state)
+      }
+    )
 
     this.window.contentView.addChildView(this.chrome)
 
@@ -372,17 +384,28 @@ export class WindowController {
     this.window.once('closed', callback)
   }
 
+  /** Resolves after the initial tab is created, or rejects if startup fails. */
+  whenReady(): Promise<void> {
+    return this.readyPromise
+  }
+
   /** Load the chrome renderer, restore the last session, and reveal the window. */
   async show(initialUrl?: string): Promise<void> {
-    const devServerUrl = process.env['ELECTRON_RENDERER_URL']
-    if (devServerUrl) {
-      await this.chrome.webContents.loadURL(devServerUrl)
-    } else {
-      await this.chrome.webContents.loadFile(join(__dirname, '../renderer/index.html'))
+    try {
+      const devServerUrl = process.env['ELECTRON_RENDERER_URL']
+      if (devServerUrl) {
+        await this.chrome.webContents.loadURL(devServerUrl)
+      } else {
+        await this.chrome.webContents.loadFile(join(__dirname, '../renderer/index.html'))
+      }
+      this.restoreSession(initialUrl)
+      this.window.show()
+      this.settleLayout()
+      this.resolveReady()
+    } catch (error) {
+      this.rejectReady(error)
+      throw error
     }
-    this.restoreSession(initialUrl)
-    this.window.show()
-    this.settleLayout()
   }
 
   /**

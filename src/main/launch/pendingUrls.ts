@@ -16,3 +16,8 @@ export function queuePendingUrls(urls: readonly (string | null | undefined)[]): 
 export function takePendingUrls(): string[] {
   return pending.splice(0)
 }
+
+/** Whether links are waiting for a window that can open them in the right profile. */
+export function hasPendingUrls(): boolean {
+  return pending.length > 0
+}

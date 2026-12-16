@@ -3,6 +3,7 @@ import { app, BrowserWindow, type WebContents } from 'electron'
 import { SETTINGS_URL } from '../../shared/constants'
 import { DEFAULT_PROFILE_ID } from '../../shared/profiles'
 import type { SettingsTarget } from '../../shared/types'
+import { profileIsAvailable } from '../profiles/profiles'
 
 let settingsWindow: BrowserWindow | null = null
 /** Profile whose data the open settings window is showing. */
@@ -37,6 +38,10 @@ function settingsUrlFor(target?: SettingsTarget): string {
 
 /** Open the settings window, or focus it when it is already open. */
 export function openSettingsWindow(target?: SettingsTarget, profileId?: string): void {
+  // An explicit profile that no longer exists must not silently become Default:
+  // its caller (for example Page Info from a closing window) would then read and
+  // change another profile's site permissions.
+  if (profileId !== undefined && !profileIsAvailable(profileId)) return
   const targetProfile = profileId ?? settingsProfileId
   const url = settingsUrlFor(target)
   const existing = settingsWindow
@@ -64,7 +69,12 @@ export function openSettingsWindow(target?: SettingsTarget, profileId?: string):
   })
 
   win.on('closed', () => {
-    if (settingsWindow === win) settingsWindow = null
+    if (settingsWindow === win) {
+      settingsWindow = null
+      // Do not let a later menu open reuse a profile that may have been deleted
+      // while this window was closing.
+      settingsProfileId = DEFAULT_PROFILE_ID
+    }
   })
 
   settingsWindow = win

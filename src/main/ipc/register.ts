@@ -52,6 +52,7 @@ import {
   recordVisit,
   removeHistory
 } from '../history/history'
+import { clearTopSitesCache } from '../preload/preloadTopSites'
 import {
   clearSitePermissions,
   configurePermissionPromptRouter,
@@ -87,18 +88,23 @@ import {
   enabledCustomFilterLists,
   enabledFilterLists,
   importCustomFilterFile,
+  isContentBlockingEnabled,
   normalizeCustomFilterUrl,
   primeContentBlocking,
   removeCustomFilterFile,
+  setContentBlockingEnabled,
   setContentBlockingExceptions,
   setContentBlockingSiteEnabled,
   setFilterListStatusListener,
   syncContentBlocking
 } from '../contentBlocking/contentBlocking'
 import {
+  beginProfileDeletion,
   createProfile,
   deleteProfile,
+  endProfileDeletion,
   listProfiles,
+  profileIsAvailable,
   setLastProfileId,
   updateProfile
 } from '../profiles/profiles'
@@ -158,12 +164,14 @@ import { requestPrompt, respondToPrompt } from '../prompt/prompt'
 type SenderEvent =
   { sender?: Electron.WebContents } | Electron.IpcMainInvokeEvent | Electron.IpcMainEvent
 
+type OpenWindow = (...args: [url?: string, profileId?: string]) => Promise<void>
+
 /** Outbound channel + access to the live window so handlers can act on it. */
 export interface IpcContext {
   send(channel: string, payload?: unknown): void
   getWindow(event?: SenderEvent): WindowController | null
-  openWindow?(url?: string, profileId?: string): void
-  openIncognitoWindow?(url?: string, profileId?: string): void
+  openWindow?: OpenWindow
+  openIncognitoWindow?: OpenWindow
 }
 
 function currentThemeState(): ThemeState {
@@ -201,7 +209,7 @@ function userPreferences(profileId: string): UserPreferences {
     })(),
     restoreSession: getSettings(profileId, 'restoreSession', false) === true,
     verticalTabs: getSettings(profileId, 'verticalTabs', false) === true,
-    contentBlocking: (getSettings(profileId, 'contentBlocking', false) as boolean) === true,
+    contentBlocking: isContentBlockingEnabled(profileId),
     builtinFilterList: builtinFilterListEnabled(profileId),
     filterLists: enabledFilterLists(profileId),
     customFilterLists: enabledCustomFilterLists(profileId),
@@ -237,6 +245,44 @@ function userPreferences(profileId: string): UserPreferences {
     autofillProfiles: getSettings(profileId, 'autofillProfiles', true) !== false,
     autofillPayments: getSettings(profileId, 'autofillPayments', true) !== false,
     saveFormHistory: getSettings(profileId, 'saveFormHistory', true) !== false
+  }
+}
+
+const PROFILE_CLOSE_TIMEOUT_MS = 10_000
+
+function profileWindows(profileId: string): WindowController[] {
+  return allWindows().filter(
+    (controller) => controller.profile === profileId && !controller.window.isDestroyed()
+  )
+}
+
+/**
+ * Wait until every window for a profile is really gone before the profile is
+ * removed. A window whose close is vetoed can otherwise outlive the registry
+ * entry and later open a URL in another profile's session.
+ */
+async function closeProfileWindows(profileId: string): Promise<void> {
+  let windows = profileWindows(profileId)
+  while (windows.length > 0) {
+    await Promise.all(
+      windows.map((controller) => {
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const closed = new Promise<void>((resolve) => {
+          controller.onDestroyed(resolve)
+          controller.window.close()
+        })
+        const timedOut = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            reject(new Error('Profile window did not close before deletion'))
+          }, PROFILE_CLOSE_TIMEOUT_MS)
+        })
+        return Promise.race([closed, timedOut]).finally(() => {
+          clearTimeout(timer)
+        })
+      })
+    )
+    // A close handler may open another window while these are shutting down.
+    windows = profileWindows(profileId)
   }
 }
 
@@ -448,6 +494,7 @@ export function registerIpcHandlers(context: IpcContext): void {
           throw new Error('Expected a boolean for setting: contentBlocking')
         }
         setSettings(profileId, key, value)
+        setContentBlockingEnabled(profileId, value)
         if (value) {
           primeContentBlocking(profileId)
           syncContentBlocking(profileId)
@@ -612,8 +659,13 @@ export function registerIpcHandlers(context: IpcContext): void {
     context.getWindow(event as any)?.tabs.create(request)
   )
 
-  ipcMain.handle(IpcChannels.TabsClose, (event, id: string) =>
-    context.getWindow(event as any)?.tabs.close(id)
+  ipcMain.handle(
+    IpcChannels.TabsClose,
+    (event, id: string, expectedUrl?: string, expectedNavId?: number) => {
+      const tabs = context.getWindow(event)?.tabs
+      if (typeof expectedUrl === 'string') tabs?.closeIfUrl(id, expectedUrl, expectedNavId)
+      else tabs?.close(id)
+    }
   )
 
   ipcMain.handle(IpcChannels.TabsActivate, (event, id: string) =>
@@ -888,20 +940,20 @@ export function registerIpcHandlers(context: IpcContext): void {
     (event) => (void event, consumePendingDragUrl())
   )
 
-  ipcMain.handle(IpcChannels.BookmarksOpenWindow, (event, url: string) => {
-    context.openWindow?.(url, profileFor(event as any))
+  ipcMain.handle(IpcChannels.BookmarksOpenWindow, async (event, url: string) => {
+    await context.openWindow?.(url, profileFor(event as any))
   })
 
-  ipcMain.handle(IpcChannels.BookmarksOpenIncognitoWindow, (event, url: string) => {
-    context.openIncognitoWindow?.(url, profileFor(event as any))
+  ipcMain.handle(IpcChannels.BookmarksOpenIncognitoWindow, async (event, url: string) => {
+    await context.openIncognitoWindow?.(url, profileFor(event as any))
   })
 
-  ipcMain.handle(IpcChannels.WindowsOpen, (event, url?: string) => {
-    context.openWindow?.(url, profileFor(event as any))
+  ipcMain.handle(IpcChannels.WindowsOpen, async (event, url?: string) => {
+    await context.openWindow?.(url, profileFor(event as any))
   })
 
-  ipcMain.handle(IpcChannels.WindowsOpenIncognito, (event, url?: string) => {
-    context.openIncognitoWindow?.(url, profileFor(event as any))
+  ipcMain.handle(IpcChannels.WindowsOpenIncognito, async (event, url?: string) => {
+    await context.openIncognitoWindow?.(url, profileFor(event as any))
   })
 
   ipcMain.handle(IpcChannels.WindowsGetState, (event): WindowState => {
@@ -1021,6 +1073,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   ipcMain.handle(IpcChannels.HistoryClear, (event) => {
     const profileId = profileFor(event as any)
     clearHistory(profileId)
+    clearTopSitesCache(profileId)
     return publishHistory(profileId, (state) =>
       sendToProfile(profileId, IpcChannels.HistoryStateChanged, state)
     )
@@ -1211,28 +1264,35 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
 
   ipcMain.handle(IpcChannels.ProfilesDelete, async (event, id: string) => {
-    if (typeof id !== 'string' || id === DEFAULT_PROFILE_ID) {
+    if (typeof id !== 'string' || id === DEFAULT_PROFILE_ID || !profileIsAvailable(id)) {
       throw new Error('Profile cannot be deleted')
     }
-    // Close windows using the profile before clearing its session and files.
-    for (const window of allWindows()) {
-      if (window.profile === id && !window.window.isDestroyed()) window.window.close()
+    // Mark the profile unavailable before the first await so no window can be
+    // admitted for it while its windows close and its session is cleared.
+    beginProfileDeletion(id)
+    try {
+      // Close and wait for every profile window before removing the profile.
+      // Otherwise a surviving window can still send actions with the stale id
+      // while the session and stores are being cleared.
+      await closeProfileWindows(id)
+      const callerProfile = profileFor(event)
+      await deleteProfile(id)
+      // Retarget only after teardown: doing it earlier would rebind the existing
+      // Settings page to Default while that page is still live and loading its
+      // replacement. Repeat the check here so a Settings window reopened during
+      // teardown is also moved off the deleted profile.
+      if (settingsTargetProfileId() === id) {
+        openSettingsWindow(undefined, DEFAULT_PROFILE_ID)
+      }
+      broadcastProfiles()
+      return profilesState(callerProfile === id ? DEFAULT_PROFILE_ID : callerProfile)
+    } finally {
+      endProfileDeletion(id)
     }
-    await deleteProfile(id)
-    setLastProfileId(DEFAULT_PROFILE_ID)
-    // A Settings window opened for the deleted profile must not keep reading or
-    // writing that profile's stores. Reload it against the default profile
-    // before sending the updated registry so its active id is accurate.
-    if (settingsTargetProfileId() === id) {
-      openSettingsWindow(undefined, DEFAULT_PROFILE_ID)
-    }
-    broadcastProfiles()
-    void event
-    return profilesState(DEFAULT_PROFILE_ID)
   })
 
   ipcMain.handle(IpcChannels.ProfilesOpenWindow, (event, id: string) => {
-    if (typeof id !== 'string') throw new Error('Invalid profile')
+    if (typeof id !== 'string' || !profileIsAvailable(id)) throw new Error('Invalid profile')
     createWindow({ profileId: id })
     setLastProfileId(id)
     void event
