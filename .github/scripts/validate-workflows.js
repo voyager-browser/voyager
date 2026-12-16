@@ -7,7 +7,7 @@ const WORKFLOWS_DIR = path.join(__dirname, '..', 'workflows')
 const RUN_KEY = /^(?:-\s+)?run:\s*(.*)$/
 const BLOCK_SCALAR = /^[|>][1-9]?[+-]?$|^[|>][+-]?[1-9]?$/
 const GITHUB_EXPRESSION = /\$\{\{\s*github\./
-const SAFE_SEGMENT = /^[A-Za-z0-9._-]+$/
+const SAFE_SEGMENT = /^[A-Za-z0-9._ -]+$/
 
 function resolveWithin(baseDirectory, name) {
   if (
@@ -15,25 +15,38 @@ function resolveWithin(baseDirectory, name) {
     name.length === 0 ||
     name === '.' ||
     name === '..' ||
+    name.includes('/') ||
+    name.includes('\\') ||
+    name.includes('\0') ||
     !SAFE_SEGMENT.test(name)
   ) {
     throw new Error(`Invalid workflow path segment: ${String(name)}`)
   }
-  const base = path.resolve(baseDirectory)
+  const base = fs.realpathSync(path.resolve(baseDirectory))
   const resolved = path.resolve(base, name)
   const relative = path.relative(base, resolved)
-  if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) {
+  if (
+    relative === '' ||
+    relative === '..' ||
+    relative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relative)
+  ) {
     throw new Error(`Workflow path escapes base directory: ${name}`)
   }
   return resolved
 }
 
 function workflowFiles(directory) {
-  const base = path.resolve(directory)
+  const base = fs.realpathSync(path.resolve(directory))
   return fs.readdirSync(base, { withFileTypes: true }).flatMap((entry) => {
-    const entryPath = resolveWithin(base, entry.name)
-    if (entry.isDirectory()) return workflowFiles(entryPath)
-    if (entry.isFile() && /\.ya?ml$/.test(entry.name)) return [entryPath]
+    const name = entry.name
+    if (name === '.' || name === '..') return []
+    if (entry.isDirectory()) {
+      return workflowFiles(resolveWithin(base, name))
+    }
+    if (entry.isFile() && /\.ya?ml$/.test(name)) {
+      return [resolveWithin(base, name)]
+    }
     return []
   })
 }
