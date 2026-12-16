@@ -67,7 +67,7 @@ export class WindowController {
   private readonly profileId: string
   private readonly readyPromise: Promise<void>
   private resolveReady!: () => void
-  private rejectReady!: (_reason?: unknown) => void // codacy-disable-line eslint-plugin-no-unused-vars
+  private rejectReady!: (...args: [reason?: unknown]) => void
 
   constructor(options: { incognito?: boolean; profileId?: string } = {}) {
     this.readyPromise = new Promise<void>((resolve, reject) => {
