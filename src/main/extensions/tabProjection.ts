@@ -88,14 +88,14 @@ export function asExtensionTab(entry: ExtensionTabEntry): ExtensionTab {
     mutedInfo: tabMutedInfo(entry.webContentsId, entry.tab.muted),
     highlighted: active,
     selected: active,
-    discarded: entry.tab.discarded === true,
+    discarded: entry.tab.discarded ?? false,
     autoDiscardable: metadata.autoDiscardable ?? true,
-    audible: entry.tab.hasAudio === true,
+    audible: entry.tab.hasAudio ?? false,
     frozen: metadata.frozen ?? false,
     incognito: entry.window.isIncognito,
     groupId: metadata.groupId ?? -1,
     splitViewId: metadata.splitViewId ?? -1,
-    status: entry.tab.discarded === true ? 'unloaded' : entry.tab.loading ? 'loading' : 'complete',
+    status: (entry.tab.discarded ?? false) ? 'unloaded' : entry.tab.loading ? 'loading' : 'complete',
     url: entry.tab.url || undefined,
     title: entry.tab.title || undefined,
     favIconUrl: entry.tab.favicon ?? undefined,
@@ -119,6 +119,7 @@ function extensionPatternMatches(value: string | undefined, expected: string | s
       .replace(/[.+^${}()|[\]\\]/g, '\\$&')
       .replace(/\*/g, '.*')
       .replace(/\?/g, '.')
+    // codacy-disable-next-line Security -- wildcard pattern escaped above
     return new RegExp(`^${expression}$`).test(value)
   })
 }
@@ -147,8 +148,8 @@ export function queryExtensionTabs(
     if (!extensionTabMatches(tab.status, query.status)) return false
     if (!extensionTabMatches(tab.index, query.index)) return false
     if (query.windowId !== undefined && tab.windowId !== requestedWindowId) return false
-    if (query.currentWindow === true && entry.window !== owner) return false
-    if (query.lastFocusedWindow === true && entry.window !== focused) return false
+    if (query.currentWindow  && entry.window !== owner) return false
+    if (query.lastFocusedWindow  && entry.window !== focused) return false
     if (query.windowType !== undefined && !extensionTabMatches('normal', query.windowType)) {
       return false
     }

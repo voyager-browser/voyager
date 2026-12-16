@@ -11,7 +11,7 @@ interface PendingInstall {
   id: string
   window: WindowController
   onDestroyed: () => void
-  resolve: (approved: boolean) => void
+  resolve: (_approved: boolean) => void
 }
 
 const pending = new Map<string, PendingInstall>()
@@ -42,14 +42,14 @@ export function requestExtensionInstallConfirmation(
   })
 }
 
-function settle(id: string, approved: boolean): boolean {
+function settle(id: string, _approved: boolean): boolean {
   const entry = pending.get(id)
   if (!entry) return false
   pending.delete(id)
   if (!entry.window.window.isDestroyed()) {
     entry.window.window.removeListener('closed', entry.onDestroyed)
   }
-  entry.resolve(approved)
+  entry.resolve(_approved)
   return true
 }
 

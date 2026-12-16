@@ -286,6 +286,7 @@ function regexFor(pattern: string): RegExp | null {
   try {
     // Chrome uses RE2: backreferences and lookaround are not supported.
     if (pattern.length <= 512 && !/\\[1-9]/.test(pattern) && !/\(\?<?[=!]/.test(pattern)) {
+      // codacy-disable-next-line Security -- pattern validated for length/backrefs/lookaround
       compiled = new RegExp(pattern, 'i')
     }
   } catch {

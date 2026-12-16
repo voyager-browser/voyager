@@ -130,7 +130,7 @@ export function refreshCommandShortcuts(ses: Session, profileId: string): void {
 
 export function registerCommands(): void {
   registerExtensionApiHandler('commands', {
-    invoke(context, method, _args): unknown {
+    invoke(context, method): unknown {
       if (method === 'getAll') {
         const manifest = (context.extension.manifest ?? {}) as Record<string, unknown>
         return Object.entries(commandsFor(manifest))

@@ -48,7 +48,7 @@ function emitAlarm(profileId: string, extensionId: string, alarm: AlarmRecord): 
 function schedule(profileId: string, extensionId: string, alarm: AlarmRecord): void {
   const key = timerKey(profileId, extensionId, alarm.name)
   const previous = timers.get(key)
-  if (previous) clearTimeout(previous)
+  if (previous !== undefined) clearTimeout(previous)
   const delay = Math.max(0, Math.min(alarm.scheduledTime - Date.now(), 2_147_483_647))
   const timer = setTimeout(() => {
     timers.delete(key)
@@ -120,7 +120,7 @@ export function registerAlarms(): void {
       if (method === 'get') {
         const name = typeof args[0] === 'string' ? args[0] : ''
         const alarm = store[name]
-        return alarm ? publicAlarm(alarm) : undefined
+        return alarm !== undefined ? publicAlarm(alarm) : undefined
       }
       if (method === 'getAll') {
         return Object.values(store).map(publicAlarm)

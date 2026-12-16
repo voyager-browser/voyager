@@ -6,7 +6,7 @@ const PATH = 'system.memory'
 export function registerSystemMemory(): void {
   registerExtensionApiHandler(PATH, {
     permissions: [PATH],
-    invoke(_context, method, _args): unknown {
+    invoke(_context, method): unknown {
       if (method === 'getInfo') {
         return {
           capacity: totalmem(),

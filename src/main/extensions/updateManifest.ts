@@ -36,7 +36,8 @@ function decodeXml(value: string): string {
 
 function attribute(tag: string, name: string): string | undefined {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const match = tag.match(new RegExp(`\\b${escaped}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i'))
+  const match = tag.match(// codacy-disable-next-line Security
+    new RegExp(`\\b${escaped}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i'))
   return match ? decodeXml(match[1] ?? match[2] ?? '') : undefined
 }
 

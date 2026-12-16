@@ -27,5 +27,5 @@ export async function invokeExtensionApi(
     context.manifest,
     permissionsFor(spec, call.method)
   )
-  return spec.invoke(context, call.method, Array.isArray(call.args) ? call.args : [])
+  return await Promise.resolve(spec.invoke(context, call.method, Array.isArray(call.args) ? call.args : []))
 }

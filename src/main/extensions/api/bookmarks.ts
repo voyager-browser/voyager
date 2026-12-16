@@ -184,14 +184,18 @@ export function registerBookmarks(): void {
             (item) => item.url === url && (item.folderId ?? null) === parentId
           )
           if (!created) throw new Error('Could not create bookmark')
-          node = findNode(state(), encodeId('bookmark', created.id))!
+          const found = findNode(state(), encodeId('bookmark', created.id))
+          if (!found) throw new Error('Could not create bookmark')
+          node = found
         } else {
           addFolder(profileId, { title: title || 'New Folder', parentId }, noBroadcast)
           const created = state().folders.find(
             (folder) => folder.title === (title || 'New Folder') && folder.parentId === parentId
           )
           if (!created) throw new Error('Could not create bookmark folder')
-          node = findNode(state(), encodeId('folder', created.id))!
+          const found = findNode(state(), encodeId('folder', created.id))
+          if (!found) throw new Error('Could not create bookmark folder')
+          node = found
         }
         emit(profileId, 'onCreated', [node.id, node])
         return node

@@ -118,9 +118,13 @@ export function broadcastExtensionApiEvent(
       wakingScopes.add(scope)
       void ses.serviceWorkers
         .startWorkerForScope(scope)
-        .then((worker) => send(worker))
+        .then((worker) => {
+          send(worker)
+        })
         .catch(() => undefined)
-        .finally(() => wakingScopes.delete(scope))
+        .finally(() => {
+          wakingScopes.delete(scope)
+        })
     }
   } catch {
     // Event fan-out must never throw into an Electron lifecycle handler.

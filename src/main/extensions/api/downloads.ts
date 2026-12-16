@@ -188,11 +188,11 @@ export function registerDownloads(): void {
         if (typeof query.url === 'string' && query.url.length > 0) {
           items = items.filter((item) => item.url === query.url)
         }
-        const filenameRegex =
+                const filenameNeedle =
           typeof query.filename === 'string' && query.filename.length > 0
-            ? new RegExp(query.filename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+            ? query.filename.toLowerCase()
             : null
-        if (filenameRegex) items = items.filter((item) => filenameRegex.test(item.filename))
+        if (filenameNeedle) items = items.filter((item) => item.filename.toLowerCase().includes(filenameNeedle))
         return items.map((item) => publicItem(profileId, item))
       }
       if (method === 'getFileIcon') {
@@ -230,7 +230,7 @@ export function registerDownloads(): void {
         const item = state.items.find((candidate) => candidate.id === internal)
         if (item) emit(profileId, 'onErased', publicItem(profileId, item))
         const map = idMap(profileId)
-        delete map[internal]
+        Reflect.deleteProperty(map, internal)
         setApiSetting(profileId, idKey(profileId), map)
         return undefined
       }
