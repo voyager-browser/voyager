@@ -5,13 +5,11 @@ on:
     tags:
       - 'v*.*.*'
 
-permissions:
-  contents: write
-  pull-requests: read
-
 jobs:
   build:
     name: Build ${{ matrix.artifact }}
+    permissions:
+      contents: read
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -83,6 +81,9 @@ jobs:
   release:
     name: Publish GitHub release
     needs: build
+    permissions:
+      contents: write
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -101,7 +102,7 @@ jobs:
         run: node .github/scripts/generate-release-notes.js "$TAG" release-notes.md
 
       - name: Create release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           body_path: release-notes.md
           files: |

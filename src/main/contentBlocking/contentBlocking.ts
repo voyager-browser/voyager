@@ -717,7 +717,8 @@ export function attachContentBlocking(
   const statsKey = options.statsKey ?? profileId
   sessionStatsKeys.set(ses, statsKey)
 
-  ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
+  // Chrome match-pattern scheme wildcard covers exactly http and https.
+  ses.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, callback) => {
     if (!isContentBlockingEnabled(profileId)) {
       callback({ cancel: false })
       return
