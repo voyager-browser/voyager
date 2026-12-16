@@ -7,6 +7,8 @@ import type { SettingsTarget } from '../../shared/types'
 let settingsWindow: BrowserWindow | null = null
 /** Profile whose data the open settings window is showing. */
 let settingsProfileId: string = DEFAULT_PROFILE_ID
+let settingsLoad: Promise<void> | null = null
+let settingsLoadFailed = false
 
 /**
  * In development the renderer is served by Vite, so the settings window has to
@@ -35,6 +37,30 @@ function settingsUrlFor(target?: SettingsTarget): string {
   return base
 }
 
+function showSettingsWindowIfAllowed(win: BrowserWindow): void {
+  if (win.isDestroyed()) return
+  if (process.env['VOYAGER_E2E_HIDE_WINDOWS'] === '1') return
+  win.show()
+}
+
+function loadSettingsWindow(win: BrowserWindow, url: string): void {
+  settingsLoadFailed = false
+  const load = win.loadURL(url).then(() => undefined)
+  settingsLoad = load
+  void load
+    .then(() => {
+      settingsLoadFailed = false
+      showSettingsWindowIfAllowed(win)
+    })
+    .catch(() => {
+      // Allow a later plain open to retry the load instead of focusing a broken hidden window.
+      if (settingsWindow === win && settingsLoad === load) {
+        settingsLoadFailed = true
+        settingsLoad = null
+      }
+    })
+}
+
 /** Open the settings window, or focus it when it is already open. */
 export function openSettingsWindow(target?: SettingsTarget, profileId?: string): void {
   const targetProfile = profileId ?? settingsProfileId
@@ -43,9 +69,26 @@ export function openSettingsWindow(target?: SettingsTarget, profileId?: string):
   if (existing && !existing.isDestroyed()) {
     if (existing.isMinimized()) existing.restore()
     existing.focus()
-    if (target || targetProfile !== settingsProfileId) {
+    const needsReload = Boolean(target) || targetProfile !== settingsProfileId || settingsLoadFailed
+    if (needsReload) {
       settingsProfileId = targetProfile
-      void existing.loadURL(url)
+      loadSettingsWindow(existing, url)
+    } else {
+      const pending = settingsLoad
+      if (pending) {
+        void pending
+          .then(() => {
+            showSettingsWindowIfAllowed(existing)
+          })
+          .catch(() => {
+            if (settingsWindow === existing && settingsLoad === pending) {
+              settingsLoadFailed = true
+              settingsLoad = null
+            }
+          })
+      } else {
+        showSettingsWindowIfAllowed(existing)
+      }
     }
     return
   }
@@ -53,6 +96,7 @@ export function openSettingsWindow(target?: SettingsTarget, profileId?: string):
   const win = new BrowserWindow({
     width: 1100,
     height: 720,
+    show: false,
     title: app.isPackaged ? 'Settings - Voyager' : 'Settings - Voyager (Dev)',
     backgroundColor: '#1a1b22',
     webPreferences: {
@@ -64,12 +108,15 @@ export function openSettingsWindow(target?: SettingsTarget, profileId?: string):
   })
 
   win.on('closed', () => {
-    if (settingsWindow === win) settingsWindow = null
+    if (settingsWindow === win) {
+      settingsWindow = null
+      settingsLoad = null
+    }
   })
 
   settingsWindow = win
   settingsProfileId = targetProfile
-  void win.loadURL(url)
+  loadSettingsWindow(win, url)
 }
 
 /** Profile targeted by the settings window that owns `webContents`. */

@@ -294,6 +294,9 @@ export async function launchVoyager(options: LaunchOptions): Promise<VoyagerApp>
   const env = {
     ...process.env,
     VOYAGER_E2E: '1',
+    // Hide windows locally to avoid desktop popups; keep them visible on CI
+    // where xvfb/Linux focus tests were flaky/failing with hidden windows.
+    VOYAGER_E2E_HIDE_WINDOWS: process.env.CI ? '0' : '1',
     ELECTRON_DISABLE_SECURITY_WARNINGS: '1'
   } as Record<string, string>
 
