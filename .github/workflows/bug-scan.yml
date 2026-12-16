@@ -1,0 +1,84 @@
+name: Bug scan
+
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: bug-scan-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    name: Scan for bugs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install OpenCode
+        run: |
+          curl -fsSL https://opencode.ai/install | bash
+          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+
+      - name: Run bug scan
+        id: scan
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.opencode/bin:$PATH"
+          mkdir -p .tmp
+          prompt=$(cat <<'PROMPT'
+          You are auditing this repository for concrete software bugs.
+          Focus on real defects in current source code (not style nits, not hypothetical hardening ideas, not dependency bumps).
+          Read the relevant code before concluding anything.
+
+          Output rules:
+          - If you find no concrete bugs, output exactly: NO_BUGS_FOUND
+          - Otherwise output markdown with:
+            - A one-line summary
+            - A "Findings" section
+            - For each finding: title, affected file path(s), why it is a bug, and the smallest safe fix direction
+          - Do not include secrets, tokens, or private data.
+          - Do not invent bugs.
+          PROMPT
+          )
+          opencode run --model opencode/big-pickle "$prompt" | tee .tmp/bug-scan.md
+          if grep -qx 'NO_BUGS_FOUND' .tmp/bug-scan.md; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Treat empty/failed output as no report.
+          if [ ! -s .tmp/bug-scan.md ]; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "found=true" >> "$GITHUB_OUTPUT"
+
+      - name: Create issue
+        if: steps.scan.outputs.found == 'true'
+        run: |
+          set -euo pipefail
+          title="bug: automated scan findings ($(date -u +%F))"
+          body_file=.tmp/bug-scan.md
+          {
+            echo "Automated daily bug scan (OpenCode \`opencode/big-pickle\`)."
+            echo
+            echo "Please verify each finding against current code before acting."
+            echo
+            cat "$body_file"
+          } > .tmp/issue-body.md
+          existing=$(gh issue list --state open --search "in:title \"automated scan findings $(date -u +%F)\"" --json number --jq 'length')
+          if [ "$existing" != "0" ]; then
+            echo "Issue already exists for today; skipping."
+            exit 0
+          fi
+          gh issue create --title "$title" --body-file .tmp/issue-body.md
