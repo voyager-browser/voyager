@@ -16,12 +16,20 @@ const TRUSTED_XDG_DIRS = new Set([
   '/run/current-system/sw/bin'
 ])
 
+function normalizeTrustedDir(dir: string): string {
+  let normalized = dir
+  while (normalized.length > 1 && normalized.endsWith('/')) {
+    normalized = normalized.slice(0, -1)
+  }
+  return normalized || '/'
+}
+
 function trustedXdgCommands(tool: 'xdg-settings' | 'xdg-mime'): string[] {
   const rawPath = process.env.PATH
   const pathDirs =
     rawPath === undefined
       ? [...TRUSTED_XDG_DIRS]
-      : rawPath.split(delimiter).map((dir) => dir.replace(/\/+$/, '') || '/')
+      : rawPath.split(delimiter).map((dir) => normalizeTrustedDir(dir))
   const commands: string[] = []
   for (const dir of pathDirs) {
     if (!TRUSTED_XDG_DIRS.has(dir)) continue
