@@ -2,7 +2,7 @@ import { _electron as electron, expect, test, type ElectronApplication } from '@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createAppRegistry, launchVoyager } from './helpers/voyager'
+import { closeElectronApp, createAppRegistry, launchVoyager } from './helpers/voyager'
 
 test('closes and registers a raw app when setup fails after launch', async () => {
   const root = mkdtempSync(join(tmpdir(), 'voyager-launch-cleanup-'))
@@ -52,4 +52,24 @@ test('closes and registers a raw app when setup fails after launch', async () =>
     stubLaunch.launch = originalLaunch
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('does not return early when close rejects and process is already exited', async () => {
+  let closeCalls = 0
+  const app = {
+    close: async () => {
+      closeCalls += 1
+      throw new Error('close failed')
+    },
+    process: () => ({
+      exitCode: 0,
+      signalCode: null,
+      once: () => app.process(),
+      off: () => app.process(),
+      kill: () => true
+    })
+  } as unknown as ElectronApplication
+
+  await closeElectronApp(app)
+  expect(closeCalls).toBe(1)
 })
