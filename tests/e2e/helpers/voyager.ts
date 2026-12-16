@@ -171,12 +171,19 @@ export function createAppRegistry(options: CloseOptions = {}): AppRegistry {
     },
     closeAll: async () => {
       const errors: unknown[] = []
+      const deadline =
+        Date.now() +
+        Math.max(5_000, (options.forceDelayMs ?? 10_000) + (options.exitGraceMs ?? 2_000) + 2_000)
       for (const app of [...apps]) {
+        if (Date.now() >= deadline) {
+          errors.push(new Error('Skipped remaining app closes after teardown deadline'))
+          break
+        }
         try {
           await closeElectronApp(app, options)
           apps.delete(app)
         } catch (error) {
-          // Leave failed entries in the registry so teardown can retry them.
+          // Leave failed entries in the registry so a later teardown pass can retry them.
           errors.push(error)
         }
       }
