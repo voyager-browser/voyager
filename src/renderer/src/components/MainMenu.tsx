@@ -58,7 +58,9 @@ export function MainMenu({ anchor, onClose }: MainMenuProps): React.JSX.Element 
     // Capture so the global shortcut handler sees the prevented Escape
     // before it dispatches browser.stop for the active page.
     window.addEventListener('keydown', onKeyDown, true)
-    return () => window.removeEventListener('keydown', onKeyDown, true)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+    }
   }, [anchor, onClose])
 
   if (anchor === null) return null
