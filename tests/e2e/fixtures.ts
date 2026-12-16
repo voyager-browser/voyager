@@ -3,7 +3,12 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startTestServer, type TestServer } from './helpers/server'
-import { createAppRegistry, launchVoyager, type VoyagerApp } from './helpers/voyager'
+import {
+  createAppRegistry,
+  launchVoyager,
+  throwCleanupErrors,
+  type VoyagerApp
+} from './helpers/voyager'
 
 interface LaunchOverrides {
   userDataDir?: string
@@ -58,9 +63,21 @@ export const test = base.extend<Fixtures>({
       return voyager
     }
     await provide(launch)
-    for (const voyager of launched) await voyager.close()
+    const errors: unknown[] = []
+    for (const voyager of launched) {
+      try {
+        await voyager.close()
+      } catch (error) {
+        errors.push(error)
+      }
+    }
     // Apps registered before a failed setup never became VoyagerApps.
-    await apps.closeAll()
+    try {
+      await apps.closeAll()
+    } catch (error) {
+      errors.push(error)
+    }
+    throwCleanupErrors(errors, 'Failed to close E2E browsers')
   },
 
   voyager: async ({ launchVoyager }, provide) => {
