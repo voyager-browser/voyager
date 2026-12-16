@@ -29,6 +29,14 @@ jobs:
         with:
           node-version: '26.14.0'
 
+      - name: List open issues
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p .tmp
+          gh issue list --state open --limit 100 --json number,title,url --jq '.[] | "- #\(.number) \(.title) (\(.url))"' > .tmp/open-issues.txt
+
       - name: Run bug scan
         id: scan
         env:
@@ -47,10 +55,17 @@ jobs:
             - A one-line summary
             - A "Findings" section
             - For each finding: title, affected file path(s), why it is a bug, and the smallest safe fix direction
+          - Do not report a bug that is already covered by an existing open GitHub issue.
           - Do not include secrets, tokens, or private data.
           - Do not invent bugs.
           PROMPT
           )
+          prompt="$prompt"$'\n\nExisting open GitHub issues (do not report duplicates of these):\n'
+          if [ -s .tmp/open-issues.txt ]; then
+            prompt="$prompt$(cat .tmp/open-issues.txt)"
+          else
+            prompt="${prompt}(none)"
+          fi
           npx -y opencode-ai@1.19.6 run --model opencode/big-pickle "$prompt" | tee .tmp/bug-scan.md
           if grep -qx 'NO_BUGS_FOUND' .tmp/bug-scan.md; then
             echo "found=false" >> "$GITHUB_OUTPUT"
