@@ -74,6 +74,8 @@ export async function pollUntil<T>(
 
 const closeResults = new WeakMap<ElectronApplication, CloseOutcome>()
 const closeOperations = new WeakMap<ElectronApplication, Promise<CloseOutcome>>()
+const forcedAttempts = new WeakSet<ElectronApplication>()
+const killGraceMs = (options: CloseOptions): number => Math.min(1_500, options.exitGraceMs ?? 2_000)
 
 /** Report every cleanup failure without hiding independent close attempts. */
 export function throwCleanupErrors(errors: unknown[], message: string): void {
@@ -112,33 +114,40 @@ export async function closeElectronApp(
     })
 
     let forceTimer: ReturnType<typeof setTimeout> | undefined
-    let forced = false
+    let killTimer: ReturnType<typeof setTimeout> | undefined
     const forceExit = new Promise<void>((resolve) => {
       forceTimer = setTimeout(() => {
-        forced = true
+        forcedAttempts.add(app)
         void app.evaluate(({ app: electronApp }) => electronApp.exit(0)).catch(() => undefined)
-        try {
-          if (proc && proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL')
-        } catch {
-          // Best-effort teardown; the process may already be gone.
-        }
-        resolve()
+        // Give Electron a moment to run shutdown/flush handlers before SIGKILL.
+        killTimer = setTimeout(() => {
+          try {
+            if (proc && proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL')
+          } catch {
+            // Best-effort teardown; the process may already be gone.
+          }
+          resolve()
+        }, killGraceMs(options))
       }, options.forceDelayMs ?? 10_000)
     })
 
     try {
       void app.close().catch(() => undefined)
       await Promise.race([forceExit, exited])
-      // Give a force-killed process a moment to disappear before returning.
+      // Give a closing/force-killed process a moment to disappear before returning.
       await Promise.race([exited, delay(options.exitGraceMs ?? 2_000)])
       if (proc && proc.exitCode === null && proc.signalCode === null) {
         throw new Error('Electron process did not exit after teardown')
       }
-      const outcome: CloseOutcome = forced ? 'forced' : 'graceful'
+      const abnormalExit =
+        !!proc &&
+        (proc.exitCode !== 0 || (proc.signalCode !== null && proc.signalCode !== undefined))
+      const outcome: CloseOutcome = forcedAttempts.has(app) || abnormalExit ? 'forced' : 'graceful'
       closeResults.set(app, outcome)
       return outcome
     } finally {
       if (forceTimer) clearTimeout(forceTimer)
+      if (killTimer) clearTimeout(killTimer)
       if (proc && exitListener) proc.off('exit', exitListener)
       closeOperations.delete(app)
     }
@@ -361,8 +370,12 @@ export async function launchVoyager(options: LaunchOptions): Promise<VoyagerApp>
     return voyager
   } catch (error) {
     // Setup failed after Electron spawned: close the raw app before surfacing
-    // the error so fixtures never leave an orphaned process behind.
-    await closeElectronApp(app)
+    // the original error so fixtures never leave an orphaned process behind.
+    try {
+      await closeElectronApp(app)
+    } catch {
+      // Preserve the setup failure; cleanup details are best-effort here.
+    }
     throw error
   }
 }
