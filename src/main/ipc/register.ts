@@ -164,8 +164,7 @@ import { requestPrompt, respondToPrompt } from '../prompt/prompt'
 type SenderEvent =
   { sender?: Electron.WebContents } | Electron.IpcMainInvokeEvent | Electron.IpcMainEvent
 
-// codacy-disable-next-line
-type OpenWindow = (_url?: string, _profileId?: string) => Promise<void>
+type OpenWindow = (_url?: string, _profileId?: string) => Promise<void> // codacy-disable-line eslint-plugin-no-unused-vars
 
 /** Outbound channel + access to the live window so handlers can act on it. */
 export interface IpcContext {
