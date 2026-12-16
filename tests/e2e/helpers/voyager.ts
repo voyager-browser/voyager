@@ -97,7 +97,8 @@ export async function closeElectronApp(app: ElectronApplication): Promise<void> 
   })
 
   try {
-    await Promise.race([app.close().catch(() => undefined), forceExit, exited])
+    void app.close().catch(() => undefined)
+    await Promise.race([forceExit, exited])
     // Give a force-killed process a moment to disappear before returning.
     await Promise.race([exited, delay(2_000)])
   } finally {
