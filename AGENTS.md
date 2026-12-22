@@ -2,7 +2,8 @@
 
 Guidance for AI coding agents working in this repository. It is meant to be read
 before making changes. When this file and the code disagree, the code wins — and
-please update this file.
+please update this file accordingly for any major changes you make or if this is
+wrong and needs to be updated.
 
 Human contributors should start with [CONTRIBUTING.md](./CONTRIBUTING.md) for
 setup, testing, and style guidance; this file focuses on repository-specific
