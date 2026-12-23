@@ -92,6 +92,16 @@ test('settings rejects Object.prototype keys as search engine ids', async ({ voy
   expect(prefs.searchEngine).toBe('duckduckgo')
 })
 
+test('search engine dropdown syncs when changed from another window', async ({ voyager }) => {
+  const settings = await openSettings(voyager)
+  const select = settings.locator('[data-settings-section="search"] select')
+  await expect(select).toHaveValue('duckduckgo')
+
+  await voyager.chrome.evaluate(() => window.voyager.settings.set('searchEngine', 'brave'))
+
+  await expect(select).toHaveValue('brave')
+})
+
 test('settings page shows stats and lets theme change apply to itself', async ({
   voyager,
   server
