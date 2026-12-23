@@ -46,6 +46,7 @@ test('exposes the typed preload API to the chrome renderer', async ({ voyager })
     'get',
     'open',
     'set',
+    'setProxy',
     'importFilterFile',
     'removeFilterFile',
     'onChanged'
