@@ -1,6 +1,7 @@
 /** URL loaded into a freshly created tab. */
 export const DEFAULT_NEW_TAB_URL = 'voyager://start'
 export const SETTINGS_URL = 'voyager://settings'
+export const EXTENSIONS_URL = 'voyager://extensions'
 /** Partition prefix for in-memory incognito profiles. */
 export const INCOGNITO_PARTITION_PREFIX = 'incognito-'
 /** Width of the vertical tab rail when expanded to show labels. */
