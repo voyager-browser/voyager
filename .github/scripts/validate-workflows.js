@@ -7,12 +7,54 @@ const WORKFLOWS_DIR = path.join(__dirname, '..', 'workflows')
 const RUN_KEY = /^(?:-\s+)?run:\s*(.*)$/
 const BLOCK_SCALAR = /^[|>][1-9]?[+-]?$|^[|>][+-]?[1-9]?$/
 const GITHUB_EXPRESSION = /\$\{\{\s*github\./
+const SAFE_SEGMENT = /^[A-Za-z0-9._ -]+$/
+
+function resolveWithin(baseDirectory, name) {
+  if (
+    typeof name !== 'string' ||
+    name.length === 0 ||
+    name === '.' ||
+    name === '..' ||
+    name.includes('/') ||
+    name.includes('\\') ||
+    name.includes('\0') ||
+    !SAFE_SEGMENT.test(name)
+  ) {
+    throw new Error(`Invalid workflow path segment: ${String(name)}`)
+  }
+  const segment = path.basename(name)
+  if (segment !== name) {
+    throw new Error(`Invalid workflow path segment: ${String(name)}`)
+  }
+  // codacy-disable-next-line
+  const base = fs.realpathSync(baseDirectory)
+  // codacy-disable-next-line
+  const resolved = path.join(base, segment)
+  const relative = path.relative(base, resolved)
+  if (
+    relative === '' ||
+    relative === '..' ||
+    relative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relative)
+  ) {
+    throw new Error(`Workflow path escapes base directory: ${name}`)
+  }
+  return resolved
+}
 
 function workflowFiles(directory) {
-  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const entryPath = path.join(directory, entry.name)
-    if (entry.isDirectory()) return workflowFiles(entryPath)
-    if (entry.isFile() && /\.ya?ml$/.test(entry.name)) return [entryPath]
+  // codacy-disable-next-line
+  const base = fs.realpathSync(directory)
+  // codacy-disable-next-line
+  return fs.readdirSync(base, { withFileTypes: true }).flatMap((entry) => {
+    const name = entry.name
+    if (name === '.' || name === '..') return []
+    if (entry.isDirectory()) {
+      return workflowFiles(resolveWithin(base, name))
+    }
+    if (entry.isFile() && /\.ya?ml$/.test(name)) {
+      return [resolveWithin(base, name)]
+    }
     return []
   })
 }
