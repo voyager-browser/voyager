@@ -103,8 +103,15 @@ function attachSessionPolicies(
     ses,
     profileId,
     options.onDownloadsState ??
-      ((state) => broadcastToProfile(profileId, IpcChannels.DownloadsStateChanged, state)),
-    { persist }
+      ((state) => {
+        for (const window of allWindows()) {
+          if (window.profile === profileId && !window.isIncognito) {
+            window.sendToChrome(IpcChannels.DownloadsStateChanged, state)
+          }
+        }
+        sendToSettingsWindow(profileId, IpcChannels.DownloadsStateChanged, state)
+      }),
+    { persist, ephemeralKey: options.statsKey }
   )
   void runTopSitesPreload(ses, profileId)
 }
