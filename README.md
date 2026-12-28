@@ -4,7 +4,7 @@
 </h1>
 
 <p align="center">
-  :star: **Please star the repository** if you found it helpful or like Voyager! :star:
+  :star: <b>Please star the repository</b> if you found it helpful or like Voyager! :star:
 </p>
 
 ---
