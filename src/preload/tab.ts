@@ -130,7 +130,7 @@ function acToken(el: TextControl): string {
 function fieldKey(el: TextControl): string {
   const ac = acToken(el)
   if (ac) return ac
-  return el.name || el.id || el.getAttribute('aria-label') ?? 'field'
+  return (el.name || el.id || el.getAttribute('aria-label')) ?? 'field'
 }
 
 function shouldSaveHistory(el: TextControl): boolean {
@@ -240,38 +240,42 @@ function controlsInScope(control: TextControl): TextControl[] {
 }
 
 function fillAddressForm(control: TextControl, a: Record<string, unknown>): void {
+  const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+  const name = str(a.name)
+  const parts = name.split(/\s+/).filter(Boolean)
   for (const el of controlsInScope(control)) {
     const t = acToken(el)
     const map: Record<string, string> = {
-      name: a.name,
-      'given-name': (a.name || '').split(/\s+/)[0] || '',
-      'family-name': (a.name || '').split(/\s+/).slice(1).join(' ') || '',
-      email: a.email,
-      tel: a.phone,
-      organization: a.organization,
-      'street-address': [a.streetAddress, a.streetAddress2].filter(Boolean).join(', '),
-      'address-line1': a.streetAddress,
-      'address-line2': a.streetAddress2,
-      'address-level2': a.city,
-      'address-level1': a.region,
-      'postal-code': a.postalCode,
-      country: a.country,
-      'country-name': a.country
+      name,
+      'given-name': parts[0] || '',
+      'family-name': parts.slice(1).join(' '),
+      email: str(a.email),
+      tel: str(a.phone),
+      organization: str(a.organization),
+      'street-address': [str(a.streetAddress), str(a.streetAddress2)].filter(Boolean).join(', '),
+      'address-line1': str(a.streetAddress),
+      'address-line2': str(a.streetAddress2),
+      'address-level2': str(a.city),
+      'address-level1': str(a.region),
+      'postal-code': str(a.postalCode),
+      country: str(a.country),
+      'country-name': str(a.country)
     }
-    if (t && map[t] !== undefined && map[t] !== '') setValue(el, String(map[t]))
+    if (t && map[t] !== undefined && map[t] !== '') setValue(el, map[t])
   }
 }
 
 function fillContactForm(control: TextControl, c: Record<string, unknown>): void {
+  const str = (v: unknown): string => (typeof v === 'string' ? v : '')
   for (const el of controlsInScope(control)) {
     const t = acToken(el)
     const map: Record<string, string> = {
-      name: c.name,
-      email: c.email,
-      tel: c.phone,
-      organization: c.organization
+      name: str(c.name),
+      email: str(c.email),
+      tel: str(c.phone),
+      organization: str(c.organization)
     }
-    if (t && map[t] !== undefined && map[t] !== '') setValue(el, String(map[t]))
+    if (t && map[t] !== undefined && map[t] !== '') setValue(el, map[t])
   }
 }
 

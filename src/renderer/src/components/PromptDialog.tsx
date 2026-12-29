@@ -11,7 +11,7 @@ export function PromptDialog(): React.JSX.Element | null {
   const [queue, setQueue] = useState<PromptRequest[]>([])
   const inputRef = useRef<HTMLInputElement>(null)
   const request = queue[0]
-  const requestId = request.id
+  const requestId = request?.id
   const defaultValue = request?.defaultValue ?? ''
   const [value, setValue] = useState(defaultValue)
 

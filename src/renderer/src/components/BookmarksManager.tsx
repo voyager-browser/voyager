@@ -150,9 +150,9 @@ export function BookmarksManager({
       return
     }
     const raw =
-      event.dataTransfer.getData('text/uri-list') ||
-      event.dataTransfer.getData('text/plain') ||
-      (await window.voyager.bookmarks.consumeDragUrl()) ??
+      (event.dataTransfer.getData('text/uri-list') ||
+        event.dataTransfer.getData('text/plain') ||
+        (await window.voyager.bookmarks.consumeDragUrl())) ??
       ''
     const url = raw.split('\n')[0]?.trim()
     if (url) addBookmark(url, url, null, parentId)

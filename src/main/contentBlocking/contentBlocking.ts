@@ -76,7 +76,7 @@ const refreshInProgress = new Set<string>()
 
 function normalizeDomain(value: string): string | null {
   const domain = value.trim().toLowerCase().replace(/\.$/, '')
-  if (!domain?.includes('.')) return null
+  if (!domain.includes('.')) return null
   if (domain === 'localhost' || domain.endsWith('.localhost')) return null
   if (domain.startsWith('[') || domain.endsWith(']')) return null
   if (!/^[a-z0-9.-]+$/.test(domain)) return null

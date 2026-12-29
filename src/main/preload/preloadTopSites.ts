@@ -10,11 +10,13 @@ function topSiteUrls(profileId: string): string[] {
   const entries = storesFor(profileId).history.get('entries') ?? []
   const byOrigin = new Map<string, { url: string; score: number; visitedAt: number }>()
   for (const entry of entries) {
-    if (!entry.url || !/^https?:\/\//i.test(entry.url)) continue
-    const origin = permissionOriginForUrl(entry.url)
+    if (!entry || typeof entry !== 'object') continue
+    const value = entry as { url?: unknown; visitCount?: unknown; visitedAt?: unknown }
+    if (typeof value.url !== 'string' || !/^https?:\/\//i.test(value.url)) continue
+    const origin = permissionOriginForUrl(value.url)
     if (!origin) continue
-    const score = typeof entry.visitCount === 'number' ? entry.visitCount : 1
-    const visitedAt = typeof entry.visitedAt === 'number' ? entry.visitedAt : 0
+    const score = typeof value.visitCount === 'number' ? value.visitCount : 1
+    const visitedAt = typeof value.visitedAt === 'number' ? value.visitedAt : 0
     const existing = byOrigin.get(origin)
     if (
       !existing ||
@@ -35,8 +37,9 @@ async function resolveHosts(ses: Session, urls: string[]): Promise<void> {
     urls.map(async (url) => {
       try {
         const host = new URL(url).hostname
-        if ('resolveHost' in ses && typeof (ses as unknown).resolveHost === 'function') {
-          await (ses as unknown).resolveHost(host)
+        const resolvable = ses as Session & { resolveHost?: (hostname: string) => Promise<unknown> }
+        if (typeof resolvable.resolveHost === 'function') {
+          await resolvable.resolveHost(host)
         }
       } catch {
         /* ignore */

@@ -32,7 +32,7 @@ function builtinProfile(): ProfileInfo {
 function normalizePicture(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
   const trimmed = value.trim()
-  if (!trimmed?.startsWith('data:image/')) return undefined
+  if (!trimmed.startsWith('data:image/')) return undefined
   return trimmed
 }
 

@@ -56,7 +56,7 @@ export function PermissionPrompt(): React.JSX.Element | null {
   const onceRef = useRef<HTMLButtonElement>(null)
   const blockRef = useRef<HTMLButtonElement>(null)
   const request = queue[0]
-  const activeRequestId = request.id
+  const activeRequestId = request?.id
 
   useOverlaySignal(request !== undefined)
 
