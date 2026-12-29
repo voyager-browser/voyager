@@ -642,6 +642,7 @@ export class TabManager {
       }
     })
     wc.on('did-fail-load', (_event, _code, _description, url, isMainFrame) => {
+      if (entry.discarding || (entry.discarded && url === 'about:blank')) return
       if (isMainFrame) {
         entry.url = url
         this.syncInternalFavicon(entry, url)
