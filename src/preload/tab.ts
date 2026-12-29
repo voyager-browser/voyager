@@ -261,7 +261,7 @@ function fillAddressForm(control: TextControl, a: Record<string, unknown>): void
       country: str(a.country),
       'country-name': str(a.country)
     }
-    if (t && map[t] !== undefined && map[t] !== '') setValue(el, map[t])
+    if (t && map[t]) setValue(el, map[t])
   }
 }
 
@@ -275,7 +275,7 @@ function fillContactForm(control: TextControl, c: Record<string, unknown>): void
       tel: str(c.phone),
       organization: str(c.organization)
     }
-    if (t && map[t] !== undefined && map[t] !== '') setValue(el, map[t])
+    if (t && map[t]) setValue(el, map[t])
   }
 }
 

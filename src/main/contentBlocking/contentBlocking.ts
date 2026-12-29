@@ -680,7 +680,7 @@ export function attachContentBlocking(
 
   // Chrome match-pattern scheme wildcard covers exactly http and https.
   ses.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, callback) => {
-    if (!(getSettings(profileId, 'contentBlocking', false) as boolean)) {
+    if (getSettings(profileId, 'contentBlocking', false) !== true) {
       callback({ cancel: false })
       return
     }
