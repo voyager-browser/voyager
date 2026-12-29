@@ -91,6 +91,13 @@ export function HistoryPanel({
       <div
         className="no-drag mx-auto mt-[10vh] flex h-[min(640px,80vh)] w-[760px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl shadow-black/20"
         onMouseDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            onClose()
+          }
+        }}
       >
         <div className="flex items-center gap-3 border-b border-border px-4 py-3">
           <Search className="h-4 w-4 shrink-0 text-muted" />
@@ -101,9 +108,6 @@ export function HistoryPanel({
             placeholder="Search history"
             onChange={(event) => setQuery(event.target.value)}
             className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-muted"
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') onClose()
-            }}
           />
           {query && (
             <button
