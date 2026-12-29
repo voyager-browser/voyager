@@ -14,6 +14,16 @@ import type { TestServer } from './server'
 
 export type Modifier = 'shift' | 'control' | 'alt' | 'meta'
 
+/** Distinguishes a graceful shutdown from one that needed a forced process exit. */
+export type CloseOutcome = 'graceful' | 'forced'
+
+export interface CloseOptions {
+  /** Deadline for forcing a stalled Electron process to exit. */
+  forceDelayMs?: number
+  /** Grace period after the force attempt before reporting an unconfirmed exit. */
+  exitGraceMs?: number
+}
+
 export interface LaunchOptions {
   userDataDir: string
   downloadDir: string
@@ -29,7 +39,8 @@ export interface VoyagerApp {
   tab: Page
   userDataDir: string
   downloadDir: string
-  close(): Promise<void>
+  /** Resolves to 'forced' when cleanup needed a kill; profile state may be unflushed. */
+  close(): Promise<CloseOutcome>
   pages(): Page[]
   tabPages(): Page[]
   tabPage(urlPart: string): Promise<Page>
@@ -61,88 +72,89 @@ export async function pollUntil<T>(
   throw new Error(`Timed out after ${timeout}ms waiting for condition`)
 }
 
-const closeOperations = new WeakMap<ElectronApplication, Promise<void>>()
+const closeResults = new WeakMap<ElectronApplication, CloseOutcome>()
+const closeOperations = new WeakMap<ElectronApplication, Promise<CloseOutcome>>()
+const forcedAttempts = new WeakSet<ElectronApplication>()
+const killGraceMs = (options: CloseOptions): number => Math.min(1_500, options.exitGraceMs ?? 2_000)
+
+/** Report every cleanup failure without hiding independent close attempts. */
+export function throwCleanupErrors(errors: unknown[], message: string): void {
+  if (errors.length === 0) return
+  if (errors.length === 1) throw errors[0]
+  throw new AggregateError(errors, message)
+}
 
 /**
- * Close an Electron app. A failed setup and fixture teardown can both try to
- * close the same raw app, so concurrent/repeated closes share one operation.
- * The operation is only cached as completed when cleanup confirmed process exit;
- * failed cleanup can be retried by a later caller.
+ * Close an Electron app at most once. A failed setup and fixture teardown can
+ * both try to close the same raw app, so the cleanup path stays idempotent.
+ *
+ * Prefer a graceful close, but force the process to exit if it stalls so a
+ * hung shutdown cannot consume Playwright's teardown timeout. Callers that
+ * reuse a profile can use the returned outcome to detect a forced stop.
  */
-export async function closeElectronApp(app: ElectronApplication): Promise<void> {
-  const existing = closeOperations.get(app)
-  if (existing) return existing
+export async function closeElectronApp(
+  app: ElectronApplication,
+  options: CloseOptions = {}
+): Promise<CloseOutcome> {
+  const previous = closeResults.get(app)
+  if (previous !== undefined) return previous
+  const inFlight = closeOperations.get(app)
+  if (inFlight) return inFlight
 
-  const operation = (async (): Promise<void> => {
+  const operation = (async (): Promise<CloseOutcome> => {
     const proc = app.process()
-    const exited = (): boolean => proc.exitCode !== null || proc.signalCode !== null
-    const waitForExit = async (ms: number): Promise<boolean> => {
-      if (exited()) return true
-      return await new Promise<boolean>((resolve) => {
-        const timer = setTimeout(() => {
-          proc.off('exit', onExit)
-          resolve(exited())
-        }, ms)
-        const onExit = (): void => {
-          clearTimeout(timer)
-          resolve(true)
-        }
-        proc.once('exit', onExit)
-      })
-    }
+    let exitListener: (() => void) | undefined
+    const exited = new Promise<void>((resolve) => {
+      if (!proc || proc.exitCode !== null || proc.signalCode !== null) {
+        resolve()
+        return
+      }
+      exitListener = () => resolve()
+      proc.once('exit', exitListener)
+    })
 
-    let graceful = true
-    let closeTimeout: NodeJS.Timeout | undefined
+    let forceTimer: ReturnType<typeof setTimeout> | undefined
+    let killTimer: ReturnType<typeof setTimeout> | undefined
+    const forceExit = new Promise<void>((resolve) => {
+      forceTimer = setTimeout(() => {
+        forcedAttempts.add(app)
+        void app.evaluate(({ app: electronApp }) => electronApp.exit(0)).catch(() => undefined)
+        // Give Electron a moment to run shutdown/flush handlers before SIGKILL.
+        killTimer = setTimeout(() => {
+          try {
+            if (proc && proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL')
+          } catch {
+            // Best-effort teardown; the process may already be gone.
+          }
+          resolve()
+        }, killGraceMs(options))
+      }, options.forceDelayMs ?? 10_000)
+    })
+
     try {
-      await Promise.race([
-        app.close(),
-        new Promise<never>((_, reject) => {
-          closeTimeout = setTimeout(() => reject(new Error('electron close timeout')), 10_000)
-        })
-      ])
-    } catch {
-      graceful = false
+      void app.close().catch(() => undefined)
+      await Promise.race([forceExit, exited])
+      // Give a closing/force-killed process a moment to disappear before returning.
+      await Promise.race([exited, delay(options.exitGraceMs ?? 2_000)])
+      if (proc && proc.exitCode === null && proc.signalCode === null) {
+        throw new Error('Electron process did not exit after teardown')
+      }
+      const abnormalExit =
+        !!proc &&
+        (proc.exitCode !== 0 || (proc.signalCode !== null && proc.signalCode !== undefined))
+      const outcome: CloseOutcome = forcedAttempts.has(app) || abnormalExit ? 'forced' : 'graceful'
+      closeResults.set(app, outcome)
+      return outcome
     } finally {
-      if (closeTimeout) clearTimeout(closeTimeout)
+      if (forceTimer) clearTimeout(forceTimer)
+      if (killTimer) clearTimeout(killTimer)
+      if (proc && exitListener) proc.off('exit', exitListener)
+      closeOperations.delete(app)
     }
-
-    if (exited()) {
-      if (!graceful) {
-        throw new Error('Electron did not close gracefully; process exited after close timeout')
-      }
-      return
-    }
-
-    if (await waitForExit(graceful ? 5_000 : 1_000)) {
-      if (!graceful) {
-        throw new Error('Electron did not close gracefully; process exited after close timeout')
-      }
-      return
-    }
-
-    let killed = false
-    try {
-      killed = proc.kill('SIGKILL')
-    } catch {
-      // The process may already be gone.
-    }
-    if (exited() || (await waitForExit(5_000))) {
-      throw new Error(
-        `Electron did not close gracefully; ${killed ? 'terminated process' : 'process exit not confirmed'}`
-      )
-    }
-
-    throw new Error('Electron process did not exit after forced termination')
   })()
 
   closeOperations.set(app, operation)
-  try {
-    await operation
-  } catch (error) {
-    // Allow a later teardown attempt to retry if cleanup did not complete.
-    closeOperations.delete(app)
-    throw error
-  }
+  return operation
 }
 
 export interface AppRegistry {
@@ -151,30 +163,31 @@ export interface AppRegistry {
 }
 
 /** Track apps as soon as they spawn so teardown can clean up failed setups. */
-export function createAppRegistry(): AppRegistry {
+export function createAppRegistry(options: CloseOptions = {}): AppRegistry {
   const apps = new Set<ElectronApplication>()
   return {
     register: (app) => {
       apps.add(app)
     },
     closeAll: async () => {
-      const pending = [...apps]
       const errors: unknown[] = []
-      for (const app of pending) {
+      const deadline =
+        Date.now() +
+        Math.max(5_000, (options.forceDelayMs ?? 10_000) + (options.exitGraceMs ?? 2_000) + 2_000)
+      for (const app of [...apps]) {
+        if (Date.now() >= deadline) {
+          errors.push(new Error('Skipped remaining app closes after teardown deadline'))
+          break
+        }
         try {
-          await closeElectronApp(app)
+          await closeElectronApp(app, options)
           apps.delete(app)
         } catch (error) {
+          // Leave failed entries in the registry so a later teardown pass can retry them.
           errors.push(error)
         }
       }
-      if (errors.length === 1) throw errors[0]
-      if (errors.length > 1) {
-        throw new AggregateError(
-          errors,
-          'Failed to close one or more Electron apps during teardown'
-        )
-      }
+      throwCleanupErrors(errors, 'Failed to close Electron apps')
     }
   }
 }
@@ -305,9 +318,7 @@ export async function launchVoyager(options: LaunchOptions): Promise<VoyagerApp>
     await installDownloadHandler(app, options.downloadDir)
     const tab = await waitForTab(app)
 
-    const close = async (): Promise<void> => {
-      await closeElectronApp(app)
-    }
+    const close = async (): Promise<CloseOutcome> => closeElectronApp(app)
 
     const voyager: VoyagerApp = {
       app,
@@ -366,21 +377,13 @@ export async function launchVoyager(options: LaunchOptions): Promise<VoyagerApp>
     return voyager
   } catch (error) {
     // Setup failed after Electron spawned: close the raw app before surfacing
-    // the error so fixtures never leave an orphaned process behind.
+    // the original error so fixtures never leave an orphaned process behind.
     try {
       await closeElectronApp(app)
-      throw error
-    } catch (closeError) {
-      if (closeError === error) throw error
-      const message = error instanceof Error ? error.message : String(error)
-      throw Object.assign(
-        new AggregateError(
-          [error, closeError],
-          `Voyager setup failed and cleanup also failed: ${message}`
-        ),
-        { cause: error }
-      )
+    } catch {
+      // Preserve the setup failure; cleanup details are best-effort here.
     }
+    throw error
   }
 }
 

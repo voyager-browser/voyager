@@ -3,6 +3,12 @@
   Voyager
 </h1>
 
+<p align="center">
+  :star: <b>Please star the repository</b> if you found it helpful or like Voyager! :star:
+</p>
+
+---
+
 A modern, pretty web browser built with Electron.
 
 > [!WARNING]

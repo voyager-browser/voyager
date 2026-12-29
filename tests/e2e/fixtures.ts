@@ -3,7 +3,12 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startTestServer, type TestServer } from './helpers/server'
-import { createAppRegistry, launchVoyager, type VoyagerApp } from './helpers/voyager'
+import {
+  createAppRegistry,
+  launchVoyager,
+  throwCleanupErrors,
+  type VoyagerApp
+} from './helpers/voyager'
 
 interface LaunchOverrides {
   userDataDir?: string
@@ -68,10 +73,7 @@ export const test = base.extend<Fixtures>({
     } catch (error) {
       errors.push(error)
     }
-    if (errors.length === 1) throw errors[0]
-    if (errors.length > 1) {
-      throw new AggregateError(errors, 'Failed to close one or more Voyager apps during teardown')
-    }
+    throwCleanupErrors(errors, 'Failed to close E2E browsers')
   },
 
   voyager: async ({ launchVoyager }, provide) => {
