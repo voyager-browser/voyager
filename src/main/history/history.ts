@@ -71,7 +71,8 @@ function historySnapshot(profileId: string): HistoryState {
 }
 
 export function currentHistoryState(profileId: string): HistoryState {
-  return historySnapshot(profileId)
+  const state = historySnapshot(profileId)
+  return { entries: [...state.entries] }
 }
 
 export function recordVisit(
