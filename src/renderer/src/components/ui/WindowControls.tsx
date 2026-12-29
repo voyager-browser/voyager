@@ -15,13 +15,13 @@ export function WindowControls(): React.JSX.Element | null {
   const [maximized, setMaximized] = useState(false)
 
   const refresh = (): void => {
-    void window.voyager.windows.getState().then((state) => setMaximized(state.maximized))
+    void window.voyager.windows.getState().then((state) => { setMaximized(state.maximized); })
   }
 
   useEffect(() => {
     refresh()
     window.addEventListener('resize', refresh)
-    return () => window.removeEventListener('resize', refresh)
+    return () => { window.removeEventListener('resize', refresh); }
   }, [])
 
   if (platform !== 'win32') return null

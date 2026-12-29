@@ -65,7 +65,7 @@ export function createAppMenu(): void {
           label: 'Settings…',
           accelerator: 'CmdOrCtrl+Comma',
           icon: nativeImage.createMenuSymbol('gearshape'),
-          click: () => openSettingsWindow(undefined, controller()?.profile)
+          click: () => { openSettingsWindow(undefined, controller()?.profile); }
         },
         { type: 'separator' },
         { role: 'hide' },
@@ -205,7 +205,7 @@ export function createAppMenu(): void {
   template.push({
     label: 'History',
     submenu: [
-      { label: 'Show History', accelerator: 'CmdOrCtrl+Y', click: () => openHistory(false) },
+      { label: 'Show History', accelerator: 'CmdOrCtrl+Y', click: () => { openHistory(false); } },
       { type: 'separator' },
       { label: 'Back', accelerator: 'CmdOrCtrl+[', click: () => controller()?.tabs.goBack() },
       { label: 'Forward', accelerator: 'CmdOrCtrl+]', click: () => controller()?.tabs.goForward() },

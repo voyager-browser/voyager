@@ -103,7 +103,7 @@ function attachSessionPolicies(
     ses,
     profileId,
     options.onDownloadsState ??
-      ((state) => broadcastToProfile(profileId, IpcChannels.DownloadsStateChanged, state)),
+      ((state) => { broadcastToProfile(profileId, IpcChannels.DownloadsStateChanged, state); }),
     { persist }
   )
   void runTopSitesPreload(ses, profileId)

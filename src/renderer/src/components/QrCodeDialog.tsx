@@ -17,11 +17,11 @@ export function QrCodeDialog(): React.JSX.Element | null {
   useEffect(() => {
     const onOpen = (event: Event): void => {
       const detail = (event as CustomEvent<QrOpenDetail>).detail
-      setUrl(detail?.url && detail.url !== 'about:blank' ? detail.url : '')
+      setUrl(detail.url && detail.url !== 'about:blank' ? detail.url : '')
       setOpen(true)
     }
     window.addEventListener('voyager:open-qr-code', onOpen as EventListener)
-    return () => window.removeEventListener('voyager:open-qr-code', onOpen as EventListener)
+    return () => { window.removeEventListener('voyager:open-qr-code', onOpen as EventListener); }
   }, [])
 
   useEffect(() => {
@@ -53,7 +53,7 @@ export function QrCodeDialog(): React.JSX.Element | null {
 
   if (!open) return null
 
-  const close = (): void => setOpen(false)
+  const close = (): void => { setOpen(false); }
 
   const exportPng = (): void => {
     if (!dataUrl) return
@@ -92,7 +92,7 @@ export function QrCodeDialog(): React.JSX.Element | null {
             <input
               type="text"
               value={url}
-              onChange={(event) => setUrl(event.target.value)}
+              onChange={(event) => { setUrl(event.target.value); }}
               className="h-9 w-full rounded-lg border border-border bg-bg px-3 text-[13px] text-fg outline-none transition-shadow focus:border-accent focus:ring-2 focus:ring-ring"
               placeholder="https://example.com"
               autoFocus

@@ -19,10 +19,10 @@ export function SplitViewPicker(): React.JSX.Element | null {
   useEffect(() => {
     const onOpen = (event: Event): void => {
       const detail = (event as CustomEvent<SplitRequest>).detail
-      if (detail?.sourceId) setRequest({ sourceId: detail.sourceId })
+      if (detail.sourceId) setRequest({ sourceId: detail.sourceId })
     }
     window.addEventListener('voyager:open-split-picker', onOpen)
-    return () => window.removeEventListener('voyager:open-split-picker', onOpen)
+    return () => { window.removeEventListener('voyager:open-split-picker', onOpen); }
   }, [])
 
   if (!request) return null
@@ -32,14 +32,14 @@ export function SplitViewPicker(): React.JSX.Element | null {
   return (
     <div
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/20 pt-24"
-      onMouseDown={() => setRequest(null)}
+      onMouseDown={() => { setRequest(null); }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Choose tab for split view"
         className="no-drag pointer-events-auto w-[480px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl shadow-black/30"
-        onMouseDown={(event) => event.stopPropagation()}
+        onMouseDown={(event) => { event.stopPropagation(); }}
         onKeyDown={(event) => {
           if (event.key === 'Escape') setRequest(null)
         }}

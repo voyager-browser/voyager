@@ -8,11 +8,11 @@ export function ThemeProvider({ children }: { children: ReactNode }): React.JSX.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.voyager?.theme) {
       const mq = window.matchMedia('(prefers-color-scheme: dark)')
-      const update = (matches: boolean) => setState({ mode: 'system', dark: matches })
+      const update = (matches: boolean) => { setState({ mode: 'system', dark: matches }); }
       update(mq.matches)
-      const listener = (e: MediaQueryListEvent) => update(e.matches)
+      const listener = (e: MediaQueryListEvent) => { update(e.matches); }
       mq.addEventListener('change', listener)
-      return () => mq.removeEventListener('change', listener)
+      return () => { mq.removeEventListener('change', listener); }
     }
     void window.voyager.theme.get().then(setState)
     return window.voyager.theme.onChanged(setState)

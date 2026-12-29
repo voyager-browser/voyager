@@ -176,7 +176,7 @@ export function BookmarksBar(): React.JSX.Element | null {
       { separator: true },
       {
         label: 'Edit…',
-        onSelect: () => setDialog({ kind: 'edit-folder', id: folder.id, title: folder.title })
+        onSelect: () => { setDialog({ kind: 'edit-folder', id: folder.id, title: folder.title }); }
       },
       { separator: true },
       { label: 'Cut', onSelect: () => cut('folder', folder.id) },
@@ -210,7 +210,7 @@ export function BookmarksBar(): React.JSX.Element | null {
     const raw =
       event.dataTransfer.getData('text/uri-list') ||
       event.dataTransfer.getData('text/plain') ||
-      (await window.voyager.bookmarks.consumeDragUrl()) ||
+      (await window.voyager.bookmarks.consumeDragUrl()) ??
       ''
     const url = raw.split('\n')[0]?.trim()
     if (!url) return
@@ -234,7 +234,7 @@ export function BookmarksBar(): React.JSX.Element | null {
     <nav
       aria-label="Bookmarks bar"
       className="no-drag relative flex h-[30px] shrink-0 items-center gap-0.5 border-b border-border bg-bg px-1.5"
-      onContextMenu={(event) => openMenu(event, 'root')}
+      onContextMenu={(event) => { openMenu(event, 'root'); }}
       {...barDropProps}
     >
       <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
@@ -259,7 +259,7 @@ export function BookmarksBar(): React.JSX.Element | null {
             onClick={(event) => {
               if (event.ctrlKey || event.metaKey) openMenu(event, 'folder', folder.id)
             }}
-            onContextMenu={(event) => openMenu(event, 'folder', folder.id)}
+            onContextMenu={(event) => { openMenu(event, 'folder', folder.id); }}
           >
             <button
               type="button"
@@ -301,7 +301,7 @@ export function BookmarksBar(): React.JSX.Element | null {
             onClick={(event) => {
               if (event.ctrlKey || event.metaKey) openMenu(event, 'bookmark', bookmark.id)
             }}
-            onContextMenu={(event) => openMenu(event, 'bookmark', bookmark.id)}
+            onContextMenu={(event) => { openMenu(event, 'bookmark', bookmark.id); }}
           >
             <button
               type="button"
@@ -342,7 +342,7 @@ export function BookmarksBar(): React.JSX.Element | null {
                   ? bookmarkMenuItems(menu.id)
                   : []
           }
-          onClose={() => setMenu(null)}
+          onClose={() => { setMenu(null); }}
         />
       )}
 
@@ -351,7 +351,7 @@ export function BookmarksBar(): React.JSX.Element | null {
           x={folderMenu.x}
           y={folderMenu.y}
           items={folderMenuItems(folderMenu.folderId)}
-          onClose={() => setFolderMenu(null)}
+          onClose={() => { setFolderMenu(null); }}
         />
       )}
 
@@ -359,7 +359,7 @@ export function BookmarksBar(): React.JSX.Element | null {
         <BookmarkDialog
           title="Add Folder"
           submitLabel="Add Folder"
-          onClose={() => setDialog(null)}
+          onClose={() => { setDialog(null); }}
           onSubmit={(title) => {
             addFolder(title, dialog.parentId)
             setDialog(null)

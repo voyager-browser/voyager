@@ -208,7 +208,7 @@ export function Toolbar({ dragHandle = false }: ToolbarProps): React.JSX.Element
       <IconButton
         label={downloadLabel}
         aria-valuenow={
-          downloadProgress === null || downloadProgress === undefined ? undefined : downloadProgress
+          downloadProgress ?? undefined
         }
         onClick={() => window.dispatchEvent(new Event('voyager:open-downloads'))}
       >

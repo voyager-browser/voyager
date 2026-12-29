@@ -63,7 +63,7 @@ export function TitleBar(): React.JSX.Element {
             verticalTabs,
             onToggleVerticalTabs: toggleVerticalTabs
           })}
-          onClose={() => setMenu(null)}
+          onClose={() => { setMenu(null); }}
         />
       )}
       {isWindows && (

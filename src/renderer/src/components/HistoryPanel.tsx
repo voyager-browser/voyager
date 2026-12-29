@@ -90,7 +90,7 @@ export function HistoryPanel({
     <div className="fixed inset-0 z-40" onMouseDown={onClose}>
       <div
         className="no-drag mx-auto mt-[10vh] flex h-[min(640px,80vh)] w-[760px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl shadow-black/20"
-        onMouseDown={(event) => event.stopPropagation()}
+        onMouseDown={(event) => { event.stopPropagation(); }}
       >
         <div className="flex items-center gap-3 border-b border-border px-4 py-3">
           <Search className="h-4 w-4 shrink-0 text-muted" />
@@ -99,7 +99,7 @@ export function HistoryPanel({
             type="text"
             value={query}
             placeholder="Search history"
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => { setQuery(event.target.value); }}
             className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-muted"
             onKeyDown={(event) => {
               if (event.key === 'Escape') onClose()
@@ -108,7 +108,7 @@ export function HistoryPanel({
           {query && (
             <button
               type="button"
-              onClick={() => setQuery('')}
+              onClick={() => { setQuery(''); }}
               className="flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-fg"
               aria-label="Clear search"
             >
@@ -126,7 +126,7 @@ export function HistoryPanel({
               <span className="text-fg">Clear all history?</span>
               <button
                 type="button"
-                onClick={() => setConfirmClear(false)}
+                onClick={() => { setConfirmClear(false); }}
                 className="rounded-md border border-border px-2 py-1 text-fg hover:bg-hover"
               >
                 Cancel
@@ -142,7 +142,7 @@ export function HistoryPanel({
           ) : (
             <button
               type="button"
-              onClick={() => setConfirmClear(true)}
+              onClick={() => { setConfirmClear(true); }}
               className="flex items-center gap-1.5 rounded-md px-2 py-1 text-fg transition-colors hover:bg-hover"
             >
               <Trash2 className="h-3.5 w-3.5" />

@@ -185,15 +185,15 @@ function applyThemeMode(mode: ThemeMode): ThemeState {
 
 function userPreferences(profileId: string): UserPreferences {
   return {
-    clearHistory: (getSettings(profileId, 'clearHistory', true) as boolean) !== false,
-    clearDownloads: (getSettings(profileId, 'clearDownloads', true) as boolean) !== false,
+    clearHistory: getSettings(profileId, 'clearHistory', true) as boolean,
+    clearDownloads: getSettings(profileId, 'clearDownloads', true) as boolean,
     clearBookmarks: getSettings(profileId, 'clearBookmarks', false) === true,
-    clearCookies: (getSettings(profileId, 'clearCookies', true) as boolean) !== false,
-    clearLocalStorage: (getSettings(profileId, 'clearLocalStorage', true) as boolean) !== false,
-    clearIndexedDb: (getSettings(profileId, 'clearIndexedDb', true) as boolean) !== false,
-    clearCache: (getSettings(profileId, 'clearCache', true) as boolean) !== false,
+    clearCookies: getSettings(profileId, 'clearCookies', true) as boolean,
+    clearLocalStorage: getSettings(profileId, 'clearLocalStorage', true) as boolean,
+    clearIndexedDb: getSettings(profileId, 'clearIndexedDb', true) as boolean,
+    clearCache: getSettings(profileId, 'clearCache', true) as boolean,
     clearSitePermissions:
-      (getSettings(profileId, 'clearSitePermissions', true) as boolean) !== false,
+      getSettings(profileId, 'clearSitePermissions', true) as boolean,
     openDownloadsWhenDone: getSettings(profileId, 'openDownloadsWhenDone', false) === true,
     searchEngine: (() => {
       const stored = getSettings<SearchEngineId>(profileId, 'searchEngine', DEFAULT_SEARCH_ENGINE)
@@ -201,7 +201,7 @@ function userPreferences(profileId: string): UserPreferences {
     })(),
     restoreSession: getSettings(profileId, 'restoreSession', false) === true,
     verticalTabs: getSettings(profileId, 'verticalTabs', false) === true,
-    contentBlocking: (getSettings(profileId, 'contentBlocking', false) as boolean) === true,
+    contentBlocking: getSettings(profileId, 'contentBlocking', false) as boolean,
     builtinFilterList: builtinFilterListEnabled(profileId),
     filterLists: enabledFilterLists(profileId),
     customFilterLists: enabledCustomFilterLists(profileId),
@@ -286,7 +286,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   }
 
   const sendToProfile = (profileId: string, channel: string, payload?: unknown): void =>
-    broadcastToProfile(profileId, channel, payload)
+    { broadcastToProfile(profileId, channel, payload); }
 
   // Background list refreshes publish updated preferences so a rejected
   // custom URL is visible in Settings without another user action.
@@ -299,7 +299,7 @@ export function registerIpcHandlers(context: IpcContext): void {
     if (!window) return null
     return {
       tabId: webContents ? window.tabIdForWebContents(webContents) : null,
-      send: (channel, payload) => window.sendToChrome(channel, payload)
+      send: (channel, payload) => { window.sendToChrome(channel, payload); }
     }
   })
 
@@ -328,10 +328,10 @@ export function registerIpcHandlers(context: IpcContext): void {
   ipcMain.handle(IpcChannels.DefaultBrowserSet, (event) => (void event, setDefaultBrowser()))
 
   ipcMain.handle(IpcChannels.SettingsOpen, (event, target?: SettingsTarget) => {
-    return openSettingsWindow(target, profileFor(event as any))
+    openSettingsWindow(target, profileFor(event as any));
   })
 
-  ipcMain.handle(IpcChannels.SettingsGet, (event) => userPreferences(profileFor(event as any)))
+  ipcMain.handle(IpcChannels.SettingsGet, (event) => userPreferences(profileFor(event as unknown)))
 
   const supportedSettings = new Set<keyof UserPreferences>([
     'clearHistory',
@@ -378,7 +378,7 @@ export function registerIpcHandlers(context: IpcContext): void {
       if (!supportedSettings.has(key)) {
         throw new Error(`Unsupported setting: ${key}`)
       }
-      const profileId = profileFor(_event as any)
+      const profileId = profileFor(_event as unknown)
       const respond = (): UserPreferences => {
         const prefs = userPreferences(profileId)
         sendToProfile(profileId, IpcChannels.SettingsChanged, prefs)
@@ -532,8 +532,8 @@ export function registerIpcHandlers(context: IpcContext): void {
     IpcChannels.ContentBlockingImportFile,
     (event, input: { name?: unknown; content?: unknown }) => {
       const profileId = profileFor(event)
-      const name = typeof input?.name === 'string' ? input.name : 'Custom hosts list'
-      const content = typeof input?.content === 'string' ? input.content : ''
+      const name = typeof input.name === 'string' ? input.name : 'Custom hosts list'
+      const content = typeof input.content === 'string' ? input.content : ''
       if (!content) throw new Error('No file content was provided.')
       const file = importCustomFilterFile(profileId, name, content)
       setSettings(profileId, 'customFilterFiles', [...enabledCustomFilterFiles(profileId), file])
@@ -605,48 +605,48 @@ export function registerIpcHandlers(context: IpcContext): void {
 
   ipcMain.handle(
     IpcChannels.TabsGetState,
-    (event) => context.getWindow(event as any)?.tabs.snapshot() ?? null
+    (event) => context.getWindow(event as unknown)?.tabs.snapshot() ?? null
   )
 
   ipcMain.handle(IpcChannels.TabsCreate, (event, request: NewTabRequest) =>
-    context.getWindow(event as any)?.tabs.create(request)
+    context.getWindow(event as unknown)?.tabs.create(request)
   )
 
   ipcMain.handle(IpcChannels.TabsClose, (event, id: string) =>
-    context.getWindow(event as any)?.tabs.close(id)
+    context.getWindow(event as unknown)?.tabs.close(id)
   )
 
   ipcMain.handle(IpcChannels.TabsActivate, (event, id: string) =>
-    context.getWindow(event as any)?.tabs.activate(id)
+    context.getWindow(event as unknown)?.tabs.activate(id)
   )
 
   ipcMain.handle(IpcChannels.TabsReorder, (event, ids: string[]) =>
-    context.getWindow(event as any)?.tabs.reorder(ids)
+    context.getWindow(event as unknown)?.tabs.reorder(ids)
   )
 
   ipcMain.handle(IpcChannels.TabsPinToggle, (event, id: string) =>
-    context.getWindow(event as any)?.tabs.pinToggle(id)
+    context.getWindow(event as unknown)?.tabs.pinToggle(id)
   )
 
   ipcMain.handle(IpcChannels.TabsDuplicate, (event, id: string) =>
-    context.getWindow(event as any)?.tabs.duplicate(id)
+    context.getWindow(event as unknown)?.tabs.duplicate(id)
   )
 
   ipcMain.handle(IpcChannels.TabsMuteToggle, (event, id: string) =>
-    context.getWindow(event as any)?.tabs.muteToggle(id)
+    context.getWindow(event as unknown)?.tabs.muteToggle(id)
   )
 
   ipcMain.handle(IpcChannels.TabsCloseOthers, (event, id: string) =>
-    context.getWindow(event as any)?.tabs.closeOthers(id)
+    context.getWindow(event as unknown)?.tabs.closeOthers(id)
   )
 
   ipcMain.handle(IpcChannels.TabsCloseToRight, (event, id: string) =>
-    context.getWindow(event as any)?.tabs.closeToRight(id)
+    context.getWindow(event as unknown)?.tabs.closeToRight(id)
   )
 
   ipcMain.handle(IpcChannels.TabsCopyUrl, (event, id: string) => {
     const tab = context
-      .getWindow(event as any)
+      .getWindow(event as unknown)
       ?.tabs.snapshot()
       .tabs.find((tab) => tab.id === id)
     if (tab) clipboard.writeText(tab.url)
@@ -654,51 +654,51 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
 
   ipcMain.handle(IpcChannels.TabsOpenSplit, (event, firstId: string, secondId: string) =>
-    context.getWindow(event as any)?.tabs.openSplit(firstId, secondId)
+    context.getWindow(event as unknown)?.tabs.openSplit(firstId, secondId)
   )
 
   ipcMain.handle(IpcChannels.TabsCloseSplit, (event) =>
-    context.getWindow(event as any)?.tabs.closeSplit()
+    context.getWindow(event as unknown)?.tabs.closeSplit()
   )
 
   /* ---- navigation ------------------------------------------------------ */
 
-  ipcMain.handle(IpcChannels.NavBack, (event) => context.getWindow(event as any)?.tabs.goBack())
+  ipcMain.handle(IpcChannels.NavBack, (event) => context.getWindow(event as unknown)?.tabs.goBack())
   ipcMain.handle(IpcChannels.NavForward, (event) =>
-    context.getWindow(event as any)?.tabs.goForward()
+    context.getWindow(event as unknown)?.tabs.goForward()
   )
   ipcMain.handle(IpcChannels.NavReload, (event, id?: string) =>
-    context.getWindow(event as any)?.tabs.reload(id)
+    context.getWindow(event as unknown)?.tabs.reload(id)
   )
-  ipcMain.handle(IpcChannels.NavStop, (event) => context.getWindow(event as any)?.tabs.stop())
+  ipcMain.handle(IpcChannels.NavStop, (event) => context.getWindow(event as unknown)?.tabs.stop())
   ipcMain.handle(IpcChannels.NavGo, (event, url: string) =>
-    context.getWindow(event as any)?.tabs.navigate(url)
+    context.getWindow(event as unknown)?.tabs.navigate(url)
   )
   ipcMain.handle(IpcChannels.NavForceReload, (event) =>
-    context.getWindow(event as any)?.tabs.reloadIgnoringCache()
+    context.getWindow(event as unknown)?.tabs.reloadIgnoringCache()
   )
   ipcMain.handle(IpcChannels.NavFindInPage, (event, query: string, forward?: boolean) =>
-    context.getWindow(event as any)?.tabs.findInPage(query, forward ?? true)
+    context.getWindow(event as unknown)?.tabs.findInPage(query, forward ?? true)
   )
   ipcMain.handle(IpcChannels.NavStopFindInPage, (event) =>
-    context.getWindow(event as any)?.tabs.stopFindInPage()
+    context.getWindow(event as unknown)?.tabs.stopFindInPage()
   )
-  ipcMain.handle(IpcChannels.NavZoomIn, (event) => context.getWindow(event as any)?.tabs.zoomIn())
-  ipcMain.handle(IpcChannels.NavZoomOut, (event) => context.getWindow(event as any)?.tabs.zoomOut())
+  ipcMain.handle(IpcChannels.NavZoomIn, (event) => context.getWindow(event as unknown)?.tabs.zoomIn())
+  ipcMain.handle(IpcChannels.NavZoomOut, (event) => context.getWindow(event as unknown)?.tabs.zoomOut())
   ipcMain.handle(IpcChannels.NavZoomReset, (event) =>
-    context.getWindow(event as any)?.tabs.zoomReset()
+    context.getWindow(event as unknown)?.tabs.zoomReset()
   )
-  ipcMain.handle(IpcChannels.NavPrint, (event) => context.getWindow(event as any)?.tabs.print())
+  ipcMain.handle(IpcChannels.NavPrint, (event) => context.getWindow(event as unknown)?.tabs.print())
   ipcMain.handle(IpcChannels.NavPrintToPdf, async (event) => {
-    const buf = await context.getWindow(event as any)?.tabs.printToPdf()
+    const buf = await context.getWindow(event as unknown)?.tabs.printToPdf()
     return buf ? buf.toString('base64') : null
   })
   ipcMain.handle(IpcChannels.DevToolsToggle, (event) =>
-    context.getWindow(event as any)?.tabs.toggleDevTools()
+    context.getWindow(event as unknown)?.tabs.toggleDevTools()
   )
 
   ipcMain.handle(IpcChannels.TabsReopenLastClosed, (event) =>
-    context.getWindow(event as any)?.tabs.reopenLastClosed()
+    context.getWindow(event as unknown)?.tabs.reopenLastClosed()
   )
 
   /* ---- bookmarks ------------------------------------------------------ */
@@ -706,15 +706,15 @@ export function registerIpcHandlers(context: IpcContext): void {
   const broadcastBookmarks =
     (profileId: string) =>
     (state: BookmarksState, stateProfileId?: string): void =>
-      sendToProfile(stateProfileId ?? profileId, IpcChannels.BookmarksStateChanged, state)
+      { sendToProfile(stateProfileId ?? profileId, IpcChannels.BookmarksStateChanged, state); }
 
   // The internal clipboard is app-wide: every profile's chrome needs to know
   // when a node was copied elsewhere so Paste can be enabled immediately.
   const broadcastBookmarkClipboard = (): void =>
-    broadcastToAll(IpcChannels.BookmarksClipboardChanged, currentBookmarkClipboard())
+    { broadcastToAll(IpcChannels.BookmarksClipboardChanged, currentBookmarkClipboard()); }
 
   ipcMain.handle(IpcChannels.BookmarksGetState, (event) =>
-    currentBookmarksState(profileFor(event as any))
+    currentBookmarksState(profileFor(event as unknown))
   )
 
   ipcMain.handle(IpcChannels.BookmarksAdd, (event, input: NewBookmarkInput) => {

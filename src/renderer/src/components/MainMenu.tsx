@@ -58,14 +58,14 @@ export function MainMenu({ anchor, onClose }: MainMenuProps): React.JSX.Element 
         aria-label="Browser menu"
         className="no-drag absolute flex w-[280px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl shadow-black/20"
         style={{ top: anchor.top, right: anchor.right }}
-        onMouseDown={(event) => event.stopPropagation()}
+        onMouseDown={(event) => { event.stopPropagation(); }}
       >
         {profile && !incognito && (
           <div className="border-b border-border p-2">
             <button
               type="button"
               className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-hover"
-              onClick={() => run(() => void window.voyager.settings.open({ page: 'profiles' }))}
+              onClick={() => { run(() => void window.voyager.settings.open({ page: 'profiles' })); }}
             >
               <span
                 className={`flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden bg-surface text-[12px] font-semibold text-fg ring-1 ring-border ${
@@ -92,17 +92,17 @@ export function MainMenu({ anchor, onClose }: MainMenuProps): React.JSX.Element 
           <MenuButton
             icon={<Plus className="h-4 w-4" />}
             label="New tab"
-            onClick={() => run(() => void window.voyager.tabs.create({ active: true }))}
+            onClick={() => { run(() => void window.voyager.tabs.create({ active: true })); }}
           />
           <MenuButton
             icon={<ExternalLink className="h-4 w-4" />}
             label="New window"
-            onClick={() => run(() => void window.voyager.windows.open())}
+            onClick={() => { run(() => void window.voyager.windows.open()); }}
           />
           <MenuButton
             icon={<VenetianMask className="h-4 w-4" />}
             label="New Incognito window"
-            onClick={() => run(() => void window.voyager.windows.openIncognito())}
+            onClick={() => { run(() => void window.voyager.windows.openIncognito()); }}
           />
         </div>
 
@@ -110,7 +110,7 @@ export function MainMenu({ anchor, onClose }: MainMenuProps): React.JSX.Element 
           <MenuButton
             icon={<QrCode className="h-4 w-4" />}
             label="Generate QR code"
-            onClick={() => run(openQr)}
+            onClick={() => { run(openQr); }}
           />
         </div>
 
@@ -118,13 +118,12 @@ export function MainMenu({ anchor, onClose }: MainMenuProps): React.JSX.Element 
           <MenuButton
             icon={<Download className="h-4 w-4" />}
             label="Downloads"
-            onClick={() => run(() => window.dispatchEvent(new Event('voyager:open-downloads')))}
+            onClick={() => { run(() => window.dispatchEvent(new Event('voyager:open-downloads'))); }}
           />
           <MenuButton
             icon={<Bookmark className="h-4 w-4" />}
             label="Bookmarks"
-            onClick={() => run(() => useUiStore.getState().openBookmarksManager())}
-          />
+            onClick={() => { run(() => useUiStore.getState().openBookmarksManager()); }}          />
         </div>
       </div>
     </div>

@@ -56,7 +56,7 @@ export function CertificateDialog({ url, onClose }: CertificateDialogProps): Rea
       if (event.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
+    return () => { window.removeEventListener('keydown', handleKey); }
   }, [onClose])
 
   const runExport = async (format: CertificateExportFormat): Promise<void> => {

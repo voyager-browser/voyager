@@ -12,7 +12,7 @@ interface FaviconProps {
 export function Favicon({ src, alt = '', className }: FaviconProps): React.JSX.Element {
   const [failed, setFailed] = useState(false)
 
-  useEffect(() => setFailed(false), [src])
+  useEffect(() => { setFailed(false); }, [src])
 
   if (!src || failed) {
     return <Globe aria-hidden="true" className={cn('h-4 w-4 shrink-0 text-muted', className)} />
@@ -23,7 +23,7 @@ export function Favicon({ src, alt = '', className }: FaviconProps): React.JSX.E
       src={src}
       alt={alt}
       className={cn('h-4 w-4 shrink-0 rounded-sm object-contain', className)}
-      onError={() => setFailed(true)}
+      onError={() => { setFailed(true); }}
     />
   )
 }

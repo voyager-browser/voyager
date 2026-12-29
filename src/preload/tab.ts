@@ -121,7 +121,7 @@ function isTextControl(el: Element | null): el is TextControl {
 }
 
 function acToken(el: TextControl): string {
-  const raw = (el.getAttribute('autocomplete') || '').toLowerCase().trim()
+  const raw = (el.getAttribute('autocomplete') ?? '').toLowerCase().trim()
   if (!raw || raw === 'on' || raw === 'off') return ''
   const parts = raw.split(/\s+/)
   return parts[parts.length - 1] || ''
@@ -130,7 +130,7 @@ function acToken(el: TextControl): string {
 function fieldKey(el: TextControl): string {
   const ac = acToken(el)
   if (ac) return ac
-  return el.name || el.id || el.getAttribute('aria-label') || 'field'
+  return el.name || el.id || el.getAttribute('aria-label') ?? 'field'
 }
 
 function shouldSaveHistory(el: TextControl): boolean {
@@ -239,7 +239,7 @@ function controlsInScope(control: TextControl): TextControl[] {
   )
 }
 
-function fillAddressForm(control: TextControl, a: Record<string, any>): void {
+function fillAddressForm(control: TextControl, a: Record<string, unknown>): void {
   for (const el of controlsInScope(control)) {
     const t = acToken(el)
     const map: Record<string, string> = {
@@ -262,7 +262,7 @@ function fillAddressForm(control: TextControl, a: Record<string, any>): void {
   }
 }
 
-function fillContactForm(control: TextControl, c: Record<string, any>): void {
+function fillContactForm(control: TextControl, c: Record<string, unknown>): void {
   for (const el of controlsInScope(control)) {
     const t = acToken(el)
     const map: Record<string, string> = {
@@ -275,7 +275,7 @@ function fillContactForm(control: TextControl, c: Record<string, any>): void {
   }
 }
 
-function fillPaymentForm(control: TextControl, p: Record<string, any>): void {
+function fillPaymentForm(control: TextControl, p: Record<string, unknown>): void {
   for (const el of controlsInScope(control)) {
     const t = acToken(el)
     const key = fieldKey(el).toLowerCase()
@@ -328,7 +328,7 @@ async function refreshSuggestions(control: TextControl): Promise<void> {
     if (kind) {
       const profiles = (await ipcRenderer.invoke(IpcChannels.AutofillGetFillData, {
         kind
-      })) as Array<Record<string, any>>
+      })) as Array<Record<string, unknown>>
       if (
         Array.isArray(profiles) &&
         profiles.length > 0 &&
@@ -366,7 +366,7 @@ async function refreshSuggestions(control: TextControl): Promise<void> {
       })) as string[]
       if (Array.isArray(values) && values.length > 0) {
         if (has) addHeader(list, 'Form history')
-        for (const v of values) addItem(list, v, () => setValue(control, v))
+        for (const v of values) addItem(list, v, () => { setValue(control, v); })
         has = true
       }
     }
@@ -388,7 +388,7 @@ function scheduleSuggestions(control: TextControl): void {
 
 function recordControl(control: TextControl): void {
   if (!isTextControl(control) || !shouldSaveHistory(control)) return
-  const value = control.value?.trim()
+  const value = control.value.trim()
   if (!value) return
   void ipcRenderer.invoke(IpcChannels.AutofillRecordFormField, { field: fieldKey(control), value })
 }

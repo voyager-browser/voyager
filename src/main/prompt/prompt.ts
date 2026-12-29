@@ -87,8 +87,8 @@ export function requestPrompt(
   event: IpcMainEvent,
   payload: { message?: unknown; defaultValue?: unknown }
 ): void {
-  const message = typeof payload?.message === 'string' ? payload.message : ''
-  const defaultValue = typeof payload?.defaultValue === 'string' ? payload.defaultValue : ''
+  const message = typeof payload.message === 'string' ? payload.message : ''
+  const defaultValue = typeof payload.defaultValue === 'string' ? payload.defaultValue : ''
   const entry: PromptEntry = {
     id: randomUUID(),
     window,

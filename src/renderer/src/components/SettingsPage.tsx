@@ -234,7 +234,7 @@ export function SettingsPage(): React.JSX.Element {
       window.voyager.autofill.onStateChanged(setAutofill),
       window.voyager.settings.onChanged(setPreferences)
     ]
-    return () => unsubscribes.forEach((unsubscribe) => unsubscribe())
+    return () => { unsubscribes.forEach((unsubscribe) => unsubscribe()); }
   }, [])
 
   useEffect(() => {
@@ -257,8 +257,8 @@ export function SettingsPage(): React.JSX.Element {
 
   useEffect(() => {
     if (!profilesRoute()) return
-    const id = window.setTimeout(() => scrollToSection('profiles'), 0)
-    return () => window.clearTimeout(id)
+    const id = window.setTimeout(() => { scrollToSection('profiles'); }, 0)
+    return () => { window.clearTimeout(id); }
   }, [])
 
   const setPreference = async (
@@ -306,17 +306,17 @@ export function SettingsPage(): React.JSX.Element {
       return
     setAutofill(
       await window.voyager.autofill.saveAddress({
-        label: addressDraft.label || '',
+        label: addressDraft.label ?? '',
         name: addressDraft.name,
-        organization: addressDraft.organization || '',
+        organization: addressDraft.organization ?? '',
         streetAddress: addressDraft.streetAddress,
-        streetAddress2: addressDraft.streetAddress2 || '',
+        streetAddress2: addressDraft.streetAddress2 ?? '',
         city: addressDraft.city,
-        region: addressDraft.region || '',
+        region: addressDraft.region ?? '',
         postalCode: addressDraft.postalCode,
         country: addressDraft.country,
-        phone: addressDraft.phone || '',
-        email: addressDraft.email || ''
+        phone: addressDraft.phone ?? '',
+        email: addressDraft.email ?? ''
       })
     )
     setAddressDraft({})
@@ -328,9 +328,9 @@ export function SettingsPage(): React.JSX.Element {
     setAutofill(
       await window.voyager.autofill.saveContact({
         name: contactDraft.name,
-        email: contactDraft.email || '',
-        phone: contactDraft.phone || '',
-        organization: contactDraft.organization || ''
+        email: contactDraft.email ?? '',
+        phone: contactDraft.phone ?? '',
+        organization: contactDraft.organization ?? ''
       })
     )
     setContactDraft({})
@@ -351,7 +351,7 @@ export function SettingsPage(): React.JSX.Element {
         cardNumber: paymentDraft.cardNumber,
         expiryMonth: paymentDraft.expiryMonth,
         expiryYear: paymentDraft.expiryYear,
-        cardType: paymentDraft.cardType || ''
+        cardType: paymentDraft.cardType ?? ''
       })
     )
     setPaymentDraft({})
@@ -392,7 +392,7 @@ export function SettingsPage(): React.JSX.Element {
       { root: container, rootMargin: '0px 0px -65% 0px', threshold: 0 }
     )
     for (const section of sections) observer.observe(section)
-    return () => observer.disconnect()
+    return () => { observer.disconnect(); }
   }, [sitePermissionsOpen])
 
   const readProfilePicture = async (file: File): Promise<string | null> => {
@@ -403,8 +403,8 @@ export function SettingsPage(): React.JSX.Element {
 
     return await new Promise<string>((resolve, reject) => {
       const reader = new FileReader()
-      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
-      reader.onerror = () => reject(reader.error ?? new Error('Could not read image'))
+      reader.onload = () => { resolve(typeof reader.result === 'string' ? reader.result : ''); }
+      reader.onerror = () => { reject(reader.error ?? new Error('Could not read image')); }
       reader.readAsDataURL(file)
     })
   }
@@ -510,7 +510,7 @@ export function SettingsPage(): React.JSX.Element {
                   <div key={item.id}>
                     <button
                       type="button"
-                      onClick={() => scrollToSection(item.id)}
+                      onClick={() => { scrollToSection(item.id); }}
                       aria-current={active ? 'page' : undefined}
                       className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13px] transition-colors ${
                         active
@@ -534,7 +534,7 @@ export function SettingsPage(): React.JSX.Element {
                                   ? 'Open site permission settings'
                                   : child.label
                               }
-                              onClick={() => scrollToSection(child.id)}
+                              onClick={() => { scrollToSection(child.id); }}
                               aria-current={childActive ? 'page' : undefined}
                               className={`flex w-full items-center rounded-md px-2 py-1.5 text-left text-[12px] transition-colors ${
                                 childActive
@@ -591,7 +591,7 @@ export function SettingsPage(): React.JSX.Element {
                           <input
                             type="text"
                             value={editingName}
-                            onChange={(event) => setEditingName(event.target.value)}
+                            onChange={(event) => { setEditingName(event.target.value); }}
                             className="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-[13px] text-fg"
                             aria-label="Profile name"
                           />
@@ -627,7 +627,7 @@ export function SettingsPage(): React.JSX.Element {
                             {editingPicture && (
                               <button
                                 type="button"
-                                onClick={() => setEditingPicture(null)}
+                                onClick={() => { setEditingPicture(null); }}
                                 className="text-[12px] text-muted hover:text-danger"
                               >
                                 Remove
@@ -644,7 +644,7 @@ export function SettingsPage(): React.JSX.Element {
                             </button>
                             <button
                               type="button"
-                              onClick={() => setEditingProfileId(null)}
+                              onClick={() => { setEditingProfileId(null); }}
                               className="rounded-md border border-border px-2.5 py-1 text-[12px] text-fg"
                             >
                               Cancel
@@ -696,7 +696,7 @@ export function SettingsPage(): React.JSX.Element {
                               type="button"
                               title="Edit profile"
                               aria-label={`Edit ${profile.name}`}
-                              onClick={() => startEditingProfile(profile)}
+                              onClick={() => { startEditingProfile(profile); }}
                               className="rounded-md p-1.5 text-muted hover:bg-hover hover:text-fg"
                             >
                               <Pencil className="h-4 w-4" />
@@ -728,7 +728,7 @@ export function SettingsPage(): React.JSX.Element {
                     <input
                       type="text"
                       value={newProfileName}
-                      onChange={(event) => setNewProfileName(event.target.value)}
+                      onChange={(event) => { setNewProfileName(event.target.value); }}
                       placeholder="Profile name"
                       className="w-full rounded-md border border-border bg-bg px-2.5 py-1.5 text-[13px] text-fg"
                       onKeyDown={(event) => {
@@ -775,7 +775,7 @@ export function SettingsPage(): React.JSX.Element {
                   {newProfilePicture && (
                     <button
                       type="button"
-                      onClick={() => setNewProfilePicture(null)}
+                      onClick={() => { setNewProfilePicture(null); }}
                       className="text-[12px] text-muted hover:text-danger"
                     >
                       Remove
@@ -797,7 +797,7 @@ export function SettingsPage(): React.JSX.Element {
                       type="radio"
                       name="theme"
                       checked={mode === m}
-                      onChange={() => setMode(m)}
+                      onChange={() => { setMode(m); }}
                     />
                     <span className="capitalize">{m}</span>
                   </label>
@@ -1050,7 +1050,7 @@ export function SettingsPage(): React.JSX.Element {
                                   : 'Could not import that hosts file.'
                               )
                             })
-                            .finally(() => setImportingFilterFile(false))
+                            .finally(() => { setImportingFilterFile(false); })
                         }}
                       />
                     </label>
@@ -1195,7 +1195,7 @@ export function SettingsPage(): React.JSX.Element {
               <button
                 type="button"
                 className="mt-2 flex w-full items-center justify-between gap-4 rounded-md border border-border bg-bg px-3 py-2.5 text-left transition-colors hover:bg-hover"
-                onClick={() => setSitePermissionsOpen(true)}
+                onClick={() => { setSitePermissionsOpen(true); }}
               >
                 <span>
                   <span className="block text-[13px] text-fg">Site permissions</span>
@@ -1316,7 +1316,7 @@ export function SettingsPage(): React.JSX.Element {
                   <button
                     type="button"
                     className="rounded-md border border-border px-2 py-1 text-[12px] text-fg hover:bg-surface-hover"
-                    onClick={() => setShowAddressForm((v) => !v)}
+                    onClick={() => { setShowAddressForm((v) => !v); }}
                   >
                     {showAddressForm ? 'Cancel' : 'Add address'}
                   </button>
@@ -1327,14 +1327,14 @@ export function SettingsPage(): React.JSX.Element {
                       className="rounded border border-border bg-base px-2 py-1"
                       placeholder="Name"
                       value={addressDraft.name ?? ''}
-                      onChange={(e) => setAddressDraft((d) => ({ ...d, name: e.target.value }))}
+                      onChange={(e) => { setAddressDraft((d) => ({ ...d, name: e.target.value })); }}
                     />
                     <input
                       className="rounded border border-border bg-base px-2 py-1"
                       placeholder="Street address"
                       value={addressDraft.streetAddress ?? ''}
                       onChange={(e) =>
-                        setAddressDraft((d) => ({ ...d, streetAddress: e.target.value }))
+                        { setAddressDraft((d) => ({ ...d, streetAddress: e.target.value })); }
                       }
                     />
                     <div className="grid grid-cols-2 gap-2">
@@ -1342,13 +1342,13 @@ export function SettingsPage(): React.JSX.Element {
                         className="rounded border border-border bg-base px-2 py-1"
                         placeholder="City"
                         value={addressDraft.city ?? ''}
-                        onChange={(e) => setAddressDraft((d) => ({ ...d, city: e.target.value }))}
+                        onChange={(e) => { setAddressDraft((d) => ({ ...d, city: e.target.value })); }}
                       />
                       <input
                         className="rounded border border-border bg-base px-2 py-1"
                         placeholder="Region/State"
                         value={addressDraft.region ?? ''}
-                        onChange={(e) => setAddressDraft((d) => ({ ...d, region: e.target.value }))}
+                        onChange={(e) => { setAddressDraft((d) => ({ ...d, region: e.target.value })); }}
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -1357,7 +1357,7 @@ export function SettingsPage(): React.JSX.Element {
                         placeholder="Postal code"
                         value={addressDraft.postalCode ?? ''}
                         onChange={(e) =>
-                          setAddressDraft((d) => ({ ...d, postalCode: e.target.value }))
+                          { setAddressDraft((d) => ({ ...d, postalCode: e.target.value })); }
                         }
                       />
                       <input
@@ -1365,7 +1365,7 @@ export function SettingsPage(): React.JSX.Element {
                         placeholder="Country"
                         value={addressDraft.country ?? ''}
                         onChange={(e) =>
-                          setAddressDraft((d) => ({ ...d, country: e.target.value }))
+                          { setAddressDraft((d) => ({ ...d, country: e.target.value })); }
                         }
                       />
                     </div>
@@ -1374,13 +1374,13 @@ export function SettingsPage(): React.JSX.Element {
                         className="rounded border border-border bg-base px-2 py-1"
                         placeholder="Email (optional)"
                         value={addressDraft.email ?? ''}
-                        onChange={(e) => setAddressDraft((d) => ({ ...d, email: e.target.value }))}
+                        onChange={(e) => { setAddressDraft((d) => ({ ...d, email: e.target.value })); }}
                       />
                       <input
                         className="rounded border border-border bg-base px-2 py-1"
                         placeholder="Phone (optional)"
                         value={addressDraft.phone ?? ''}
-                        onChange={(e) => setAddressDraft((d) => ({ ...d, phone: e.target.value }))}
+                        onChange={(e) => { setAddressDraft((d) => ({ ...d, phone: e.target.value })); }}
                       />
                     </div>
                     <button
@@ -1427,7 +1427,7 @@ export function SettingsPage(): React.JSX.Element {
                   <button
                     type="button"
                     className="rounded-md border border-border px-2 py-1 text-[12px] text-fg hover:bg-surface-hover"
-                    onClick={() => setShowContactForm((v) => !v)}
+                    onClick={() => { setShowContactForm((v) => !v); }}
                   >
                     {showContactForm ? 'Cancel' : 'Add contact'}
                   </button>
@@ -1438,20 +1438,20 @@ export function SettingsPage(): React.JSX.Element {
                       className="rounded border border-border bg-base px-2 py-1"
                       placeholder="Name"
                       value={contactDraft.name ?? ''}
-                      onChange={(e) => setContactDraft((d) => ({ ...d, name: e.target.value }))}
+                      onChange={(e) => { setContactDraft((d) => ({ ...d, name: e.target.value })); }}
                     />
                     <div className="grid grid-cols-2 gap-2">
                       <input
                         className="rounded border border-border bg-base px-2 py-1"
                         placeholder="Email (optional)"
                         value={contactDraft.email ?? ''}
-                        onChange={(e) => setContactDraft((d) => ({ ...d, email: e.target.value }))}
+                        onChange={(e) => { setContactDraft((d) => ({ ...d, email: e.target.value })); }}
                       />
                       <input
                         className="rounded border border-border bg-base px-2 py-1"
                         placeholder="Phone (optional)"
                         value={contactDraft.phone ?? ''}
-                        onChange={(e) => setContactDraft((d) => ({ ...d, phone: e.target.value }))}
+                        onChange={(e) => { setContactDraft((d) => ({ ...d, phone: e.target.value })); }}
                       />
                     </div>
                     <input
@@ -1459,7 +1459,7 @@ export function SettingsPage(): React.JSX.Element {
                       placeholder="Organization (optional)"
                       value={contactDraft.organization ?? ''}
                       onChange={(e) =>
-                        setContactDraft((d) => ({ ...d, organization: e.target.value }))
+                        { setContactDraft((d) => ({ ...d, organization: e.target.value })); }
                       }
                     />
                     <button
@@ -1507,7 +1507,7 @@ export function SettingsPage(): React.JSX.Element {
                   <button
                     type="button"
                     className="rounded-md border border-border px-2 py-1 text-[12px] text-fg hover:bg-surface-hover"
-                    onClick={() => setShowPaymentForm((v) => !v)}
+                    onClick={() => { setShowPaymentForm((v) => !v); }}
                   >
                     {showPaymentForm ? 'Cancel' : 'Add payment method'}
                   </button>

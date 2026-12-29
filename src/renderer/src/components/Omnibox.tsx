@@ -89,7 +89,7 @@ export function Omnibox(): React.JSX.Element {
       inputRef.current?.select()
     }
     window.addEventListener('voyager:focus-omnibox', handleFocus)
-    return () => window.removeEventListener('voyager:focus-omnibox', handleFocus)
+    return () => { window.removeEventListener('voyager:focus-omnibox', handleFocus); }
   }, [activeUrl])
 
   const prevTabIdRef = useRef<string | null>(null)
@@ -152,7 +152,7 @@ export function Omnibox(): React.JSX.Element {
         <SecurityBadge
           url={activeUrl}
           editing={focused}
-          onClick={() => setPageInfoOpen((open) => !open)}
+          onClick={() => { setPageInfoOpen((open) => !open); }}
         />
         <input
           ref={inputRef}
@@ -202,8 +202,8 @@ export function Omnibox(): React.JSX.Element {
         <div className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-xl shadow-black/15">
           <SuggestionRow
             active={highlight === 0}
-            onActivate={() => setHighlight(0)}
-            onSelect={() => runRow(0)}
+            onActivate={() => { setHighlight(0); }}
+            onSelect={() => { runRow(0); }}
             icon={<Search className="h-3.5 w-3.5" />}
             title={value.trim()}
             detail={`Search ${SEARCH_ENGINES[searchEngine].name}`}
@@ -212,8 +212,8 @@ export function Omnibox(): React.JSX.Element {
             <SuggestionRow
               key={suggestion}
               active={highlight === index + 1}
-              onActivate={() => setHighlight(index + 1)}
-              onSelect={() => runRow(index + 1)}
+              onActivate={() => { setHighlight(index + 1); }}
+              onSelect={() => { runRow(index + 1); }}
               icon={<Globe className="h-3.5 w-3.5" />}
               title={suggestion}
             />

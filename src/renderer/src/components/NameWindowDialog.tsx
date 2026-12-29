@@ -39,7 +39,7 @@ export function NameWindowDialog({
         aria-modal="true"
         aria-labelledby="name-window-title"
         className="pointer-events-auto w-[420px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl shadow-black/30"
-        onMouseDown={(event) => event.stopPropagation()}
+        onMouseDown={(event) => { event.stopPropagation(); }}
         onSubmit={(event) => {
           event.preventDefault()
           submit()
@@ -61,7 +61,7 @@ export function NameWindowDialog({
             aria-label="Window name"
             type="text"
             value={value}
-            onChange={(event) => setValue(event.target.value)}
+            onChange={(event) => { setValue(event.target.value); }}
             placeholder="Window name"
             className="h-9 w-full rounded-lg border border-border bg-bg px-3 text-[13px] text-fg outline-none transition-shadow focus:border-accent focus:ring-2 focus:ring-ring"
           />

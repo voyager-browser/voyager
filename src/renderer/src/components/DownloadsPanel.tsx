@@ -76,7 +76,7 @@ export function DownloadsPanel({
     <div className="fixed inset-0 z-40" onMouseDown={onClose}>
       <div
         className="no-drag absolute right-3 top-[84px] flex w-[380px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl shadow-black/20"
-        onMouseDown={(event) => event.stopPropagation()}
+        onMouseDown={(event) => { event.stopPropagation(); }}
       >
         <div className="flex items-center gap-2.5 border-b border-border px-3.5 py-3">
           <FolderDown className="h-4 w-4 shrink-0 text-muted" />
@@ -85,7 +85,7 @@ export function DownloadsPanel({
             type="text"
             value={query}
             placeholder="Search downloads"
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => { setQuery(event.target.value); }}
             className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-muted"
             onKeyDown={(event) => {
               if (event.key === 'Escape') onClose()
@@ -212,7 +212,7 @@ export function DownloadsPanel({
           x={contextMenu.x}
           y={contextMenu.y}
           items={contextItems}
-          onClose={() => setContextMenu(null)}
+          onClose={() => { setContextMenu(null); }}
         />
       )}
     </div>

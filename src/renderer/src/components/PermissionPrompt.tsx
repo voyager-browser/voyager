@@ -56,7 +56,7 @@ export function PermissionPrompt(): React.JSX.Element | null {
   const onceRef = useRef<HTMLButtonElement>(null)
   const blockRef = useRef<HTMLButtonElement>(null)
   const request = queue[0]
-  const activeRequestId = request?.id
+  const activeRequestId = request.id
 
   useOverlaySignal(request !== undefined)
 
@@ -142,7 +142,7 @@ export function PermissionPrompt(): React.JSX.Element | null {
             aria-label="Not this time"
             title="Not this time"
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-fg"
-            onClick={() => choose('dismiss')}
+            onClick={() => { choose('dismiss'); }}
           >
             <X className="h-4 w-4" />
           </button>
@@ -156,7 +156,7 @@ export function PermissionPrompt(): React.JSX.Element | null {
             ref={installRef}
             type="button"
             className="w-full rounded-lg bg-accent px-3 py-2 text-[13px] font-medium text-accent-foreground transition-opacity hover:opacity-90"
-            onClick={() => choose('allow-site')}
+            onClick={() => { choose('allow-site'); }}
           >
             Allow while visiting the site
           </button>
@@ -164,7 +164,7 @@ export function PermissionPrompt(): React.JSX.Element | null {
             ref={onceRef}
             type="button"
             className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-[13px] font-medium text-fg transition-colors hover:bg-hover"
-            onClick={() => choose('allow-once')}
+            onClick={() => { choose('allow-once'); }}
           >
             Allow this time
           </button>
@@ -174,7 +174,7 @@ export function PermissionPrompt(): React.JSX.Element | null {
             className={cn(
               'w-full rounded-lg px-3 py-2 text-[13px] font-medium text-danger transition-colors hover:bg-danger/10'
             )}
-            onClick={() => choose('block')}
+            onClick={() => { choose('block'); }}
           >
             Never allow
           </button>

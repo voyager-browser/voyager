@@ -258,7 +258,7 @@ export class TabManager {
 
     this.closedTabs.push({
       url: isNewTab(entry.url) ? DEFAULT_NEW_TAB_URL : entry.url,
-      title: entry.title?.trim() || entry.url
+      title: entry.title.trim() || entry.url
     })
     if (this.closedTabs.length > 12) this.closedTabs.shift()
     this.window.refreshClosedTabs()
@@ -308,12 +308,12 @@ export class TabManager {
 
   goBack(): void {
     const wc = this.activeWebContents()
-    if (wc && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack()
+    if (wc?.navigationHistory.canGoBack()) wc.navigationHistory.goBack()
   }
 
   goForward(): void {
     const wc = this.activeWebContents()
-    if (wc && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward()
+    if (wc?.navigationHistory.canGoForward()) wc.navigationHistory.goForward()
   }
 
   /** Reload a specific tab when an id is given, otherwise the active tab. */

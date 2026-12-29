@@ -31,7 +31,7 @@ export function BookmarkDialog({
       if (event.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return () => { window.removeEventListener('keydown', onKeyDown); }
   }, [onClose])
 
   return (
@@ -47,7 +47,7 @@ export function BookmarkDialog({
         aria-modal="true"
         aria-label={title}
         className="w-[420px] rounded-xl border border-border bg-surface p-5 shadow-2xl"
-        onMouseDown={(event) => event.stopPropagation()}
+        onMouseDown={(event) => { event.stopPropagation(); }}
         onSubmit={(event) => {
           event.preventDefault()
           onSubmit(name.trim() || initialTitle, url.trim() || initialUrl)
@@ -61,7 +61,7 @@ export function BookmarkDialog({
           id="bookmark-dialog-name"
           autoFocus
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => { setName(event.target.value); }}
           className="mb-3 w-full rounded-md border border-border bg-bg px-3 py-2 text-[13px] text-fg outline-none focus:border-accent"
         />
         {showUrl && (
@@ -72,7 +72,7 @@ export function BookmarkDialog({
             <input
               id="bookmark-dialog-url"
               value={url}
-              onChange={(event) => setUrl(event.target.value)}
+              onChange={(event) => { setUrl(event.target.value); }}
               className="mb-3 w-full rounded-md border border-border bg-bg px-3 py-2 text-[13px] text-fg outline-none focus:border-accent"
             />
           </>

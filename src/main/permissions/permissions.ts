@@ -258,7 +258,7 @@ export function autoRemoveStalePermissions(profileId: string): boolean {
   const cutoff = Date.now() - PERMISSION_AUTO_REMOVAL_MS
   const recentlyVisitedOrigins = new Set<string>()
   for (const entry of historyEntries) {
-    if (typeof entry?.visitedAt !== 'number' || entry.visitedAt < cutoff) continue
+    if (typeof entry.visitedAt !== 'number' || entry.visitedAt < cutoff) continue
     const origin = permissionOriginForUrl(entry.url)
     if (origin) recentlyVisitedOrigins.add(origin)
   }

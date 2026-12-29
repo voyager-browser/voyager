@@ -61,7 +61,7 @@ export function TabSearchPalette(): React.JSX.Element | null {
     <div className="fixed inset-0 z-40" onMouseDown={closeTabSearch}>
       <div
         className="no-drag mx-auto mt-[14vh] w-[600px] max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-border bg-surface shadow-2xl shadow-black/20"
-        onMouseDown={(event) => event.stopPropagation()}
+        onMouseDown={(event) => { event.stopPropagation(); }}
       >
         <div className="flex items-center gap-2.5 border-b border-border px-3.5 py-3">
           <Search className="h-4 w-4 shrink-0 text-muted" />
@@ -100,9 +100,9 @@ export function TabSearchPalette(): React.JSX.Element | null {
               <button
                 key={tab.id}
                 type="button"
-                onMouseEnter={() => setSelected(index)}
-                onFocus={() => setSelected(index)}
-                onClick={() => runSelection(index)}
+                onMouseEnter={() => { setSelected(index); }}
+                onFocus={() => { setSelected(index); }}
+                onClick={() => { runSelection(index); }}
                 className={cn(
                   'flex w-full items-center gap-3 px-3.5 py-2 text-left transition-colors',
                   index === selected ? 'bg-hover' : 'bg-transparent',

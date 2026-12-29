@@ -35,7 +35,7 @@ export function createWindow(options: CreateWindowOptions | string = {}): Window
         controller.openUrl(url)
       }
     },
-    () => queuePendingUrls(urls)
+    () => { queuePendingUrls(urls); }
   )
   return controller
 }
