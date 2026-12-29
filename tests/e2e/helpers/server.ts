@@ -173,11 +173,12 @@ async function handle(req: URL, res: ServerResponse, counts: Map<string, number>
   }
   if (path === '/search') {
     const query = req.searchParams.get('q') ?? ''
+    const safeQuery = JSON.stringify(query).replace(/</g, '\\u003c')
     sendHtml(
       res,
       document(
         'Search Results',
-        `<h1 id="query"></h1><p>Results for the query above.</p><script>document.getElementById('query').textContent=${JSON.stringify(query)}</script>`
+        `<h1 id="query"></h1><p>Results for the query above.</p><script>document.getElementById('query').textContent=${safeQuery}</script>`
       )
     )
     return
