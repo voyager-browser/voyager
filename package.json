@@ -1,6 +1,6 @@
 {
   "name": "voyager",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "private": false,
   "description": "Voyager - a modern, pretty web browser built with Electron",
   "author": "InfiniteVoid_",
