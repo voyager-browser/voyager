@@ -367,14 +367,18 @@ export class TabManager {
       return
     }
     if (entry) this.syncInternalFavicon(entry, url)
-    if (url.startsWith('javascript:')) {
-      let code = url.slice('javascript:'.length)
+    const normalizedUrl = url.trimStart().toLowerCase()
+    if (normalizedUrl.startsWith('javascript:')) {
+      let code = url.trimStart().slice('javascript:'.length)
       try {
         code = decodeURIComponent(code)
       } catch {
         // Leave malformed escapes untouched; executeJavaScript will report.
       }
       void wc.executeJavaScript(code, true).catch(() => undefined)
+      return
+    }
+    if (normalizedUrl.startsWith('vbscript:') || normalizedUrl.startsWith('data:')) {
       return
     }
     void wc.loadURL(url)
@@ -570,7 +574,10 @@ export class TabManager {
         // stayed open. Real navigations are recorded by did-navigate / did-navigate-in-page.
         if (updateHistoryTitle(profileId, entry.url, newTitle)) {
           try {
-            this.window.sendToChrome(IpcChannels.HistoryStateChanged, currentHistoryState(profileId))
+            this.window.sendToChrome(
+              IpcChannels.HistoryStateChanged,
+              currentHistoryState(profileId)
+            )
           } catch {
             // Ignore.
           }

@@ -124,8 +124,15 @@ function readPeerCertificate(socket: TLSSocket, url: URL): CachedCertificate | n
  * user asks for certificate details, so page loads are never delayed.
  */
 async function fetchCertificate(url: URL): Promise<CachedCertificate | null> {
-  const { host, servername } = tlsConnectionTarget(url.hostname)
-  const port = Number(url.port || 443)
+  const key = hostKey(url)
+  if (!key) return null
+
+  const target = new URL(url.toString())
+  if (target.protocol !== 'https:') return null
+
+  const { host, servername } = tlsConnectionTarget(target.hostname)
+  const port = target.port === '' ? 443 : Number(target.port)
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return null
 
   return new Promise((resolve) => {
     let settled = false
@@ -140,14 +147,14 @@ async function fetchCertificate(url: URL): Promise<CachedCertificate | null> {
       host,
       port,
       servername,
-      rejectUnauthorized: false,
+      rejectUnauthorized: true,
       ALPNProtocols: ['http/1.1'],
       timeout: CONNECT_TIMEOUT_MS
     })
 
     socket.once('secureConnect', () => {
       try {
-        finish(readPeerCertificate(socket, url))
+        finish(readPeerCertificate(socket, target))
       } catch {
         finish(null)
       }
