@@ -41,7 +41,11 @@ export function SplitViewPicker(): React.JSX.Element | null {
         className="no-drag pointer-events-auto w-[480px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl shadow-black/30"
         onMouseDown={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
-          if (event.key === 'Escape') setRequest(null)
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            setRequest(null)
+          }
         }}
       >
         <div className="flex items-center gap-2 border-b border-border px-4 py-3">
