@@ -1,4 +1,13 @@
-import { ArrowLeft, ArrowRight, Download, Home, RotateCw, Star, VenetianMask, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Download,
+  Home,
+  RotateCw,
+  Star,
+  VenetianMask,
+  X
+} from 'lucide-react'
 import { cn } from '../lib/cn'
 import { isNewTab } from '../../../shared/url'
 import { PROFILE_COLOR_CLASSES } from '../../../shared/profiles'

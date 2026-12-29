@@ -89,7 +89,10 @@ test('theme changes broadcast to the chrome window', async ({ voyager }) => {
     .toBe(true)
 
   // Revert.
-  await settings.locator('[data-settings-section="appearance"]').getByLabel(/^system$/i).click()
+  await settings
+    .locator('[data-settings-section="appearance"]')
+    .getByLabel(/^system$/i)
+    .click()
   await expect
     .poll(async () => {
       const chromeTheme = await voyager.chrome.evaluate(() => window.voyager.theme.get())
@@ -227,7 +230,6 @@ test('opens settings from the titlebar gear', async ({ voyager }) => {
   await voyager.chrome.getByRole('button', { name: 'Settings' }).click()
   await expect.poll(async () => windowCount(voyager.app), { timeout: 10_000 }).toBe(before + 1)
 })
-
 
 test('proxy settings default to system and persist per profile', async ({ voyager }) => {
   const settings = await openSettings(voyager)
