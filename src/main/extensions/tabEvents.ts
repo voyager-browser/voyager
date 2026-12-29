@@ -1,8 +1,4 @@
-import {
-  webContents as electronWebContents,
-  type ServiceWorkerMain,
-  type WebContents
-} from 'electron'
+import { webContents as electronWebContents, type WebContents } from 'electron'
 import type { BrowserState } from '../../shared/types'
 import type { ExtensionTab } from '../../shared/extensionTabs'
 import type {
@@ -76,12 +72,14 @@ function sanitizeArgs(
   for (const index of options.tabIndexes ?? []) {
     const value = cloned[index]
     if (!value || typeof value !== 'object') continue
-    for (const key of SENSITIVE_TAB_KEYS) delete (value as Record<string, unknown>)[key]
+    const record = value as Record<string, unknown>
+    for (const key of SENSITIVE_TAB_KEYS) Reflect.deleteProperty(record, key)
   }
   if (options.changeInfoIndex !== undefined) {
     const changeInfo = cloned[options.changeInfoIndex]
     if (changeInfo && typeof changeInfo === 'object') {
-      for (const key of SENSITIVE_CHANGE_KEYS) delete (changeInfo as Record<string, unknown>)[key]
+      const record = changeInfo as Record<string, unknown>
+      for (const key of SENSITIVE_CHANGE_KEYS) Reflect.deleteProperty(record, key)
     }
   }
   return cloned
@@ -96,7 +94,7 @@ export function emitTabsEvent(
 ): void {
   if (isExtensionApiShuttingDown()) return
 
-  const send = (target: WebContents | ServiceWorkerMain, extensionId: string): void => {
+  const send = (target: Pick<WebContents, 'isDestroyed' | 'send'>, extensionId: string): void => {
     if (target.isDestroyed()) return
     try {
       target.send(IpcChannels.ExtensionTabsEvent, {

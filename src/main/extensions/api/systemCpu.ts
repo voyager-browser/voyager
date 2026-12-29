@@ -16,7 +16,7 @@ let baseline: CpuInfo | undefined
 
 function readCpuInfo(): CpuInfo {
   const processors = cpus()
-  const first = processors[0]
+  const first = processors.at(0)
   const measured = first?.speed ?? 0
   // Some platforms omit CPU speed. Use load and physical memory only for a
   // stable MHz-like fallback so the Chrome-shaped result always has a number.
@@ -45,7 +45,7 @@ export function emitSystemCpuUpdate(): void {
 export function registerSystemCpu(): void {
   registerExtensionApiHandler(PATH, {
     permissions: [PATH],
-    invoke(_context, method, _args): unknown {
+    invoke(_context, method): unknown {
       if (method === 'getInfo') return readCpuInfo()
       throw new Error(`chrome.${PATH}.${method} is not supported.`)
     }

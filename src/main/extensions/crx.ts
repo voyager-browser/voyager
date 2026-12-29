@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import { app } from 'electron'
 import { inflateRawSync } from 'node:zlib'
 import { crxSigningIdentity, verifyCrx3Signature, type CrxSigningIdentity } from './crxSignature'
@@ -19,6 +19,8 @@ const MAX_ARCHIVE_ENTRIES = 10_000
 const MAX_ENTRY_BYTES = 256 * 1024 * 1024
 const MAX_TOTAL_BYTES = 512 * 1024 * 1024
 const MAX_DOWNLOAD_BYTES = MAX_TOTAL_BYTES
+const WEB_STORE_UPDATE_URL = 'https://clients2.google.com/service/update2/crx'
+const EXTENSION_ID_PATTERN = /^[a-p]{32}$/i
 
 /** Strip the CRX2/CRX3 header and return the embedded ZIP archive. */
 function crxArchive(file: Buffer): Buffer {
@@ -148,6 +150,17 @@ function zip64Extra(
   throw new Error('The extension archive is missing ZIP64 size information.')
 }
 
+/** Resolve a path inside a trusted base directory, rejecting any escape. */
+function confinedPath(base: string, ...segments: string[]): string {
+  const root = resolve(base)
+  const target = resolve(root, ...segments)
+  const prefix = root.endsWith(sep) ? root : `${root}${sep}`
+  if (target !== root && !target.startsWith(prefix)) {
+    throw new Error('The extension path is outside its install directory.')
+  }
+  return target
+}
+
 function safeExtractPath(destination: string, entryName: string): string | null {
   const normalized = entryName.replaceAll('\\', '/')
   if (normalized.startsWith('/') || /^[a-zA-Z]:/.test(normalized) || normalized.includes('\0')) {
@@ -155,7 +168,7 @@ function safeExtractPath(destination: string, entryName: string): string | null 
   }
   const parts = normalized.split('/').filter((part) => part !== '' && part !== '.')
   if (parts.some((part) => part.toLowerCase() === '..')) return null
-  return resolve(destination, ...parts)
+  return confinedPath(destination, ...parts)
 }
 
 /** Extract a ZIP archive with a small, hardened reader (no new dependency). */
@@ -211,7 +224,7 @@ function extractArchive(archive: Buffer, destination: string): void {
     if (isIllegalExtensionEntry(name)) continue
     if (mode === 0o120000 || mode === 0o140000) continue
     if (name.endsWith('/')) {
-      mkdirSync(target, { recursive: true })
+      mkdirSync(confinedPath(target), { recursive: true })
       continue
     }
 
@@ -252,7 +265,7 @@ function extractArchive(archive: Buffer, destination: string): void {
       throw new Error('The extension archive exceeds the extraction budget.')
     }
     written += contents.length
-    mkdirSync(resolve(target, '..'), { recursive: true })
+    mkdirSync(confinedPath(target, '..'), { recursive: true })
     writeFileSync(target, contents)
   }
 }
@@ -260,7 +273,19 @@ function extractArchive(archive: Buffer, destination: string): void {
 /** Directory under userData where downloaded CRX packages are unpacked. */
 export function unpackedExtensionsRoot(profileId: string): string {
   const safeProfile = profileId.replace(/[^a-zA-Z0-9_-]/g, '_')
-  return join(app.getPath('userData'), 'unpacked-extensions', safeProfile)
+  if (!/^[a-zA-Z0-9_-]*$/.test(safeProfile)) {
+    throw new Error('The extension profile id is invalid.')
+  }
+  return confinedPath(join(app.getPath('userData'), 'unpacked-extensions'), safeProfile)
+}
+
+/** True when a confined unpack directory already contains a manifest file. */
+function unpackedManifestExists(directory: string): boolean {
+  try {
+    return statSync(confinedPath(directory, 'manifest.json')).isFile()
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -269,8 +294,7 @@ export function unpackedExtensionsRoot(profileId: string): string {
  * Web Store id; otherwise native host allowlists and update feeds stop matching.
  */
 function restoreManifestKey(directory: string, publicKeyBase64: string): void {
-  const manifestPath = join(directory, 'manifest.json')
-  if (!existsSync(manifestPath)) return
+  const manifestPath = confinedPath(directory, 'manifest.json')
   try {
     const parsed: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'))
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return
@@ -279,7 +303,7 @@ function restoreManifestKey(directory: string, publicKeyBase64: string): void {
     manifest.key = publicKeyBase64
     writeFileSync(manifestPath, JSON.stringify(manifest, null, 2))
   } catch {
-    // A corrupt manifest is reported by the normal extension loader.
+    // A missing or corrupt manifest is reported by the normal extension loader.
   }
 }
 
@@ -289,8 +313,9 @@ export function unpackCrx(filePath: string, profileId: string): string {
   const archive = crxArchive(file)
   const identity = crxSigningIdentity(file)
   const hash = createHash('sha256').update(file).digest('hex').slice(0, 24)
-  const destination = join(unpackedExtensionsRoot(profileId), hash)
-  if (existsSync(join(destination, 'manifest.json'))) {
+  if (!/^[0-9a-f]{24}$/.test(hash)) throw new Error('The extension package hash is invalid.')
+  const destination = confinedPath(unpackedExtensionsRoot(profileId), hash)
+  if (unpackedManifestExists(destination)) {
     // Repair unpacks created before illegal metadata files were filtered or
     // before the signed CRX key was restored into the manifest.
     removeIllegalExtensionFiles(destination)
@@ -343,22 +368,71 @@ export function webStoreId(input: string): string {
   return candidate.toLowerCase()
 }
 
+function hasControlChars(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+    if (code <= 0x20 || code === 0x7f) return true
+  }
+  return false
+}
+
+/**
+ * Strictly parse and validate an HTTPS URL before passing it to an HTTP client.
+ * Rebuilds the URL from validated components so raw user input never reaches fetch.
+ */
+function validatedHttpsUrl(input: string, allowedHost?: string): URL {
+  if (hasControlChars(input)) {
+    throw new Error('The extension update URL is invalid.')
+  }
+  let parsed: URL
+  try {
+    parsed = new URL(input)
+  } catch {
+    throw new Error('The extension update URL is invalid.')
+  }
+  const hostname = parsed.hostname.toLowerCase()
+  if (
+    parsed.protocol !== 'https:' ||
+    parsed.username !== '' ||
+    parsed.password !== '' ||
+    (allowedHost !== undefined && hostname !== allowedHost.toLowerCase())
+  ) {
+    throw new Error(
+      allowedHost
+        ? 'Only Chrome Web Store update URLs are supported.'
+        : 'Only HTTPS extension update URLs are supported.'
+    )
+  }
+  const safe = new URL('https://placeholder.invalid/')
+  safe.protocol = 'https:'
+  safe.hostname = hostname
+  safe.port = parsed.port
+  safe.pathname = parsed.pathname
+  safe.search = parsed.search
+  return safe
+}
+
 /** Download a CRX from Google's update service and return its temporary path. */
 export async function downloadWebStoreCrx(
   id: string,
   onProgress?: (receivedBytes: number, totalBytes: number | null) => void
 ): Promise<string> {
+  const normalizedId = id.trim().toLowerCase()
+  if (!EXTENSION_ID_PATTERN.test(normalizedId)) {
+    throw new Error('Enter a Chrome Web Store URL or a 32-character extension id.')
+  }
   // Google's update service answers 204 No Content when the request looks too
   // much like an old Chrome client. `installsource=ondemand` and a current
   // Chromium version are required to get the CRX redirect for Web Store ids.
   const params = new URLSearchParams({
     response: 'redirect',
     prod: 'chromecrx',
-    prodversion: process.versions.chrome || ['141', '0', '0', '0'].join('.'),
+    prodversion: process.versions.chrome || '141.0.0.0',
     acceptformat: 'crx2,crx3',
-    x: `id=${id}&installsource=ondemand&uc`
+    x: `id=${normalizedId}&installsource=ondemand&uc`
   })
-  const url = `https://clients2.google.com/service/update2/crx?${params.toString()}`
+  const url = new URL(WEB_STORE_UPDATE_URL)
+  url.search = params.toString()
   let response: Response
   try {
     response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(60_000) })
@@ -375,17 +449,15 @@ export async function downloadWebStoreCrx(
     const reader = response.body.getReader()
     const chunks: Buffer[] = []
     let received = 0
-    while (true) {
+    for (;;) {
       const { done, value } = await reader.read()
       if (done) break
-      if (value) {
-        received += value.byteLength
-        if (received > MAX_DOWNLOAD_BYTES) {
-          throw new Error('The Chrome Web Store did not return a usable extension package.')
-        }
-        chunks.push(Buffer.from(value))
-        onProgress?.(received, totalBytes)
+      received += value.byteLength
+      if (received > MAX_DOWNLOAD_BYTES) {
+        throw new Error('The Chrome Web Store did not return a usable extension package.')
       }
+      chunks.push(Buffer.from(value))
+      onProgress?.(received, totalBytes)
     }
     file = Buffer.concat(chunks)
   } else {
@@ -422,15 +494,7 @@ export async function downloadCrx(
   expectedSha256?: string,
   requiredIdentity?: RequiredCrxIdentity
 ): Promise<string> {
-  let target: URL
-  try {
-    target = new URL(url)
-  } catch {
-    throw new Error('The extension update URL is invalid.')
-  }
-  if (target.protocol !== 'https:') {
-    throw new Error('Only HTTPS extension update URLs are supported.')
-  }
+  const target = validatedHttpsUrl(url)
 
   const response = await fetch(target, { redirect: 'follow', signal: AbortSignal.timeout(60_000) })
   if (!response.ok) throw new Error(`The extension update returned HTTP ${response.status}.`)

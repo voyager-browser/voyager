@@ -20,7 +20,10 @@ const record = (value: unknown): Record<string, unknown> =>
     ? (value as Record<string, unknown>)
     : {}
 
-const readStore = (profileId: string, extensionId: string): Record<string, AlarmRecord> => {
+const readStore = (
+  profileId: string,
+  extensionId: string
+): Record<string, AlarmRecord | undefined> => {
   const stored = getApiSetting<Record<string, AlarmRecord>>(profileId, storageKey(extensionId), {})
   return stored && typeof stored === 'object' && !Array.isArray(stored) ? { ...stored } : {}
 }
@@ -28,7 +31,7 @@ const readStore = (profileId: string, extensionId: string): Record<string, Alarm
 const saveStore = (
   profileId: string,
   extensionId: string,
-  store: Record<string, AlarmRecord>
+  store: Record<string, AlarmRecord | undefined>
 ): void => setApiSetting(profileId, storageKey(extensionId), store)
 
 const publicAlarm = (alarm: AlarmRecord): Record<string, unknown> => ({
@@ -76,6 +79,7 @@ export function restoreAlarms(): void {
       const store = readStore(profile.id, extensionId)
       let changed = false
       for (const alarm of Object.values(store)) {
+        if (!alarm) continue
         if (alarm.persistAcrossSessions === false) {
           delete store[alarm.name]
           changed = true
@@ -123,7 +127,9 @@ export function registerAlarms(): void {
         return alarm !== undefined ? publicAlarm(alarm) : undefined
       }
       if (method === 'getAll') {
-        return Object.values(store).map(publicAlarm)
+        return Object.values(store)
+          .filter((alarm): alarm is AlarmRecord => alarm !== undefined)
+          .map(publicAlarm)
       }
       if (method === 'clear' || method === 'clearAll') {
         const names = method === 'clearAll' ? Object.keys(store) : [String(args[0] ?? '')]

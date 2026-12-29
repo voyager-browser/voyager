@@ -69,7 +69,7 @@ async function sendExtensionMessage(
   }
   const messenger = (
     ses.extensions as unknown as {
-      sendMessage?: (extensionId: string, value: unknown) => Promise<unknown>
+      sendMessage?: (_extensionId: string, _value: unknown) => Promise<unknown>
     }
   ).sendMessage
   if (typeof messenger !== 'function') {

@@ -28,7 +28,8 @@ interface StoredSetting {
   scope?: string
 }
 
-type SettingStore = Record<string, Record<string, StoredSetting>>
+type RuleMap = Record<string, StoredSetting | undefined>
+type SettingStore = Record<string, RuleMap | undefined>
 
 const DEFAULT_VALUE = 'allow'
 const VALID_VALUES = new Set(['allow', 'block', 'ask', 'session_only'])
@@ -51,7 +52,7 @@ function readStore(profileId: string, extensionId: string): SettingStore {
   const result: SettingStore = {}
   for (const [type, rules] of Object.entries(stored)) {
     if (rules && typeof rules === 'object' && !Array.isArray(rules)) {
-      result[type] = { ...(rules as Record<string, StoredSetting>) }
+      result[type] = { ...(rules as RuleMap) }
     }
   }
   return result
@@ -178,8 +179,11 @@ function invokeContentSettings(
 
   if (method === 'getAll') {
     return Object.values(store)
-      .flatMap((rules) => Object.values(rules))
-      .filter((setting) => !requested || setting.settingId === requested)
+      .flatMap((rules) => Object.values(rules ?? {}))
+      .filter(
+        (setting): setting is StoredSetting =>
+          setting !== undefined && (!requested || setting.settingId === requested)
+      )
       .map(publicSetting)
   }
 
@@ -188,7 +192,7 @@ function invokeContentSettings(
     const seen = new Set<string>()
     const identifiers: Array<{ id: string; description: string }> = []
     for (const setting of Object.values(store.plugins ?? {})) {
-      const id = setting.resourceIdentifier
+      const id = setting?.resourceIdentifier
       if (!id || seen.has(id)) continue
       seen.add(id)
       identifiers.push({ id, description: id })
@@ -274,10 +278,13 @@ function invokeContentSettings(
       }
     } else {
       kept = Object.fromEntries(
-        Object.entries(rules).filter(([, setting]) => (setting.scope ?? 'regular') !== scope)
+        Object.entries(rules).filter(
+          ([, setting]) => setting !== undefined && (setting.scope ?? 'regular') !== scope
+        )
       )
     }
     for (const setting of Object.values(rules)) {
+      if (!setting) continue
       if (kept[ruleKey(setting)] === undefined) {
         emit(profileId, { ...setting, value: DEFAULT_VALUE })
       }

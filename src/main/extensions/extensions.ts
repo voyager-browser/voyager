@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { cpSync, existsSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
-import { extname, join, resolve, sep } from 'node:path'
+import { extname, resolve, sep } from 'node:path'
 import type { Extension, Session } from 'electron'
 import type {
   ExtensionActionInfo,
@@ -133,16 +133,19 @@ function siteAccessMap(profileId: string): Record<string, ExtensionSiteAccess> {
 
 /** Read and validate an installed extension's manifest. */
 function extensionManifest(path: string): Record<string, unknown> {
-  const absolute = resolve(path)
+  const root = resolve(path)
   let isDirectory = false
   try {
-    isDirectory = statSync(absolute).isDirectory()
+    isDirectory = statSync(root).isDirectory()
   } catch {
     // Missing or unreadable paths are reported by the same error below.
   }
   if (!isDirectory) throw new Error('Choose a folder containing an unpacked extension.')
 
-  const manifestPath = join(absolute, 'manifest.json')
+  const manifestPath = resolve(root, 'manifest.json')
+  if (manifestPath !== root && !manifestPath.startsWith(`${root}${sep}`)) {
+    throw new Error('The selected folder does not contain a manifest.json file.')
+  }
   if (!existsSync(manifestPath)) {
     throw new Error('The selected folder does not contain a manifest.json file.')
   }
@@ -278,6 +281,9 @@ export function currentExtensionsState(ses: Session, profileId: string): Extensi
 /** Accept an unpacked directory or unpack a CRX into the profile's storage. */
 function prepareExtensionPath(path: string, profileId: string): string {
   const absolute = resolve(path)
+  if (absolute.includes('\0')) {
+    throw new Error('Choose an unpacked extension folder or a CRX file.')
+  }
   let stats
   try {
     stats = statSync(absolute)
@@ -383,7 +389,7 @@ export async function installExtensionFromStore(
   options: {
     confirm?: ConfirmExtensionInstall
     onProgress?: (
-      phase: 'downloading' | 'extracting' | 'installing',
+      _phase: 'downloading' | 'extracting' | 'installing',
       progress: number | null
     ) => void
   } = {}
@@ -452,12 +458,17 @@ export async function replaceInstalledExtensionFiles(
   path: string,
   newPath: string
 ): Promise<void> {
+  const root = resolve(unpackedExtensionsRoot(profileId))
   const absolute = resolve(path)
-  if (!isManagedExtensionPath(absolute, profileId)) {
+  if (absolute !== root && !absolute.startsWith(`${root}${sep}`)) {
     throw new Error('Only downloaded extensions can be auto-updated.')
   }
   const source = resolve(newPath)
-  if (!existsSync(join(source, 'manifest.json'))) {
+  const sourceManifest = resolve(source, 'manifest.json')
+  if (sourceManifest !== source && !sourceManifest.startsWith(`${source}${sep}`)) {
+    throw new Error('The extension update has no manifest.')
+  }
+  if (!existsSync(sourceManifest)) {
     throw new Error('The extension update has no manifest.')
   }
 
@@ -466,7 +477,10 @@ export async function replaceInstalledExtensionFiles(
     .find((candidate) => isSamePath(candidate.path, absolute))
   if (loaded) ses.extensions.removeExtension(loaded.id)
 
-  const backup = `${absolute}.voyager-backup-${randomUUID()}`
+  const backup = resolve(`${absolute}.voyager-backup-${randomUUID()}`)
+  if (backup !== root && !backup.startsWith(`${root}${sep}`)) {
+    throw new Error('Only downloaded extensions can be auto-updated.')
+  }
   renameSync(absolute, backup)
   try {
     cpSync(source, absolute, { recursive: true, force: true })

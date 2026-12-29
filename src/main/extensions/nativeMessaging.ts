@@ -2,7 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { delimiter, isAbsolute, join } from 'node:path'
+import { delimiter, isAbsolute, join, resolve, sep } from 'node:path'
 import type { WebContents } from 'electron'
 import type { NativeMessagingHost } from '../../shared/types'
 import { getSettings, setSettings } from '../store'
@@ -34,7 +34,7 @@ interface NativePort {
   extensionId: string
   sender: NativeMessagingSender
   child: ChildProcessWithoutNullStreams
-  onMessage: (message: unknown, portId: string) => void
+  onMessage: (_message: unknown, portId: string) => void
   onDisconnect: (portId: string) => void
   onSenderDestroyed: () => void
   closed: boolean
@@ -156,8 +156,11 @@ function chromeNativeHostDirectories(): string[] {
 }
 
 function chromeNativeHost(hostName: string, origin: string): NativeMessagingHost | null {
+  if (hostName.includes('/') || hostName.includes('\\') || hostName.includes('\0')) return null
   for (const directory of chromeNativeHostDirectories()) {
-    const manifestPath = join(directory, `${hostName}.json`)
+    const manifestPath = resolve(directory, `${hostName}.json`)
+    const root = resolve(directory)
+    if (manifestPath !== root && !manifestPath.startsWith(`${root}${sep}`)) continue
     try {
       if (!existsSync(manifestPath)) continue
       const parsed: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'))
@@ -335,8 +338,8 @@ export function sendNativeMessage(
       clearTimeout(timeout)
       const port = ports.get(portId)
       if (port) {
-        port.onMessage = () => {}
-        port.onDisconnect = () => {}
+        port.onMessage = (): void => undefined
+        port.onDisconnect = (): void => undefined
       }
       closePort(portId)
     }
@@ -351,10 +354,10 @@ export function sendNativeMessage(
       portId = connectNative(input)
     } catch (error) {
       clearTimeout(timeout)
-      reject(error)
+      reject(error instanceof Error ? error : new Error(String(error)))
       return
     }
-    input.onMessage = () => {}
+    input.onMessage = (): void => undefined
     const port = ports.get(portId)
     if (port) {
       port.onMessage = (response) => {

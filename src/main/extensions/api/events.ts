@@ -1,10 +1,15 @@
-import { app, session, webContents, type ServiceWorkerMain, type WebContents } from 'electron'
+import { app, session, webContents } from 'electron'
 import type { ExtensionApiEventPayload } from '../../../shared/extensionApi'
 import { IpcChannels } from '../../../shared/ipc-channels'
 import { profilePartition } from '../../profiles/profiles'
 import { hasApiPermission } from './permissions'
 
-type ExtensionTarget = WebContents | ServiceWorkerMain
+interface ExtensionTarget {
+  isDestroyed(): boolean
+  send(channel: string, ...args: unknown[]): void
+  getURL?: () => string
+  scope?: string
+}
 
 let shuttingDown = false
 const wakingScopes = new Set<string>()
@@ -17,7 +22,7 @@ export function isExtensionApiShuttingDown(): boolean {
 }
 
 /** Make sure a Chromium request callback is settled exactly once. */
-export function onceCallback<T>(callback: (value: T) => void): (value: T) => void {
+export function onceCallback<T>(callback: (_value: T) => void): (value: T) => void {
   let settled = false
   return (value) => {
     if (settled) return
@@ -81,12 +86,10 @@ export function broadcastExtensionApiEvent(
       if (!extension) return false
       return hasApiPermission(profileId, id, record(extension.manifest), permission)
     }
-    const allowed = (target: ExtensionTarget): boolean =>
-      allowedId(
-        extensionIdFromUrl(
-          'getURL' in target ? target.getURL() : (target as ServiceWorkerMain).scope
-        )
-      )
+    const allowed = (target: ExtensionTarget): boolean => {
+      const url = typeof target.getURL === 'function' ? target.getURL() : (target.scope ?? '')
+      return allowedId(extensionIdFromUrl(url))
+    }
     const send = (target: ExtensionTarget): void => {
       if (target.isDestroyed() || !allowed(target)) return
       try {

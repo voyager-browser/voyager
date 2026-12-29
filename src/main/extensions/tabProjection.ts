@@ -95,7 +95,8 @@ export function asExtensionTab(entry: ExtensionTabEntry): ExtensionTab {
     incognito: entry.window.isIncognito,
     groupId: metadata.groupId ?? -1,
     splitViewId: metadata.splitViewId ?? -1,
-    status: (entry.tab.discarded ?? false) ? 'unloaded' : entry.tab.loading ? 'loading' : 'complete',
+    status:
+      (entry.tab.discarded ?? false) ? 'unloaded' : entry.tab.loading ? 'loading' : 'complete',
     url: entry.tab.url || undefined,
     title: entry.tab.title || undefined,
     favIconUrl: entry.tab.favicon ?? undefined,
@@ -110,18 +111,42 @@ function extensionTabMatches(value: unknown, expected: unknown): boolean {
   return expected === value
 }
 
+/** Match a Chrome-style `*` / `?` pattern without compiling a dynamic RegExp. */
+function wildcardMatches(pattern: string, value: string): boolean {
+  const singleChar = /[^\n\r\u2028\u2029]/
+  let p = 0
+  let v = 0
+  let star = -1
+  let resume = 0
+  while (v < value.length) {
+    if (p < pattern.length && pattern[p] === '*') {
+      star = p
+      resume = v
+      p += 1
+    } else if (
+      p < pattern.length &&
+      (pattern[p] === value[v] || (pattern[p] === '?' && singleChar.test(value[v])))
+    ) {
+      p += 1
+      v += 1
+    } else if (star !== -1 && singleChar.test(value[v])) {
+      p = star + 1
+      resume += 1
+      v = resume
+    } else {
+      return false
+    }
+  }
+  while (p < pattern.length && pattern[p] === '*') p += 1
+  return p === pattern.length
+}
+
 function extensionPatternMatches(value: string | undefined, expected: string | string[]): boolean {
   if (value === undefined) return false
   const patterns = Array.isArray(expected) ? expected : [expected]
-  return patterns.some((pattern) => {
-    if (pattern === '<all_urls>' || value === pattern) return true
-    const expression = pattern
-      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-      .replace(/\*/g, '.*')
-      .replace(/\?/g, '.')
-    // codacy-disable-next-line Security -- wildcard pattern escaped above
-    return new RegExp(`^${expression}$`).test(value)
-  })
+  return patterns.some(
+    (pattern) => pattern === '<all_urls>' || value === pattern || wildcardMatches(pattern, value)
+  )
 }
 
 export function queryExtensionTabs(
@@ -148,8 +173,8 @@ export function queryExtensionTabs(
     if (!extensionTabMatches(tab.status, query.status)) return false
     if (!extensionTabMatches(tab.index, query.index)) return false
     if (query.windowId !== undefined && tab.windowId !== requestedWindowId) return false
-    if (query.currentWindow  && entry.window !== owner) return false
-    if (query.lastFocusedWindow  && entry.window !== focused) return false
+    if (query.currentWindow && entry.window !== owner) return false
+    if (query.lastFocusedWindow && entry.window !== focused) return false
     if (query.windowType !== undefined && !extensionTabMatches('normal', query.windowType)) {
       return false
     }

@@ -176,7 +176,7 @@ export interface ExtensionPermissionRequestInput {
   extensionName: string
   keys: string[]
   sender: ExtensionPermissionSender
-  sendPrompt: (request: ExtensionPermissionRequest) => void
+  sendPrompt: (_request: ExtensionPermissionRequest) => void
   onCancelled?: (id: string) => void
 }
 

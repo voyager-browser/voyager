@@ -32,16 +32,15 @@ const clearSessionStore = (profileId: string, extensionId: string): void => {
 
 function readArea(context: ExtensionApiContext, area: AreaName): Record<string, unknown> {
   if (area === 'session') return readSessionStore(context.profileId, context.extensionId)
-  const stored = getApiSetting<Record<string, unknown>>(
-    context.profileId,
-    keyFor(area, context.extensionId),
-    {}
-  )
+  const stored = getApiSetting<unknown>(context.profileId, keyFor(area, context.extensionId), {})
   if (area === 'managed') {
     const schema = record(record(context.manifest.storage).managed_schema)
-    return { ...schema, ...(stored && typeof stored === 'object' ? stored : {}) }
+    const values = stored && typeof stored === 'object' ? (stored as Record<string, unknown>) : {}
+    return { ...schema, ...values }
   }
-  return stored && typeof stored === 'object' && !Array.isArray(stored) ? { ...stored } : {}
+  return stored && typeof stored === 'object' && !Array.isArray(stored)
+    ? { ...(stored as Record<string, unknown>) }
+    : {}
 }
 
 function emitChanges(
@@ -131,7 +130,7 @@ export function registerStorageApi(): void {
             const oldValue = stored[key]
             if (value === undefined) {
               if (!had) continue
-              delete stored[key]
+              Reflect.deleteProperty(stored, key)
               changes[key] = { oldValue }
               continue
             }
@@ -151,7 +150,7 @@ export function registerStorageApi(): void {
           for (const key of keys) {
             if (!Object.prototype.hasOwnProperty.call(stored, key)) continue
             changes[key] = { oldValue: stored[key] }
-            delete stored[key]
+            Reflect.deleteProperty(stored, key)
           }
           if (Object.keys(changes).length > 0) save(stored)
           emitChanges(context, area, changes)

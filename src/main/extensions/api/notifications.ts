@@ -45,12 +45,10 @@ const levelKey = (profileId: string, extensionId: string): string =>
   `${profileId}\u0000${extensionId}`
 
 function readStore(profileId: string, extensionId: string): Record<string, NotificationRecord> {
-  const stored = getApiSetting<Record<string, NotificationRecord>>(
-    profileId,
-    storageKey(extensionId),
-    {}
-  )
-  return stored && typeof stored === 'object' && !Array.isArray(stored) ? { ...stored } : {}
+  const stored = getApiSetting<unknown>(profileId, storageKey(extensionId), {})
+  return stored && typeof stored === 'object' && !Array.isArray(stored)
+    ? { ...(stored as Record<string, NotificationRecord>) }
+    : {}
 }
 
 function writeStore(
@@ -216,7 +214,9 @@ export function registerNotifications(): void {
     },
     invoke(context, method, args): unknown {
       const store = readStore(context.profileId, context.extensionId)
-      const save = (): void => writeStore(context.profileId, context.extensionId, store)
+      const save = (): void => {
+        writeStore(context.profileId, context.extensionId, store)
+      }
 
       if (method === 'create') {
         const provided = typeof args[0] === 'string' && args[0] ? args[0] : ''
@@ -236,8 +236,8 @@ export function registerNotifications(): void {
       }
       if (method === 'update') {
         const id = String(args[0] ?? '')
+        if (!Object.prototype.hasOwnProperty.call(store, id)) return false
         const item = store[id]
-        if (!item) return false
         applyOptions(item, record(args[1]))
         save()
         showNative(context, item)
@@ -245,9 +245,9 @@ export function registerNotifications(): void {
       }
       if (method === 'clear') {
         const id = String(args[0] ?? '')
-        if (!store[id]) return false
+        if (!Object.prototype.hasOwnProperty.call(store, id)) return false
         closeNative(entryKey(context.profileId, context.extensionId, id))
-        delete store[id]
+        Reflect.deleteProperty(store, id)
         save()
         emit(context.profileId, context.extensionId, 'onClosed', [id, false])
         return true

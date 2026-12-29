@@ -110,14 +110,12 @@ function visibleWindowTab(
 ): ExtensionTab {
   const tab = { ...asExtensionTab(entry), windowId }
   if (extensionId && extensionCanAccessSite(profileId, extensionId, entry.tab.url)) return tab
-  const {
-    url: _url,
-    pendingUrl: _pendingUrl,
-    title: _title,
-    favIconUrl: _favIconUrl,
-    ...hidden
-  } = tab
-  return { ...hidden }
+  const visible = { ...tab }
+  delete visible.url
+  delete visible.pendingUrl
+  delete visible.title
+  delete visible.favIconUrl
+  return visible
 }
 
 function asChromeWindow(
@@ -254,7 +252,7 @@ function profileWindows(profileId: string): WindowController[] {
 function currentWindow(profileId: string): WindowController {
   const focused = activeWindow()
   if (focused && focused.profile === profileId && !focused.window.isDestroyed()) return focused
-  const candidate = profileWindows(profileId)[0]
+  const candidate = profileWindows(profileId).at(0)
   if (!candidate) throw new Error('No window is available for this profile')
   return candidate
 }
@@ -313,7 +311,7 @@ export function registerWindows(): void {
               : []
         const type = typeof options.type === 'string' ? options.type : 'normal'
         const popup = type === 'popup' || type === 'panel'
-        const manifest = (context.manifest ?? {}) as Record<string, unknown>
+        const manifest = context.manifest
         const shortName = typeof manifest.short_name === 'string' ? manifest.short_name : undefined
         const name = typeof manifest.name === 'string' ? manifest.name : undefined
         const title = popup ? shortName || name || 'Extension' : undefined

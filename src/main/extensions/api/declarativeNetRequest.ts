@@ -1,151 +1,31 @@
 import { app, type BeforeSendResponse, type HeadersReceivedResponse, type Session } from 'electron'
 import { listProfiles } from '../../profiles/profiles'
 import { sessionForProfile } from '../../profiles/session'
+import { registerWebRequestHandler } from '../../webRequest/multiplexer'
 import { broadcastExtensionApiEvent, isExtensionApiShuttingDown } from './events'
 import { hasApiPermission } from './permissions'
 import { registerExtensionApiHandler } from './registry'
 import { getApiSetting, listApiSettingKeys, setApiSetting } from './storage'
-import { registerWebRequestHandler } from '../../webRequest/multiplexer'
-
-const RULES_KEY_PREFIX = 'declarativeNetRequest:rules:'
-const MAX_MATCH_RECORDS = 500
-const DNR_PERMISSIONS = ['declarativeNetRequest', 'declarativeNetRequestWithHostAccess'] as const
-
-type ActionType = 'block' | 'allow' | 'redirect' | 'modifyHeaders'
-type HeaderOperationKind = 'set' | 'remove' | 'append'
-
-interface HeaderOperation {
-  header: string
-  operation: HeaderOperationKind
-  value?: string
-}
-
-interface RuleCondition {
-  urlFilter?: string
-  regexFilter?: string
-  resourceTypes?: string[]
-  excludedResourceTypes?: string[]
-  requestDomains?: string[]
-  excludedRequestDomains?: string[]
-  initiatorDomains?: string[]
-  excludedInitiatorDomains?: string[]
-}
-
-interface DnrRule {
-  id: number
-  priority: number
-  action: {
-    type: ActionType
-    redirectUrl?: string
-    requestHeaders: HeaderOperation[]
-    responseHeaders: HeaderOperation[]
-  }
-  condition: RuleCondition
-}
-
-interface RuleStore {
-  dynamic: DnrRule[]
-  session: DnrRule[]
-  disabledStaticRulesets: string[]
-}
-
-interface RequestInfo {
-  id: number
-  url: string
-  method: string
-  resourceType: string
-  webContentsId?: number
-  initiatorOrigin?: string
-  timestamp: number
-}
-
-interface MatchedRuleRef {
-  extensionId: string
-  rule: DnrRule
-}
-
-interface MatchRecord {
-  ruleId: number
-  extensionId: string
-  tabId: number
-  url: string
-  timeStamp: number
-}
-
-const attached = new WeakSet<Session>()
-const matchesByProfile = new Map<string, MatchRecord[]>()
-const regexCache = new Map<string, RegExp | null>()
-let appListenerAttached = false
-
-const record = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {}
-
-const strings = (value: unknown): string[] =>
-  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
-
-const rulesKey = (extensionId: string): string => `${RULES_KEY_PREFIX}${extensionId}`
-
-function normalizeHeaderOperations(value: unknown): HeaderOperation[] {
-  if (!Array.isArray(value)) return []
-  const operations: HeaderOperation[] = []
-  for (const item of value) {
-    const input = record(item)
-    const header = typeof input.header === 'string' ? input.header.trim().toLowerCase() : ''
-    const kind = input.operation
-    const operation: HeaderOperationKind | null =
-      kind === 'set' || kind === 'remove' || kind === 'append' ? kind : null
-    if (!header || !operation) continue
-    operations.push({
-      header,
-      operation,
-      ...(typeof input.value === 'string' ? { value: input.value } : {})
-    })
-  }
-  return operations
-}
-
-function normalizeRule(value: unknown): DnrRule | null {
-  const input = record(value)
-  if (typeof input.id !== 'number' || !Number.isFinite(input.id)) return null
-  const action = record(input.action)
-  const type = action.type
-  if (type !== 'block' && type !== 'allow' && type !== 'redirect' && type !== 'modifyHeaders') {
-    return null
-  }
-
-  const rawCondition = record(input.condition)
-  const condition: RuleCondition = {}
-  if (typeof rawCondition.urlFilter === 'string') condition.urlFilter = rawCondition.urlFilter
-  if (typeof rawCondition.regexFilter === 'string') condition.regexFilter = rawCondition.regexFilter
-  for (const key of [
-    'resourceTypes',
-    'excludedResourceTypes',
-    'requestDomains',
-    'excludedRequestDomains',
-    'initiatorDomains',
-    'excludedInitiatorDomains'
-  ] as const) {
-    const values = strings(rawCondition[key])
-    if (values.length > 0) condition[key] = values
-  }
-
-  return {
-    id: Math.trunc(input.id),
-    priority:
-      typeof input.priority === 'number' && Number.isFinite(input.priority) ? input.priority : 0,
-    action: {
-      type,
-      ...(type === 'redirect' && typeof action.redirectUrl === 'string'
-        ? { redirectUrl: action.redirectUrl }
-        : {}),
-      requestHeaders: normalizeHeaderOperations(action.requestHeaders),
-      responseHeaders: normalizeHeaderOperations(action.responseHeaders)
-    },
-    condition
-  }
-}
+import {
+  DNR_PERMISSIONS,
+  MAX_MATCH_RECORDS,
+  RULES_KEY_PREFIX,
+  applyHeaderOperations,
+  cloneRule,
+  headerOperations,
+  matchesRule,
+  normalizeRule,
+  record,
+  regexSupport,
+  requestInfo,
+  rulesKey,
+  staticRulesets,
+  strings,
+  type DnrRule,
+  type MatchedRuleRef,
+  type RequestInfo,
+  type RuleStore
+} from './declarativeNetRequestUtils'
 
 const sessionRuleStores = new Map<string, DnrRule[]>()
 const sessionRuleStoreKey = (profileId: string, extensionId: string): string =>
@@ -172,20 +52,6 @@ function writeStore(profileId: string, extensionId: string, store: RuleStore): v
   })
 }
 
-function staticRulesets(
-  manifest: Record<string, unknown>
-): Array<{ id: string; enabled: boolean }> {
-  const declarative = record(manifest.declarative_net_request)
-  const resources = Array.isArray(declarative.rule_resources) ? declarative.rule_resources : []
-  const result: Array<{ id: string; enabled: boolean }> = []
-  for (const item of resources) {
-    const resource = record(item)
-    if (typeof resource.id !== 'string' || resource.id.length === 0) continue
-    result.push({ id: resource.id, enabled: resource.enabled !== false })
-  }
-  return result
-}
-
 function hasDnrPermission(
   profileId: string,
   extensionId: string,
@@ -203,145 +69,12 @@ function extensionAllowed(ses: Session, profileId: string, extensionId: string):
   return hasDnrPermission(profileId, extensionId, manifest)
 }
 
-const CHROME_RESOURCE_TYPES: Record<string, string> = {
-  main_frame: 'mainFrame',
-  sub_frame: 'subFrame',
-  stylesheet: 'stylesheet',
-  script: 'script',
-  image: 'image',
-  font: 'font',
-  object: 'object',
-  xmlhttprequest: 'xhr',
-  ping: 'ping',
-  csp_report: 'cspReport',
-  media: 'media',
-  websocket: 'webSocket',
-  other: 'other'
-}
-
-function electronResourceType(value: string): string {
-  return CHROME_RESOURCE_TYPES[value] ?? value
-}
-
-function hostname(value: string): string | null {
-  try {
-    return new URL(value).hostname.toLowerCase().replace(/\.$/, '') || null
-  } catch {
-    return null
-  }
-}
-
-function globMatch(pattern: string, value: string): boolean {
-  let p = 0
-  let v = 0
-  let star = -1
-  let resume = 0
-  while (v < value.length) {
-    if (p < pattern.length && (pattern[p] === '?' || pattern[p] === value[v])) {
-      p += 1
-      v += 1
-    } else if (p < pattern.length && pattern[p] === '*') {
-      star = p
-      resume = v
-      p += 1
-    } else if (star >= 0) {
-      p = star + 1
-      resume += 1
-      v = resume
-    } else {
-      return false
-    }
-  }
-  while (p < pattern.length && pattern[p] === '*') p += 1
-  return p === pattern.length
-}
-
-function urlFilterMatches(filter: string, url: string): boolean {
-  const trimmed = filter.trim()
-  if (!trimmed) return true
-  if (trimmed.startsWith('||')) {
-    const rest = trimmed.slice(2)
-    const separator = rest.search(/[\^*?]/)
-    const domain = (separator === -1 ? rest : rest.slice(0, separator)).toLowerCase()
-    const host = hostname(url)
-    if (!host || !(host === domain || host.endsWith(`.${domain}`))) return false
-    if (separator === -1) return true
-    const tail = rest.slice(separator).replace(/\^/g, '*').replace(/\|$/, '')
-    return globMatch(`*${tail}`, url)
-  }
-  const pattern = trimmed.replace(/^\|/, '').replace(/\|$/, '').replace(/\^/g, '*')
-  return globMatch(pattern, url)
-}
-
-function domainListMatches(domains: string[], host: string): boolean {
-  return domains.some((entry) => {
-    const domain = entry.toLowerCase().replace(/^\./, '')
-    return host === domain || host.endsWith(`.${domain}`)
-  })
-}
-
-function regexFor(pattern: string): RegExp | null {
-  if (regexCache.has(pattern)) return regexCache.get(pattern) ?? null
-  let compiled: RegExp | null = null
-  try {
-    // Chrome uses RE2: backreferences and lookaround are not supported.
-    if (pattern.length <= 512 && !/\\[1-9]/.test(pattern) && !/\(\?<?[=!]/.test(pattern)) {
-      // codacy-disable-next-line Security -- pattern validated for length/backrefs/lookaround
-      compiled = new RegExp(pattern, 'i')
-    }
-  } catch {
-    compiled = null
-  }
-  regexCache.set(pattern, compiled)
-  return compiled
-}
-
-function regexSupport(pattern: string): { isSupported: boolean; reason?: string } {
-  if (pattern.length > 512) return { isSupported: false, reason: 'regexTooLarge' }
-  if (/\\[1-9]/.test(pattern) || /\(\?<?[=!]/.test(pattern)) {
-    return { isSupported: false, reason: 'syntaxUnsupported' }
-  }
-  return regexFor(pattern)
-    ? { isSupported: true }
-    : { isSupported: false, reason: 'syntaxUnsupported' }
-}
-
-function matchesRule(rule: DnrRule, info: RequestInfo): boolean {
-  const condition = rule.condition
-  if (condition.urlFilter && !urlFilterMatches(condition.urlFilter, info.url)) return false
-  if (condition.regexFilter) {
-    const regex = regexFor(condition.regexFilter)
-    if (!regex || !regex.test(info.url)) return false
-  }
-
-  if (condition.resourceTypes?.length) {
-    const allowed = condition.resourceTypes.map(electronResourceType)
-    if (!allowed.includes(info.resourceType)) return false
-  }
-  if (condition.excludedResourceTypes?.length) {
-    const excluded = condition.excludedResourceTypes.map(electronResourceType)
-    if (excluded.includes(info.resourceType)) return false
-  }
-
-  const requestHost = hostname(info.url)
-  if (condition.requestDomains?.length) {
-    if (!requestHost || !domainListMatches(condition.requestDomains, requestHost)) return false
-  }
-  if (condition.excludedRequestDomains?.length && requestHost) {
-    if (domainListMatches(condition.excludedRequestDomains, requestHost)) return false
-  }
-
-  const initiatorHost = info.initiatorOrigin ? hostname(info.initiatorOrigin) : null
-  if (condition.initiatorDomains?.length) {
-    if (!initiatorHost || !domainListMatches(condition.initiatorDomains, initiatorHost)) {
-      return false
-    }
-  }
-  if (condition.excludedInitiatorDomains?.length && initiatorHost) {
-    if (domainListMatches(condition.excludedInitiatorDomains, initiatorHost)) return false
-  }
-  return true
-}
+const matchesByProfile = new Map<
+  string,
+  Array<{ ruleId: number; extensionId: string; tabId: number; url: string; timeStamp: number }>
+>()
+const attached = new WeakSet<Session>()
+let appListenerAttached = false
 
 function matchedRules(ses: Session, profileId: string, info: RequestInfo): MatchedRuleRef[] {
   const matches: MatchedRuleRef[] = []
@@ -399,61 +132,6 @@ function recordMatches(profileId: string, matches: MatchedRuleRef[], info: Reque
   matchesByProfile.set(profileId, records.slice(0, MAX_MATCH_RECORDS))
 }
 
-function requestInfo(
-  details: { id: number; url: string; method: string; resourceType: string } & {
-    webContentsId?: number
-    initiatorOrigin?: string
-    timestamp: number
-  }
-): RequestInfo {
-  return {
-    id: details.id,
-    url: details.url,
-    method: details.method,
-    resourceType: details.resourceType,
-    ...(details.webContentsId === undefined ? {} : { webContentsId: details.webContentsId }),
-    ...(details.initiatorOrigin === undefined ? {} : { initiatorOrigin: details.initiatorOrigin }),
-    timestamp: details.timestamp
-  }
-}
-
-function applyHeaderOperations(
-  headers: Record<string, string | string[]>,
-  operations: HeaderOperation[]
-): void {
-  const names = new Map(Object.keys(headers).map((key) => [key.toLowerCase(), key]))
-  for (const operation of operations) {
-    const lower = operation.header.toLowerCase()
-    const key = names.get(lower) ?? operation.header
-    const value = operation.value ?? ''
-    if (operation.operation === 'remove') {
-      delete headers[key]
-      names.delete(lower)
-    } else if (operation.operation === 'set') {
-      headers[key] = value
-      names.set(lower, key)
-    } else {
-      const existing = headers[key]
-      if (Array.isArray(existing)) headers[key] = [...existing, value]
-      else if (typeof existing === 'string') headers[key] = [existing, value]
-      else headers[key] = [value]
-      names.set(lower, key)
-    }
-  }
-}
-
-function headerOperations(
-  matches: MatchedRuleRef[],
-  kind: 'requestHeaders' | 'responseHeaders'
-): HeaderOperation[] {
-  const operations: HeaderOperation[] = []
-  for (const { rule } of matches) {
-    if (rule.action.type !== 'modifyHeaders') continue
-    operations.push(...rule.action[kind])
-  }
-  return operations
-}
-
 function watchNewContents(): void {
   if (appListenerAttached) return
   appListenerAttached = true
@@ -508,9 +186,8 @@ export function attachDeclarativeNetRequest(ses: Session, profileId: string): vo
       }
       try {
         const info = requestInfo(details)
-        const headers: Record<string, string | string[]> = { ...details.requestHeaders }
-        applyHeaderOperations(
-          headers,
+        const headers = applyHeaderOperations(
+          { ...(details.requestHeaders ?? {}) },
           headerOperations(matchedRules(ses, profileId, info), 'requestHeaders')
         )
         callback(Object.keys(headers).length > 0 ? { requestHeaders: headers } : {})
@@ -536,9 +213,8 @@ export function attachDeclarativeNetRequest(ses: Session, profileId: string): vo
       }
       try {
         const info = requestInfo(details)
-        const headers: Record<string, string | string[]> = { ...(details.responseHeaders ?? {}) }
-        applyHeaderOperations(
-          headers,
+        const headers = applyHeaderOperations(
+          { ...(details.responseHeaders ?? {}) },
           headerOperations(matchedRules(ses, profileId, info), 'responseHeaders')
         )
         callback({ responseHeaders: headers, statusLine: details.statusLine })
@@ -549,11 +225,6 @@ export function attachDeclarativeNetRequest(ses: Session, profileId: string): vo
   )
 
   watchNewContents()
-}
-
-function cloneRule(rule: DnrRule): DnrRule {
-  const normalized = normalizeRule(rule)
-  return normalized ?? rule
 }
 
 export function registerDeclarativeNetRequest(): void {
@@ -584,8 +255,9 @@ export function registerDeclarativeNetRequest(): void {
         const current = store[field].filter((rule) => !removeIds.has(rule.id))
         const ids = new Set(current.map((rule) => rule.id))
         for (const rule of additions) {
-          if (ids.has(rule.id))
+          if (ids.has(rule.id)) {
             throw new Error(`Duplicate declarativeNetRequest rule id ${rule.id}`)
+          }
           ids.add(rule.id)
         }
         store[field] = [...current, ...additions]

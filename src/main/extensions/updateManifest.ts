@@ -34,11 +34,14 @@ function decodeXml(value: string): string {
     .replace(/&amp;/g, '&')
 }
 
+/** Parse XML-style attributes without compiling a dynamic RegExp. */
+const ATTRIBUTE_PATTERN = /(\w[\w:.-]*)\s*=\s*(["'])([\s\S]*?)\2/gi
+
 function attribute(tag: string, name: string): string | undefined {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const match = tag.match(// codacy-disable-next-line Security
-    new RegExp(`\\b${escaped}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i'))
-  return match ? decodeXml(match[1] ?? match[2] ?? '') : undefined
+  for (const match of tag.matchAll(ATTRIBUTE_PATTERN)) {
+    if (match[1].toLowerCase() === name.toLowerCase()) return decodeXml(match[3])
+  }
+  return undefined
 }
 
 /** App blocks in a gupdate response; bare updatecheck documents are left whole. */
@@ -60,22 +63,22 @@ function parseUpdateBlock(block: string, baseUrl?: string): ParsedUpdate {
 
   const manifestTag = block.match(/<manifest\b([^>]*)>/i)
   const version =
-    (manifestTag ? attribute(manifestTag[1] ?? '', 'version') : undefined) ??
+    (manifestTag ? attribute(manifestTag[1], 'version') : undefined) ??
     attribute(checkAttributes, 'version')
   if (!version) throw new Error('The extension update response has no version.')
 
   const packageTag = block.match(/<package\b([^>]*)\/?>/i)
   const packageName = packageTag
-    ? attribute(packageTag[1] ?? '', 'name')
+    ? attribute(packageTag[1], 'name')
     : attribute(checkAttributes, 'package')
   const hashSha256 =
-    (packageTag ? attribute(packageTag[1] ?? '', 'hash_sha256') : undefined) ??
+    (packageTag ? attribute(packageTag[1], 'hash_sha256') : undefined) ??
     attribute(checkAttributes, 'hash_sha256')
 
   const urlTag =
     block.match(/<url\b([^>]*)>([\s\S]*?)<\/url>/i) ?? block.match(/<url\b([^>]*)\/?>/i)
   const codebase =
-    (urlTag ? attribute(urlTag[1] ?? '', 'codebase') : undefined) ??
+    (urlTag ? attribute(urlTag[1], 'codebase') : undefined) ??
     attribute(checkAttributes, 'codebase')
   const inlineUrl = urlTag?.[2] ? decodeXml(urlTag[2]).trim() : undefined
   let crxUrl = codebase ?? inlineUrl
@@ -104,12 +107,11 @@ export function parseExtensionUpdateManifest(
   appId?: string
 ): ParsedUpdate {
   const blocks = appBlocks(xml)
-  const selected =
-    (appId &&
-      blocks.find((block) => {
+  const selected = appId
+    ? blocks.find((block) => {
         const tag = block.match(/<app\b([^>]*)>/i)
-        return tag && attribute(tag[1] ?? '', 'appid')?.toLowerCase() === appId.toLowerCase()
-      })) ||
-    blocks[0]
-  return parseUpdateBlock(selected ?? xml, baseUrl)
+        return tag && attribute(tag[1], 'appid')?.toLowerCase() === appId.toLowerCase()
+      })
+    : undefined
+  return parseUpdateBlock(selected ?? blocks[0], baseUrl)
 }
