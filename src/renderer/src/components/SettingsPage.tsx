@@ -329,6 +329,9 @@ export function SettingsPage(): React.JSX.Element {
       preferences.proxyBypassRules
     ]
   )
+  const savedProxyConfigRef = useRef(savedProxyConfig)
+  savedProxyConfigRef.current = savedProxyConfig
+  const lastSubmittedProxyRef = useRef(savedProxyConfig)
 
   const stageProxyDraft = (next: ProxyConfig): void => {
     proxyDraftGenerationRef.current += 1
@@ -338,6 +341,7 @@ export function SettingsPage(): React.JSX.Element {
 
   const commitProxy = (config: ProxyConfig): void => {
     const normalized = normalizeProxyConfig(config)
+    lastSubmittedProxyRef.current = normalized
     const generation = proxyDraftGenerationRef.current
     // Send immediately and let the main process serialize applies per profile.
     // Holding the request here would drop it if the Settings window closes while
@@ -352,6 +356,7 @@ export function SettingsPage(): React.JSX.Element {
         if (!proxyEditingRef.current) {
           const saved = proxyConfigFromPreferences(prefs)
           proxyDraftRef.current = saved
+          lastSubmittedProxyRef.current = saved
           setProxyDraft(saved)
         }
       })
@@ -360,6 +365,8 @@ export function SettingsPage(): React.JSX.Element {
         proxyPendingCommitsRef.current -= 1
       })
   }
+  const commitProxyRef = useRef(commitProxy)
+  commitProxyRef.current = commitProxy
 
   const changeProxyMode = (mode: ProxyMode): void => {
     // Mode and type belong to the same edit transaction as host, port, and
@@ -375,13 +382,17 @@ export function SettingsPage(): React.JSX.Element {
     proxyEditingRef.current = true
   }
 
+  const commitProxyIfDirty = (): void => {
+    if (!proxyConfigsEqual(proxyDraftRef.current, lastSubmittedProxyRef.current)) {
+      commitProxy(proxyDraftRef.current)
+    }
+  }
+
   const handleProxyBlur = (event: React.FocusEvent<HTMLElement>): void => {
     const next = event.relatedTarget as Node | null
     if (next && event.currentTarget.contains(next)) return
     proxyEditingRef.current = false
-    if (!proxyConfigsEqual(proxyDraftRef.current, savedProxyConfig)) {
-      commitProxy(proxyDraftRef.current)
-    }
+    commitProxyIfDirty()
   }
 
   useEffect(() => {
@@ -389,8 +400,24 @@ export function SettingsPage(): React.JSX.Element {
     // in flight; the commit response will sync the draft when it is authoritative.
     if (proxyEditingRef.current || proxyPendingCommitsRef.current > 0) return
     proxyDraftRef.current = savedProxyConfig
+    lastSubmittedProxyRef.current = savedProxyConfig
     setProxyDraft(savedProxyConfig)
   }, [savedProxyConfig])
+
+  useEffect(() => {
+    const flush = (): void => {
+      if (proxyEditingRef.current) proxyEditingRef.current = false
+      if (!proxyConfigsEqual(proxyDraftRef.current, lastSubmittedProxyRef.current)) {
+        commitProxyRef.current(proxyDraftRef.current)
+      }
+    }
+    window.addEventListener('blur', flush)
+    window.addEventListener('beforeunload', flush)
+    return () => {
+      window.removeEventListener('blur', flush)
+      window.removeEventListener('beforeunload', flush)
+    }
+  }, [])
 
   const topHosts = blockingStats?.topHosts ?? []
   const maxHostCount = topHosts[0]?.count ?? 1

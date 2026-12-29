@@ -59,14 +59,17 @@ export async function applyProxyForProfileSessions(profileId: string): Promise<v
   // is not live and the caller needs to know. Incognito partitions are best
   // effort because a closing window must not block acknowledging the change.
   await applyProxyConfig(primary, config)
-  const results = await Promise.allSettled(
-    incognitoSessions.map((ses) => applyProxyConfig(ses, config))
+  await Promise.all(
+    incognitoSessions.map(async (ses) => {
+      try {
+        await applyProxyConfig(ses, config)
+      } catch (error) {
+        const stillLive = sessionsForProfile(profileId).includes(ses)
+        if (stillLive) throw error
+        console.error('[proxy] failed to apply profile policy to a closed incognito session', error)
+      }
+    })
   )
-  for (const result of results) {
-    if (result.status === 'rejected') {
-      console.error('[proxy] failed to apply profile policy to an incognito session', result.reason)
-    }
-  }
 }
 
 export function applySpellcheckForProfileSessions(profileId: string): void {
