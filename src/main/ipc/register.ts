@@ -603,13 +603,34 @@ export function registerIpcHandlers(context: IpcContext): void {
 
   /* ---- tabs ------------------------------------------------------------ */
 
+  function parseNewTabRequest(raw: unknown): NewTabRequest {
+    if (raw === undefined || raw === null) return {}
+    if (typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new Error('Invalid new tab request')
+    }
+    const input = raw as Record<string, unknown>
+    if (input.url !== undefined && typeof input.url !== 'string') {
+      throw new Error('Invalid new tab URL')
+    }
+    if (input.active !== undefined && typeof input.active !== 'boolean') {
+      throw new Error('Invalid new tab active flag')
+    }
+    if (
+      input.index !== undefined &&
+      (typeof input.index !== 'number' || !Number.isInteger(input.index) || input.index < 0)
+    ) {
+      throw new Error('Invalid new tab index')
+    }
+    return input as NewTabRequest
+  }
+
   ipcMain.handle(
     IpcChannels.TabsGetState,
     (event) => context.getWindow(event as any)?.tabs.snapshot() ?? null
   )
 
-  ipcMain.handle(IpcChannels.TabsCreate, (event, request: NewTabRequest) =>
-    context.getWindow(event as any)?.tabs.create(request)
+  ipcMain.handle(IpcChannels.TabsCreate, (event, request: unknown) =>
+    context.getWindow(event as any)?.tabs.create(parseNewTabRequest(request))
   )
 
   ipcMain.handle(IpcChannels.TabsClose, (event, id: string) =>
@@ -620,9 +641,12 @@ export function registerIpcHandlers(context: IpcContext): void {
     context.getWindow(event as any)?.tabs.activate(id)
   )
 
-  ipcMain.handle(IpcChannels.TabsReorder, (event, ids: string[]) =>
+  ipcMain.handle(IpcChannels.TabsReorder, (event, ids: unknown) => {
+    if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) {
+      throw new Error('Invalid tab order')
+    }
     context.getWindow(event as any)?.tabs.reorder(ids)
-  )
+  })
 
   ipcMain.handle(IpcChannels.TabsPinToggle, (event, id: string) =>
     context.getWindow(event as any)?.tabs.pinToggle(id)
@@ -671,9 +695,10 @@ export function registerIpcHandlers(context: IpcContext): void {
     context.getWindow(event as any)?.tabs.reload(id)
   )
   ipcMain.handle(IpcChannels.NavStop, (event) => context.getWindow(event as any)?.tabs.stop())
-  ipcMain.handle(IpcChannels.NavGo, (event, url: string) =>
+  ipcMain.handle(IpcChannels.NavGo, (event, url: unknown) => {
+    if (typeof url !== 'string') throw new Error('Invalid URL')
     context.getWindow(event as any)?.tabs.navigate(url)
-  )
+  })
   ipcMain.handle(IpcChannels.NavForceReload, (event) =>
     context.getWindow(event as any)?.tabs.reloadIgnoringCache()
   )
