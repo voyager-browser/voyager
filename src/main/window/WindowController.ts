@@ -134,7 +134,9 @@ export class WindowController {
 
     // Cancel the post-show layout refresh as soon as teardown starts; the
     // timer must not re-enter the window while it is closing.
-    this.window.on('close', () => this.cancelLayoutSettle())
+    this.window.on('close', () => {
+      this.cancelLayoutSettle()
+    })
     this.window.on('closed', () => {
       this.disposed = true
       this.cancelLayoutSettle()
@@ -175,11 +177,7 @@ export class WindowController {
   /** Search engine that applies to new tabs in this window. */
   get searchEngine(): SearchEngineId {
     if (this.incognito) return DEFAULT_SEARCH_ENGINE
-    const stored = getSettings<SearchEngineId>(
-      this.profileId,
-      'searchEngine',
-      DEFAULT_SEARCH_ENGINE
-    )
+    const stored = getSettings(this.profileId, 'searchEngine', DEFAULT_SEARCH_ENGINE)
     return isSearchEngineId(stored) ? stored : DEFAULT_SEARCH_ENGINE
   }
 
@@ -409,8 +407,9 @@ export class WindowController {
     this.layoutSettleTimer = null
     if (this.disposed || this.window.isDestroyed() || attempts >= 10) return
     this.handleWindowShapeChange()
-    if (this.disposed || this.window.isDestroyed()) return
-    this.layoutSettleTimer = setTimeout(() => this.settleLayout(attempts + 1), 50)
+    this.layoutSettleTimer = setTimeout(() => {
+      this.settleLayout(attempts + 1)
+    }, 50)
   }
 
   /** Stop any pending post-show layout refresh. */
@@ -479,7 +478,10 @@ export class WindowController {
       title: tab.title,
       pinned: tab.pinned
     }))
-    const activeIndex = Math.max(0, state.tabs.findIndex((tab) => tab.id === state.activeTabId))
+    const activeIndex = Math.max(
+      0,
+      state.tabs.findIndex((tab) => tab.id === state.activeTabId)
+    )
     const windows = readSessionWindows(sessionStore.snapshot)
     const nextRecord: SessionWindowRecord = {
       id: this.windowSessionId,
@@ -496,13 +498,20 @@ export class WindowController {
   private removePersistedSession(): void {
     if (this.incognito) return
     if (isAppQuitting()) return
+    const sessionStore = storesFor(this.profileId).session
+    if (getSettings(this.profileId, 'restoreSession', false) !== true) {
+      // Snapshots are stale while restoration is disabled; clear them so
+      // toggling the preference back on cannot resurrect closed windows.
+      if (readSessionWindows(sessionStore.snapshot).length > 0) {
+        writeSessionWindows(sessionStore, [])
+      }
+      return
+    }
     // On non-macOS, closing the last window exits the app; keep its snapshot so
     // session restore can bring it back on the next launch.
     const otherWindows = allWindows().filter((window) => window !== this)
     if (process.platform !== 'darwin' && otherWindows.length === 0) return
-    if (getSettings(this.profileId, 'restoreSession', false) !== true) return
 
-    const sessionStore = storesFor(this.profileId).session
     const windows = readSessionWindows(sessionStore.snapshot)
     const next = windows.filter((window) => window.id !== this.windowSessionId)
     if (next.length === windows.length) return

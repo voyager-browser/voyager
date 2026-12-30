@@ -139,7 +139,7 @@ app.whenReady().then(async (): Promise<void> => {
   const hasStartupProfileWindow = windowsToRestore.some(
     (entry) => entry.profileId === startupProfileId
   )
-  if (windowsToRestore.length === 0 || (startupUrls.length > 0 && !hasStartupProfileWindow)) {
+  if (!hasStartupProfileWindow) {
     windowsToRestore.unshift({ profileId: startupProfileId, snapshot: null })
   }
 
@@ -158,7 +158,8 @@ app.whenReady().then(async (): Promise<void> => {
     registerWindow(window)
     window.onDestroyed(() => {
       if (controller === window && controller.window.isDestroyed()) {
-        controller = restoredControllers.find((candidate) => !candidate.window.isDestroyed()) ?? null
+        controller =
+          restoredControllers.find((candidate) => !candidate.window.isDestroyed()) ?? null
       }
     })
     restoredControllers.push(window)
@@ -173,6 +174,9 @@ app.whenReady().then(async (): Promise<void> => {
   for (const window of restoredControllers.slice(1)) {
     if (!window.window.isDestroyed()) await window.show()
   }
+  // Showing later windows focuses them; return focus to the window that
+  // received the startup URL so command-line links stay in view.
+  if (!firstWindow.window.isDestroyed()) firstWindow.window.focus()
   // Extra command-line URLs open as tabs in the primary window.
   for (const url of startupUrls.slice(1)) {
     const target = primaryWindow()

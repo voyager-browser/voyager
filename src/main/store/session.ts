@@ -1,3 +1,5 @@
+import type { Store } from './Store'
+
 /** A single restored tab. */
 export interface SessionTabRecord {
   url: string
@@ -76,7 +78,7 @@ export function readSessionWindows(snapshot: SessionShape): SessionWindowRecord[
 
 /** Persist only the normalized multi-window shape. */
 export function writeSessionWindows(
-  store: { set: <K extends keyof SessionShape>(key: K, value: SessionShape[K]) => void },
+  store: Pick<Store<SessionShape>, 'set'>,
   windows: SessionWindowRecord[]
 ): void {
   store.set('windows', windows)

@@ -70,12 +70,8 @@ export function dropProfileStores(profileId: string): void {
   bundles.delete(profileId)
 }
 
-export function getSettings<T = unknown>(
-  profileId: string,
-  key?: string,
-  defaultValue?: T
-): T | unknown {
-  if (key === undefined) return defaultValue ?? ({} as unknown)
+export function getSettings(profileId: string, key?: string, defaultValue?: unknown): unknown {
+  if (key === undefined) return defaultValue ?? {}
   const value = storesFor(profileId).settings.get(key as keyof SettingsShape)
   return value === undefined ? defaultValue : value
 }

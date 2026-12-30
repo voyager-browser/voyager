@@ -28,7 +28,7 @@ import type {
   UserPreferences,
   WindowState
 } from '../../shared/types'
-import { DEFAULT_SEARCH_ENGINE, isSearchEngineId, type SearchEngineId } from '../../shared/search'
+import { DEFAULT_SEARCH_ENGINE, isSearchEngineId } from '../../shared/search'
 import {
   addBookmark,
   addFolder,
@@ -124,6 +124,7 @@ import { DEFAULT_PROXY_CONFIG } from '../../shared/proxy'
 import { DEFAULT_NEW_TAB_URL } from '../../shared/constants'
 import { createWindow } from '../window/createWindow'
 import { getSettings, getThemeMode, setSettings, setThemeMode, storesFor } from '../store'
+import { writeSessionWindows } from '../store/session'
 import {
   clearFormHistory,
   currentAutofillState,
@@ -196,7 +197,7 @@ function userPreferences(profileId: string): UserPreferences {
       (getSettings(profileId, 'clearSitePermissions', true) as boolean) !== false,
     openDownloadsWhenDone: getSettings(profileId, 'openDownloadsWhenDone', false) === true,
     searchEngine: (() => {
-      const stored = getSettings<SearchEngineId>(profileId, 'searchEngine', DEFAULT_SEARCH_ENGINE)
+      const stored = getSettings(profileId, 'searchEngine', DEFAULT_SEARCH_ENGINE)
       return isSearchEngineId(stored) ? stored : DEFAULT_SEARCH_ENGINE
     })(),
     restoreSession: getSettings(profileId, 'restoreSession', false) === true,
@@ -386,6 +387,13 @@ export function registerIpcHandlers(context: IpcContext): void {
       }
       const applyProxy = async (): Promise<void> => {
         await applyProxyForProfile(sessionForProfile(profileId), profileId)
+      }
+      if (key === 'restoreSession' && value !== true) {
+        setSettings(profileId, key, value)
+        // Drop saved windows immediately so disabling restore cannot leave
+        // stale snapshots that reappear when the preference is re-enabled.
+        writeSessionWindows(storesFor(profileId).session, [])
+        return respond()
       }
       if (key === 'searchEngine') {
         if (!isSearchEngineId(value)) {
