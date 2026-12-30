@@ -36,7 +36,9 @@ export function SplitViewPicker(): React.JSX.Element | null {
     }
     // Capture so Escape closes the picker even when focus is outside the dialog.
     window.addEventListener('keydown', onKeyDown, true)
-    return () => window.removeEventListener('keydown', onKeyDown, true)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+    }
   }, [request])
 
   if (!request) return null

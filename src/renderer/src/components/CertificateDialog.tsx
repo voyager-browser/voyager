@@ -61,7 +61,9 @@ export function CertificateDialog({ url, onClose }: CertificateDialogProps): Rea
     }
     // Capture so the global chrome shortcut does not also treat Escape as stop.
     window.addEventListener('keydown', handleKey, true)
-    return () => window.removeEventListener('keydown', handleKey, true)
+    return () => {
+      window.removeEventListener('keydown', handleKey, true)
+    }
   }, [onClose])
 
   const runExport = async (format: CertificateExportFormat): Promise<void> => {
