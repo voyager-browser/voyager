@@ -26,7 +26,7 @@ final request.
 <!-- Example response: "Yes, Firefox" -->
 
 ## Describe your feature in your own words.
-<-- Example response: "I would like a vertical tab feature." -->
+<!-- Example response: "I would like a vertical tab feature." -->
 
 ## Is this related to another issue? If so, please describe that issue and/or link the issue with a # sign.
 <!-- Example response: "No, it isn't." -->
