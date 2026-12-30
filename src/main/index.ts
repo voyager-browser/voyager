@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { app, protocol } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { registerIpcHandlers } from './ipc/register'
@@ -95,6 +97,16 @@ app.on('will-quit', () => {
   flushAllStores()
 })
 
+/**
+ * NSIS installs place an uninstaller beside the executable; MSI installs do
+ * not. electron-updater delivers NSIS updates, so an MSI-managed install must
+ * not apply them (that would leave a second, unmanaged installation).
+ */
+function isMsiManagedInstall(): boolean {
+  if (process.platform !== 'win32' || !app.isPackaged) return false
+  return !existsSync(join(dirname(app.getPath('exe')), 'Uninstall Voyager.exe'))
+}
+
 import { createAppMenu } from './menu/menu'
 
 app.whenReady().then(async (): Promise<void> => {
@@ -112,18 +124,24 @@ app.whenReady().then(async (): Promise<void> => {
   })
   registerWindow(controller)
   createAppMenu()
-  autoUpdater.checkForUpdatesAndNotify().then(
-    (result) => {
-      console.log(
-        result?.updateInfo.version
-          ? `Auto-update check found version ${result.updateInfo.version}`
-          : 'Auto-update check completed'
-      )
-    },
-    (error: unknown) => {
-      console.error('Auto-update check failed:', error)
-    }
-  )
+  if (isMsiManagedInstall()) {
+    console.log(
+      'Auto-update skipped for MSI-managed install; uninstall it and install the NSIS build to migrate.'
+    )
+  } else {
+    autoUpdater.checkForUpdatesAndNotify().then(
+      (result) => {
+        console.log(
+          result?.updateInfo.version
+            ? `Auto-update check found version ${result.updateInfo.version}`
+            : 'Auto-update check completed'
+        )
+      },
+      (error: unknown) => {
+        console.error('Auto-update check failed:', error)
+      }
+    )
+  }
   controller.onDestroyed(() => {
     if (controller?.window.isDestroyed()) controller = null
   })
