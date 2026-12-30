@@ -7,7 +7,7 @@ import {
   type ReactNode
 } from 'react'
 import { cn } from '../../lib/cn'
-import { isEscapeOwnedByModalDialog } from '../../lib/escapeKey'
+import { closeMenuOnEscape } from '../../lib/escapeKey'
 import { useOverlaySignal } from '../../lib/overlay'
 
 export interface ContextMenuItem {
@@ -128,14 +128,11 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps): React.J
   }, [x, y])
 
   useEffect(() => {
-    const close = (): void => onClose()
+    const close = (): void => {
+      onClose()
+    }
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        if (isEscapeOwnedByModalDialog(menuRef.current)) return
-        event.preventDefault()
-        event.stopPropagation()
-        onClose()
-      }
+      closeMenuOnEscape(event, menuRef.current, onClose)
     }
     // Defer installing the dismiss listeners until the gesture that opened
     // the menu has finished propagating; otherwise this same mousedown /

@@ -2,7 +2,7 @@ import { Bookmark, Download, ExternalLink, Plus, QrCode, VenetianMask } from 'lu
 import { useEffect, useRef } from 'react'
 import { useActiveTab, useBrowserStore } from '../state/browserStore'
 import { useUiStore } from '../state/uiStore'
-import { isEscapeOwnedByModalDialog } from '../lib/escapeKey'
+import { closeMenuOnEscape } from '../lib/escapeKey'
 import { useOverlaySignal } from '../lib/overlay'
 import type { MenuAnchor } from '../lib/menuAnchor'
 
@@ -45,12 +45,7 @@ export function MainMenu({ anchor, onClose }: MainMenuProps): React.JSX.Element 
   useEffect(() => {
     if (anchor === null) return
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        if (isEscapeOwnedByModalDialog(menuRef.current)) return
-        event.preventDefault()
-        event.stopPropagation()
-        onClose()
-      }
+      closeMenuOnEscape(event, menuRef.current, onClose)
     }
     // Capture so the global shortcut handler sees the prevented Escape
     // before it dispatches browser.stop for the active page.
