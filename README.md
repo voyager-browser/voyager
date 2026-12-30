@@ -3,10 +3,19 @@
   Voyager
 </h1>
 
+<p align="center">
+  :star: <b>Please star the repository</b> if you found it helpful or like Voyager! :star:
+</p>
+
+---
+
 A modern, pretty web browser built with Electron.
 
 > [!WARNING]
-> This project is mostly vibe-coded and is just an experiment. Most of the code is written by AI and reviewed by a human.
+> Not to be confused with the [Voyager agent](https://voyager.nagi.fun/), [the AmigaOS browser](https://zapek.com/software/voyager/), nor the ["Voyager AI-Swift Browser"](https://voyagerprivatebrowser.com/).
+
+> [!WARNING]
+> This project is mostly vibe-coded and is just in an experimental nature, for now. Most of the code is written by AI and reviewed by a human.
 
 ## Stack
 
