@@ -1,4 +1,12 @@
-import { app, clipboard, ipcMain, nativeTheme, session, type Session, type WebContents } from 'electron'
+import {
+  app,
+  clipboard,
+  ipcMain,
+  nativeTheme,
+  session,
+  type Session,
+  type WebContents
+} from 'electron'
 import { IpcChannels } from '../../shared/ipc-channels'
 import { isPermissionKind, isPermissionRequestChoice } from '../../shared/permissions'
 import {
@@ -858,6 +866,11 @@ export function registerIpcHandlers(context: IpcContext): void {
       if (options.indexedDb === true) storages.push('indexdb')
 
       const profileId = profileFor(_event as any)
+      const sourceWindow = windowForAnyWebContents((_event as any)?.sender)
+      const incognitoPermissionSession =
+        sourceWindow?.isIncognito && sourceWindow.partition
+          ? session.fromPartition(sourceWindow.partition)
+          : null
       const ses = sessionForProfile(profileId)
       if (storages.length > 0) {
         await ses.clearStorageData({ storages })
@@ -866,13 +879,11 @@ export function registerIpcHandlers(context: IpcContext): void {
         await ses.clearCache()
       }
       if (options.sitePermissions === true) {
-        const win = windowForAnyWebContents((_event as any)?.sender)
-        if (win?.isIncognito && win.partition) {
-          const incognitoSes = session.fromPartition(win.partition)
-          if (clearSitePermissionsForSession(incognitoSes)) {
-            win.sendToChrome(
+        if (incognitoPermissionSession) {
+          if (clearSitePermissionsForSession(incognitoPermissionSession)) {
+            sourceWindow?.sendToChrome(
               IpcChannels.PermissionsStateChanged,
-              currentSitePermissionsForSession(incognitoSes)
+              currentSitePermissionsForSession(incognitoPermissionSession)
             )
           }
         } else if (clearSitePermissions(profileId)) {
