@@ -63,7 +63,6 @@ jobs:
           APPLE_TEAM_ID: ${{ matrix.platform == 'mac' && secrets.APPLE_TEAM_ID || '' }}
 
       - name: Remove builder debug log
-        shell: bash
         run: |
           # builder-debug.yml is a build log, not a release asset. Keep
           # latest*.yml updater manifests for electron-updater on all platforms.
