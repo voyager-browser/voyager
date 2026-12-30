@@ -130,7 +130,7 @@ function acToken(el: TextControl): string {
 function fieldKey(el: TextControl): string {
   const ac = acToken(el)
   if (ac) return ac
-  return (el.name || el.id || el.getAttribute('aria-label')) ?? 'field'
+  return (el.name || el.id || el.getAttribute('aria-label')) || 'field'
 }
 
 function shouldSaveHistory(el: TextControl): boolean {
