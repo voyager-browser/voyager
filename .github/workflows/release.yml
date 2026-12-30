@@ -62,12 +62,12 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ matrix.platform == 'mac' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
           APPLE_TEAM_ID: ${{ matrix.platform == 'mac' && secrets.APPLE_TEAM_ID || '' }}
 
-      - name: Remove non-release metadata
+      - name: Remove builder debug log
         shell: bash
         run: |
-          # builder-debug.yml is a build log, and latest-linux.yml is not a
-          # release artifact; keep only the updater metadata we publish.
-          rm -f dist/builder-debug.yml dist/latest-linux.yml
+          # builder-debug.yml is a build log, not a release asset. Keep
+          # latest*.yml updater manifests for electron-updater on all platforms.
+          rm -f dist/builder-debug.yml
 
       - name: Upload installers and updater metadata
         uses: actions/upload-artifact@v7
