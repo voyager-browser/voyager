@@ -1250,7 +1250,9 @@ export function registerIpcHandlers(context: IpcContext): void {
     } catch (error) {
       // Keep TabManager state in sync with any tabs that already unloaded
       // before the deletion was vetoed or failed.
-      for (const controller of allWindows()) controller.tabs.pruneDestroyed()
+      for (const controller of allWindows()) {
+        if (!controller.window?.isDestroyed()) controller.tabs.pruneDestroyed()
+      }
       throw error
     } finally {
       endProfileDeletion(id)

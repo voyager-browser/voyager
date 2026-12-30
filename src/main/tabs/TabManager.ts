@@ -70,7 +70,7 @@ export class TabManager {
     if (this.window.window.isDestroyed()) return
     const dead = this.order.filter((id) => {
       const entry = this.entries.get(id)
-      return !entry || entry.view.webContents.isDestroyed()
+      return !entry || !entry.view?.webContents || entry.view.webContents.isDestroyed()
     })
     if (dead.length === 0) return
     for (const id of dead) {

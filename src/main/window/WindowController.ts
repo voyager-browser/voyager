@@ -374,7 +374,9 @@ export class WindowController {
    * native window is closed.
    */
   async confirmTabsCanClose(): Promise<boolean> {
-    const contents = this.tabs.allWebContents().filter((wc) => !wc.isDestroyed())
+    const contents = this.tabs
+      .allWebContents()
+      .filter((wc): wc is WebContents => Boolean(wc) && !wc.isDestroyed())
     const results = await Promise.all(
       contents.map(
         (wc) =>
@@ -449,7 +451,9 @@ export class WindowController {
 
   /** Close remaining owned webContents and wait for them to stop. */
   async destroyOwnedWebContents(): Promise<void> {
-    const contents = [this.chrome.webContents, ...this.tabs.allWebContents()]
+    const contents = [this.chrome?.webContents, ...this.tabs.allWebContents()].filter(
+      (wc): wc is WebContents => Boolean(wc) && typeof wc.isDestroyed === 'function'
+    )
     await Promise.all(
       contents.map(
         (wc) =>
