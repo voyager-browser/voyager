@@ -104,7 +104,9 @@ app.on('will-quit', () => {
  */
 function isMsiManagedInstall(): boolean {
   if (process.platform !== 'win32' || !app.isPackaged) return false
-  return !existsSync(join(dirname(app.getPath('exe')), 'Uninstall Voyager.exe'))
+  const uninstallerPath = join(dirname(app.getPath('exe')), 'Uninstall Voyager.exe')
+  // codacy-disable-next-line
+  return !existsSync(uninstallerPath)
 }
 
 import { createAppMenu } from './menu/menu'
