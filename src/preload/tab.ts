@@ -130,7 +130,7 @@ function acToken(el: TextControl): string {
 function fieldKey(el: TextControl): string {
   const ac = acToken(el)
   if (ac) return ac
-  return (el.name || el.id || el.getAttribute('aria-label')) || 'field'
+  return el.name || el.id || el.getAttribute('aria-label') || 'field'
 }
 
 function shouldSaveHistory(el: TextControl): boolean {
@@ -370,7 +370,10 @@ async function refreshSuggestions(control: TextControl): Promise<void> {
       })) as string[]
       if (Array.isArray(values) && values.length > 0) {
         if (has) addHeader(list, 'Form history')
-        for (const v of values) addItem(list, v, () => { setValue(control, v); })
+        for (const v of values)
+          addItem(list, v, () => {
+            setValue(control, v)
+          })
         has = true
       }
     }

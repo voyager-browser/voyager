@@ -116,11 +116,18 @@ export function BookmarksManager({
     const folder = folders.find((candidate) => candidate.id === id)
     if (!folder) return []
     return [
-      { label: 'Open', onSelect: () => { setSelectedFolder(folder.id); } },
+      {
+        label: 'Open',
+        onSelect: () => {
+          setSelectedFolder(folder.id)
+        }
+      },
       { separator: true },
       {
         label: 'Edit…',
-        onSelect: () => { setDialog({ kind: 'edit-folder', id: folder.id, title: folder.title }); }
+        onSelect: () => {
+          setDialog({ kind: 'edit-folder', id: folder.id, title: folder.title })
+        }
       },
       { separator: true },
       { label: 'Cut', onSelect: () => cut('folder', folder.id) },
@@ -165,7 +172,9 @@ export function BookmarksManager({
         <button
           key={folder.id}
           type="button"
-          onClick={() => { setSelectedFolder(folder.id); }}
+          onClick={() => {
+            setSelectedFolder(folder.id)
+          }}
           onContextMenu={(event) => {
             event.preventDefault()
             setMenu({ x: event.clientX, y: event.clientY, kind: 'folder', id: folder.id })
@@ -196,7 +205,9 @@ export function BookmarksManager({
     >
       <div
         className="flex h-[min(680px,86vh)] w-[min(980px,94vw)] overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
-        onMouseDown={(event) => { event.stopPropagation(); }}
+        onMouseDown={(event) => {
+          event.stopPropagation()
+        }}
       >
         <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-bg/50">
           <div className="flex items-center justify-between border-b border-border px-3 py-3">
@@ -204,7 +215,9 @@ export function BookmarksManager({
             <IconButton
               label="New folder"
               className="h-6 w-6"
-              onClick={() => { setDialog({ kind: 'add-folder', parentId: selectedFolder }); }}
+              onClick={() => {
+                setDialog({ kind: 'add-folder', parentId: selectedFolder })
+              }}
             >
               <FolderPlus className="h-4 w-4" />
             </IconButton>
@@ -212,7 +225,9 @@ export function BookmarksManager({
           <div className="flex-1 overflow-y-auto p-2">
             <button
               type="button"
-              onClick={() => { setSelectedFolder(null); }}
+              onClick={() => {
+                setSelectedFolder(null)
+              }}
               onContextMenu={(event) => {
                 event.preventDefault()
                 setMenu({ x: event.clientX, y: event.clientY, kind: 'root' })
@@ -387,12 +402,16 @@ export function BookmarksManager({
                 : [
                     {
                       label: 'Add Folder…',
-                      onSelect: () => { setDialog({ kind: 'add-folder', parentId: selectedFolder }); }
+                      onSelect: () => {
+                        setDialog({ kind: 'add-folder', parentId: selectedFolder })
+                      }
                     },
                     { label: 'Paste', disabled: clipboard === null, onSelect: () => paste(null) }
                   ]
           }
-          onClose={() => { setMenu(null); }}
+          onClose={() => {
+            setMenu(null)
+          }}
         />
       )}
 
@@ -400,7 +419,9 @@ export function BookmarksManager({
         <BookmarkDialog
           title="Add Folder"
           submitLabel="Add Folder"
-          onClose={() => { setDialog(null); }}
+          onClose={() => {
+            setDialog(null)
+          }}
           onSubmit={async (title) => {
             const state = await window.voyager.bookmarks.addFolder({
               title,

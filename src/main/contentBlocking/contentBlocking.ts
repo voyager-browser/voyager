@@ -13,7 +13,7 @@ import type {
   ContentBlockingStats,
   CustomFilterFile
 } from '../../shared/types'
-import { getSettings, profileDataDir, setSettings } from '../store'
+import { getBooleanSetting, getSettings, profileDataDir, setSettings } from '../store'
 import { readJsonFile, writeJsonFile } from '../store/jsonFile'
 
 /**
@@ -632,7 +632,7 @@ export function contentBlockingStats(
   const exceptions = contentBlockingExceptions(profileId)
   const site = scopedPage?.site ?? null
   return {
-    enabled: getSettings(profileId, 'contentBlocking', false) as boolean,
+    enabled: getBooleanSetting(profileId, 'contentBlocking', false),
     sessionBlocked: snapshot.blocked,
     topHosts: topHosts(snapshot.hosts),
     pageBlocked: scopedPage?.blocked ?? 0,
@@ -680,7 +680,7 @@ export function attachContentBlocking(
 
   // Chrome match-pattern scheme wildcard covers exactly http and https.
   ses.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, callback) => {
-    if (getSettings(profileId, 'contentBlocking', false) !== true) {
+    if (!getBooleanSetting(profileId, 'contentBlocking', false)) {
       callback({ cancel: false })
       return
     }

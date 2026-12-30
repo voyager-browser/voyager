@@ -123,7 +123,14 @@ import { runTopSitesPreload } from '../preload/preloadTopSites'
 import { DEFAULT_PROXY_CONFIG } from '../../shared/proxy'
 import { DEFAULT_NEW_TAB_URL } from '../../shared/constants'
 import { createWindow } from '../window/createWindow'
-import { getSettings, getThemeMode, setSettings, setThemeMode, storesFor } from '../store'
+import {
+  getBooleanSetting,
+  getSettings,
+  getThemeMode,
+  setSettings,
+  setThemeMode,
+  storesFor
+} from '../store'
 import {
   clearFormHistory,
   currentAutofillState,
@@ -185,23 +192,22 @@ function applyThemeMode(mode: ThemeMode): ThemeState {
 
 function userPreferences(profileId: string): UserPreferences {
   return {
-    clearHistory: getSettings(profileId, 'clearHistory', true) as boolean,
-    clearDownloads: getSettings(profileId, 'clearDownloads', true) as boolean,
-    clearBookmarks: getSettings(profileId, 'clearBookmarks', false) === true,
-    clearCookies: getSettings(profileId, 'clearCookies', true) as boolean,
-    clearLocalStorage: getSettings(profileId, 'clearLocalStorage', true) as boolean,
-    clearIndexedDb: getSettings(profileId, 'clearIndexedDb', true) as boolean,
-    clearCache: getSettings(profileId, 'clearCache', true) as boolean,
-    clearSitePermissions:
-      getSettings(profileId, 'clearSitePermissions', true) as boolean,
-    openDownloadsWhenDone: getSettings(profileId, 'openDownloadsWhenDone', false) === true,
+    clearHistory: getBooleanSetting(profileId, 'clearHistory', true),
+    clearDownloads: getBooleanSetting(profileId, 'clearDownloads', true),
+    clearBookmarks: getBooleanSetting(profileId, 'clearBookmarks', false),
+    clearCookies: getBooleanSetting(profileId, 'clearCookies', true),
+    clearLocalStorage: getBooleanSetting(profileId, 'clearLocalStorage', true),
+    clearIndexedDb: getBooleanSetting(profileId, 'clearIndexedDb', true),
+    clearCache: getBooleanSetting(profileId, 'clearCache', true),
+    clearSitePermissions: getBooleanSetting(profileId, 'clearSitePermissions', true),
+    openDownloadsWhenDone: getBooleanSetting(profileId, 'openDownloadsWhenDone', false),
     searchEngine: (() => {
       const stored = getSettings<SearchEngineId>(profileId, 'searchEngine', DEFAULT_SEARCH_ENGINE)
       return isSearchEngineId(stored) ? stored : DEFAULT_SEARCH_ENGINE
     })(),
-    restoreSession: getSettings(profileId, 'restoreSession', false) === true,
-    verticalTabs: getSettings(profileId, 'verticalTabs', false) === true,
-    contentBlocking: getSettings(profileId, 'contentBlocking', false) as boolean,
+    restoreSession: getBooleanSetting(profileId, 'restoreSession', false),
+    verticalTabs: getBooleanSetting(profileId, 'verticalTabs', false),
+    contentBlocking: getBooleanSetting(profileId, 'contentBlocking', false),
     builtinFilterList: builtinFilterListEnabled(profileId),
     filterLists: enabledFilterLists(profileId),
     customFilterLists: enabledCustomFilterLists(profileId),
@@ -221,22 +227,22 @@ function userPreferences(profileId: string): UserPreferences {
     proxyBypassRules: normalizeProxyBypassRules(
       getSettings(profileId, 'proxyBypassRules', DEFAULT_PROXY_CONFIG.bypassRules)
     ),
-    spellcheck: getSettings(profileId, 'spellcheck', true) !== false,
-    showHomeButton: getSettings(profileId, 'showHomeButton', false) === true,
+    spellcheck: getBooleanSetting(profileId, 'spellcheck', true),
+    showHomeButton: getBooleanSetting(profileId, 'showHomeButton', false),
     homeUrl:
       typeof getSettings(profileId, 'homeUrl', DEFAULT_NEW_TAB_URL) === 'string'
         ? (getSettings(profileId, 'homeUrl', DEFAULT_NEW_TAB_URL) as string)
         : DEFAULT_NEW_TAB_URL,
-    memorySaver: getSettings(profileId, 'memorySaver', false) === true,
-    developerMode: getSettings(profileId, 'developerMode', false) === true,
+    memorySaver: getBooleanSetting(profileId, 'memorySaver', false),
+    developerMode: getBooleanSetting(profileId, 'developerMode', false),
     userAgent:
       typeof getSettings(profileId, 'userAgent', '') === 'string'
         ? (getSettings(profileId, 'userAgent', '') as string)
         : '',
-    preloadTopSites: getSettings(profileId, 'preloadTopSites', false) === true,
-    autofillProfiles: getSettings(profileId, 'autofillProfiles', true) !== false,
-    autofillPayments: getSettings(profileId, 'autofillPayments', true) !== false,
-    saveFormHistory: getSettings(profileId, 'saveFormHistory', true) !== false
+    preloadTopSites: getBooleanSetting(profileId, 'preloadTopSites', false),
+    autofillProfiles: getBooleanSetting(profileId, 'autofillProfiles', true),
+    autofillPayments: getBooleanSetting(profileId, 'autofillPayments', true),
+    saveFormHistory: getBooleanSetting(profileId, 'saveFormHistory', true)
   }
 }
 
@@ -285,8 +291,9 @@ export function registerIpcHandlers(context: IpcContext): void {
     return state
   }
 
-  const sendToProfile = (profileId: string, channel: string, payload?: unknown): void =>
-    { broadcastToProfile(profileId, channel, payload); }
+  const sendToProfile = (profileId: string, channel: string, payload?: unknown): void => {
+    broadcastToProfile(profileId, channel, payload)
+  }
 
   // Background list refreshes publish updated preferences so a rejected
   // custom URL is visible in Settings without another user action.
@@ -299,7 +306,9 @@ export function registerIpcHandlers(context: IpcContext): void {
     if (!window) return null
     return {
       tabId: webContents ? window.tabIdForWebContents(webContents) : null,
-      send: (channel, payload) => { window.sendToChrome(channel, payload); }
+      send: (channel, payload) => {
+        window.sendToChrome(channel, payload)
+      }
     }
   })
 
@@ -328,7 +337,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   ipcMain.handle(IpcChannels.DefaultBrowserSet, (event) => (void event, setDefaultBrowser()))
 
   ipcMain.handle(IpcChannels.SettingsOpen, (event, target?: SettingsTarget) => {
-    openSettingsWindow(target, profileFor(event as any));
+    openSettingsWindow(target, profileFor(event as any))
   })
 
   ipcMain.handle(IpcChannels.SettingsGet, (event) => userPreferences(profileFor(event)))
@@ -658,16 +667,12 @@ export function registerIpcHandlers(context: IpcContext): void {
     context.getWindow(event)?.tabs.openSplit(firstId, secondId)
   )
 
-  ipcMain.handle(IpcChannels.TabsCloseSplit, (event) =>
-    context.getWindow(event)?.tabs.closeSplit()
-  )
+  ipcMain.handle(IpcChannels.TabsCloseSplit, (event) => context.getWindow(event)?.tabs.closeSplit())
 
   /* ---- navigation ------------------------------------------------------ */
 
   ipcMain.handle(IpcChannels.NavBack, (event) => context.getWindow(event)?.tabs.goBack())
-  ipcMain.handle(IpcChannels.NavForward, (event) =>
-    context.getWindow(event)?.tabs.goForward()
-  )
+  ipcMain.handle(IpcChannels.NavForward, (event) => context.getWindow(event)?.tabs.goForward())
   ipcMain.handle(IpcChannels.NavReload, (event, id?: string) =>
     context.getWindow(event)?.tabs.reload(id)
   )
@@ -686,9 +691,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   )
   ipcMain.handle(IpcChannels.NavZoomIn, (event) => context.getWindow(event)?.tabs.zoomIn())
   ipcMain.handle(IpcChannels.NavZoomOut, (event) => context.getWindow(event)?.tabs.zoomOut())
-  ipcMain.handle(IpcChannels.NavZoomReset, (event) =>
-    context.getWindow(event)?.tabs.zoomReset()
-  )
+  ipcMain.handle(IpcChannels.NavZoomReset, (event) => context.getWindow(event)?.tabs.zoomReset())
   ipcMain.handle(IpcChannels.NavPrint, (event) => context.getWindow(event)?.tabs.print())
   ipcMain.handle(IpcChannels.NavPrintToPdf, async (event) => {
     const buf = await context.getWindow(event)?.tabs.printToPdf()
@@ -706,17 +709,17 @@ export function registerIpcHandlers(context: IpcContext): void {
 
   const broadcastBookmarks =
     (profileId: string) =>
-    (state: BookmarksState, stateProfileId?: string): void =>
-      { sendToProfile(stateProfileId ?? profileId, IpcChannels.BookmarksStateChanged, state); }
+    (state: BookmarksState, stateProfileId?: string): void => {
+      sendToProfile(stateProfileId ?? profileId, IpcChannels.BookmarksStateChanged, state)
+    }
 
   // The internal clipboard is app-wide: every profile's chrome needs to know
   // when a node was copied elsewhere so Paste can be enabled immediately.
-  const broadcastBookmarkClipboard = (): void =>
-    { broadcastToAll(IpcChannels.BookmarksClipboardChanged, currentBookmarkClipboard()); }
+  const broadcastBookmarkClipboard = (): void => {
+    broadcastToAll(IpcChannels.BookmarksClipboardChanged, currentBookmarkClipboard())
+  }
 
-  ipcMain.handle(IpcChannels.BookmarksGetState, (event) =>
-    currentBookmarksState(profileFor(event))
-  )
+  ipcMain.handle(IpcChannels.BookmarksGetState, (event) => currentBookmarksState(profileFor(event)))
 
   ipcMain.handle(IpcChannels.BookmarksAdd, (event, input: NewBookmarkInput) => {
     const profileId = profileFor(event as any)
