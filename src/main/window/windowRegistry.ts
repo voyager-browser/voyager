@@ -3,6 +3,7 @@ import type { WindowController } from './WindowController'
 
 const controllers = new Set<WindowController>()
 const activeWindowListeners = new Set<() => void>()
+const deletingProfiles = new Set<string>()
 let active: WindowController | null = null
 
 /**
@@ -47,6 +48,19 @@ export function activeWindow(): WindowController | null {
 
 export function allWindows(): WindowController[] {
   return [...controllers]
+}
+
+/** Prevent new windows from opening for a profile while it is being deleted. */
+export function beginProfileDeletion(profileId: string): void {
+  deletingProfiles.add(profileId)
+}
+
+export function endProfileDeletion(profileId: string): void {
+  deletingProfiles.delete(profileId)
+}
+
+export function isProfileDeleting(profileId: string): boolean {
+  return deletingProfiles.has(profileId)
 }
 
 /**

@@ -62,6 +62,30 @@ export class TabManager {
     return [...this.entries.values()].map((entry) => entry.view.webContents)
   }
 
+  /**
+   * Drop entries whose webContents were closed outside TabManager (for example
+   * when a profile deletion is vetoed after some tabs already unloaded).
+   */
+  pruneDestroyed(): void {
+    if (this.window.window.isDestroyed()) return
+    const dead = this.order.filter((id) => {
+      const entry = this.entries.get(id)
+      return !entry || entry.view.webContents.isDestroyed()
+    })
+    if (dead.length === 0) return
+    for (const id of dead) {
+      const entry = this.entries.get(id)
+      if (entry) this.window.detachTabView(entry.view)
+      this.entries.delete(id)
+    }
+    this.order = this.order.filter((id) => this.entries.has(id))
+    if (this.activeId && !this.entries.has(this.activeId)) {
+      this.activeId = this.order[0] ?? null
+    }
+    if (this.splitId && !this.entries.has(this.splitId)) this.splitId = null
+    this.broadcast()
+  }
+
   /** Return keyboard focus to the active page, e.g. after a prompt closes. */
   focusActivePage(): void {
     this.activeWebContents()?.focus()
@@ -575,7 +599,10 @@ export class TabManager {
         // stayed open. Real navigations are recorded by did-navigate / did-navigate-in-page.
         if (updateHistoryTitle(profileId, entry.url, newTitle)) {
           try {
-            this.window.sendToChrome(IpcChannels.HistoryStateChanged, currentHistoryState(profileId))
+            this.window.sendToChrome(
+              IpcChannels.HistoryStateChanged,
+              currentHistoryState(profileId)
+            )
           } catch {
             // Ignore.
           }

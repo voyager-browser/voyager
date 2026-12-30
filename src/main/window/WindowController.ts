@@ -368,21 +368,110 @@ export class WindowController {
     this.sendToChrome(IpcChannels.UiFocusOmnibox)
   }
 
-  /** Close owned webContents and wait for them to stop. */
+  /**
+   * Ask every tab to unload honoring `beforeunload`. Returns false when a tab
+   * vetoes unload or does not settle, so profile deletion can abort before the
+   * native window is closed.
+   */
+  async confirmTabsCanClose(): Promise<boolean> {
+    const contents = this.tabs.allWebContents().filter((wc) => !wc.isDestroyed())
+    const results = await Promise.all(
+      contents.map(
+        (wc) =>
+          new Promise<boolean>((resolve) => {
+            let settled = false
+            const finish = (allowed: boolean): void => {
+              if (settled) return
+              settled = true
+              clearTimeout(timer)
+              wc.removeListener('destroyed', onDestroyed)
+              wc.removeListener('will-prevent-unload', onPrevented)
+              resolve(allowed)
+            }
+            const onDestroyed = (): void => {
+              finish(true)
+            }
+            const onPrevented = (): void => {
+              finish(false)
+            }
+            const timer = setTimeout(() => {
+              finish(false)
+            }, 10000)
+            wc.once('destroyed', onDestroyed)
+            wc.once('will-prevent-unload', onPrevented)
+            try {
+              wc.close({ waitForBeforeUnload: true })
+            } catch {
+              finish(false)
+            }
+            if (wc.isDestroyed()) finish(true)
+          })
+      )
+    )
+    return results.every(Boolean)
+  }
+
+  /** Close the native window and resolve once Chromium emits `closed`. */
+  async closeAndWait(): Promise<void> {
+    const win = this.window
+    if (win.isDestroyed()) return
+    await new Promise<void>((resolve, reject) => {
+      let settled = false
+      const finish = (error?: Error): void => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        win.removeListener('closed', onClosed)
+        win.removeListener('close', onClose)
+        if (error) reject(error)
+        else resolve()
+      }
+      const onClosed = (): void => {
+        finish()
+      }
+      const onClose = (closeEvent: { defaultPrevented: boolean }): void => {
+        // Defer so all close listeners have run before inspecting defaultPrevented.
+        setImmediate(() => {
+          if (!settled && closeEvent.defaultPrevented) {
+            finish(new Error('Window refused to close during profile deletion'))
+          }
+        })
+      }
+      const timer = setTimeout(() => {
+        finish(new Error('Window did not close during profile deletion'))
+      }, 10000)
+      win.once('closed', onClosed)
+      win.on('close', onClose)
+      win.close()
+      if (win.isDestroyed()) finish()
+    })
+  }
+
+  /** Close remaining owned webContents and wait for them to stop. */
   async destroyOwnedWebContents(): Promise<void> {
     const contents = [this.chrome.webContents, ...this.tabs.allWebContents()]
     await Promise.all(
       contents.map(
         (wc) =>
           new Promise<void>((resolve) => {
-            if (wc.isDestroyed()) return resolve()
-            wc.once('destroyed', () => resolve())
+            if (wc.isDestroyed()) {
+              resolve()
+              return
+            }
+            let settled = false
+            const finish = (): void => {
+              if (settled) return
+              settled = true
+              wc.removeListener('destroyed', finish)
+              resolve()
+            }
+            wc.once('destroyed', finish)
             try {
               wc.close()
             } catch {
-              // ignore close errors; destroyed event or destroyed state will settle
+              finish()
             }
-            if (wc.isDestroyed()) resolve()
+            if (wc.isDestroyed()) finish()
           })
       )
     )
