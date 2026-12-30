@@ -7,11 +7,20 @@ const trackedSessions = new WeakSet<Session>()
 const activeItems = new Map<string, ElectronDownloadItem>()
 const activeDownloadScopes = new Map<string, { profileId: string; ephemeralKey?: string }>()
 const ephemeralItems = new Map<string, DownloadItem[]>()
+const retiredEphemeralKeys = new Set<string>()
 
 type DownloadScope = {
   profileId: string
   /** In-memory key for incognito downloads. When set, nothing is persisted. */
   ephemeralKey?: string
+}
+
+function sameScope(a: DownloadScope | undefined, b: DownloadScope): boolean {
+  return !!a && a.profileId === b.profileId && a.ephemeralKey === b.ephemeralKey
+}
+
+function isRetiredScope(scope: DownloadScope): boolean {
+  return scope.ephemeralKey ? retiredEphemeralKeys.has(scope.ephemeralKey) : false
 }
 
 function readItems(scope: DownloadScope): DownloadItem[] {
@@ -28,9 +37,21 @@ function writeItems(scope: DownloadScope, items: DownloadItem[]): void {
 }
 
 export function clearEphemeralDownloads(ephemeralKey: string): void {
+  retiredEphemeralKeys.add(ephemeralKey)
   ephemeralItems.delete(ephemeralKey)
   for (const [id, scope] of activeDownloadScopes.entries()) {
-    if (scope.ephemeralKey === ephemeralKey) activeDownloadScopes.delete(id)
+    if (scope.ephemeralKey === ephemeralKey) {
+      const item = activeItems.get(id)
+      if (item) {
+        try {
+          item.cancel()
+        } catch {
+          // Ignore cancellation errors during ephemeral-session cleanup.
+        }
+      }
+      activeItems.delete(id)
+      activeDownloadScopes.delete(id)
+    }
   }
 }
 
@@ -59,7 +80,7 @@ export function clearDownloads(profileId: string, ephemeralKey?: string): void {
 
 export function publishDownloads(
   profileId: string,
-  broadcast: (state: DownloadsState) => void,
+  broadcast: (_state: DownloadsState) => void,
   ephemeralKey?: string
 ): DownloadsState {
   const state = currentDownloadsState(profileId, ephemeralKey)
@@ -106,11 +127,14 @@ export function cancelDownload(id: string): boolean {
 }
 
 export function removeDownload(profileId: string, id: string, ephemeralKey?: string): boolean {
-  const item = activeItems.get(id)
-  if (item) item.cancel()
-  activeItems.delete(id)
-  activeDownloadScopes.delete(id)
   const scope = { profileId, ephemeralKey }
+  const activeScope = activeDownloadScopes.get(id)
+  const item = activeItems.get(id)
+  if (item && sameScope(activeScope, scope)) {
+    item.cancel()
+    activeItems.delete(id)
+    activeDownloadScopes.delete(id)
+  }
   const items = readItems(scope)
   writeItems(
     scope,
@@ -119,11 +143,19 @@ export function removeDownload(profileId: string, id: string, ephemeralKey?: str
   return true
 }
 
-export function downloadUrl(profileId: string, id: string, ephemeralKey?: string): string | undefined {
+export function downloadUrl(
+  profileId: string,
+  id: string,
+  ephemeralKey?: string
+): string | undefined {
   return readItems({ profileId, ephemeralKey }).find((entry) => entry.id === id)?.url
 }
 
-export function downloadPath(profileId: string, id: string, ephemeralKey?: string): string | undefined {
+export function downloadPath(
+  profileId: string,
+  id: string,
+  ephemeralKey?: string
+): string | undefined {
   return readItems({ profileId, ephemeralKey }).find((entry) => entry.id === id)?.path
 }
 
@@ -138,6 +170,27 @@ function openWhenDone(profileId: string, item: ElectronDownloadItem): void {
   if (getSettings(profileId, 'openDownloadsWhenDone', false) !== true) return
   const path = item.getSavePath()
   if (path) void shell.openPath(path)
+}
+
+function snapshotDownload(
+  id: string,
+  item: ElectronDownloadItem,
+  startTime: number,
+  state: DownloadItem['state'],
+  options: { paused: boolean; endTime?: number }
+): DownloadItem {
+  return {
+    id,
+    url: item.getURL(),
+    filename: item.getFilename(),
+    receivedBytes: item.getReceivedBytes(),
+    totalBytes: item.getTotalBytes(),
+    state,
+    paused: options.paused,
+    startTime,
+    endTime: options.endTime,
+    path: item.getSavePath() || undefined
+  }
 }
 
 export function attachDownloadsTracking(
@@ -157,54 +210,42 @@ export function attachDownloadsTracking(
   const scope: DownloadScope = { profileId, ephemeralKey }
 
   session.on('will-download', (_event, item) => {
+    if (isRetiredScope(scope)) return
     const id = randomUUID()
-    const download: DownloadItem = {
-      id,
-      url: item.getURL(),
-      filename: item.getFilename(),
-      receivedBytes: item.getReceivedBytes(),
-      totalBytes: item.getTotalBytes(),
-      state: 'progressing',
-      paused: false,
-      startTime: Date.now()
-    }
+    const startTime = Date.now()
+    const download = snapshotDownload(id, item, startTime, 'progressing', { paused: false })
     activeItems.set(id, item)
     activeDownloadScopes.set(id, scope)
     upsertDownload(scope, download)
     broadcast(currentDownloadsState(profileId, ephemeralKey))
 
     item.on('updated', () => {
-      upsertDownload(scope, {
-        id,
-        url: item.getURL(),
-        filename: item.getFilename(),
-        receivedBytes: item.getReceivedBytes(),
-        totalBytes: item.getTotalBytes(),
-        state: 'progressing',
-        paused: item.isPaused(),
-        startTime: download.startTime,
-        endTime: undefined,
-        path: item.getSavePath() || undefined
-      })
+      if (isRetiredScope(scope)) return
+      upsertDownload(
+        scope,
+        snapshotDownload(id, item, startTime, 'progressing', { paused: item.isPaused() })
+      )
       broadcast(currentDownloadsState(profileId, ephemeralKey))
     })
 
     item.on('done', (_doneEvent, state) => {
+      if (isRetiredScope(scope)) {
+        activeItems.delete(id)
+        activeDownloadScopes.delete(id)
+        return
+      }
       activeItems.delete(id)
       activeDownloadScopes.delete(id)
-      upsertDownload(scope, {
-        id,
-        url: item.getURL(),
-        filename: item.getFilename(),
-        receivedBytes: item.getReceivedBytes(),
-        totalBytes: item.getTotalBytes(),
-        state:
+      upsertDownload(
+        scope,
+        snapshotDownload(
+          id,
+          item,
+          startTime,
           state === 'completed' ? 'completed' : state === 'cancelled' ? 'cancelled' : 'interrupted',
-        paused: false,
-        startTime: download.startTime,
-        endTime: Date.now(),
-        path: item.getSavePath() || undefined
-      })
+          { paused: false, endTime: Date.now() }
+        )
+      )
       broadcast(currentDownloadsState(profileId, ephemeralKey))
       if (state === 'completed') openWhenDone(profileId, item)
     })
