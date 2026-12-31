@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ChevronRight, Folder, FolderPlus, Plus, X } from 'lucide-react'
 import { useOverlaySignal } from '../lib/overlay'
 import { isNewTab } from '../../../shared/url'
+import { readDroppedBookmarkUrl } from '../lib/bookmarkDrop'
 import { useActiveTab, useBrowserStore } from '../state/browserStore'
 import { useBookmarksStore } from '../state/bookmarksStore'
 import { BookmarkDialog } from './BookmarkDialog'
@@ -156,12 +157,7 @@ export function BookmarksManager({
       }
       return
     }
-    const raw =
-      (event.dataTransfer.getData('text/uri-list') ||
-        event.dataTransfer.getData('text/plain') ||
-        (await window.voyager.bookmarks.consumeDragUrl())) ??
-      ''
-    const url = raw.split('\n')[0]?.trim()
+    const url = await readDroppedBookmarkUrl(event.dataTransfer)
     if (url) addBookmark(url, url, null, parentId)
   }
 

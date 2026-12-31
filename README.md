@@ -11,7 +11,7 @@
 
 A modern, pretty web browser built with Electron.
 
-> [!WARNING]
+> [!IMPORTANT]
 > Not to be confused with the [Voyager agent](https://voyager.nagi.fun/), [the AmigaOS browser](https://zapek.com/software/voyager/), nor the ["Voyager AI-Swift Browser"](https://voyagerprivatebrowser.com/).
 
 > [!WARNING]

@@ -337,7 +337,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   ipcMain.handle(IpcChannels.DefaultBrowserSet, (event) => (void event, setDefaultBrowser()))
 
   ipcMain.handle(IpcChannels.SettingsOpen, (event, target?: SettingsTarget) => {
-    openSettingsWindow(target, profileFor(event as any))
+    openSettingsWindow(target, profileFor(event))
   })
 
   ipcMain.handle(IpcChannels.SettingsGet, (event) => userPreferences(profileFor(event)))

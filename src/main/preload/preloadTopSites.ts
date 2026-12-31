@@ -37,7 +37,9 @@ async function resolveHosts(ses: Session, urls: string[]): Promise<void> {
     urls.map(async (url) => {
       try {
         const host = new URL(url).hostname
-        const resolvable = ses as unknown as { resolveHost?: (_hostname: string) => Promise<unknown> }
+        const resolvable = ses as unknown as {
+          resolveHost?: (hostname: string) => Promise<unknown>
+        }
         if (typeof resolvable.resolveHost === 'function') {
           await resolvable.resolveHost(host)
         }
@@ -65,7 +67,11 @@ async function preloadUrl(ses: Session, url: string): Promise<void> {
   try {
     await Promise.race([
       win.loadURL(url),
-      new Promise((_, reject) => setTimeout(() => { reject(new Error('timeout')); }, PRELOAD_TIMEOUT_MS))
+      new Promise((_, reject) =>
+        setTimeout(() => {
+          reject(new Error('timeout'))
+        }, PRELOAD_TIMEOUT_MS)
+      )
     ])
   } catch {
     /* ignore preload failures */

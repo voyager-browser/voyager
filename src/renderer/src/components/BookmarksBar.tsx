@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Folder } from 'lucide-react'
 import { isNewTab } from '../../../shared/url'
+import { readDroppedBookmarkUrl } from '../lib/bookmarkDrop'
 import { useBookmarksStore } from '../state/bookmarksStore'
 import { useActiveTab, useBrowserStore } from '../state/browserStore'
 import { useUiStore } from '../state/uiStore'
@@ -209,12 +210,7 @@ export function BookmarksBar(): React.JSX.Element | null {
       return
     }
 
-    const raw =
-      (event.dataTransfer.getData('text/uri-list') ||
-        event.dataTransfer.getData('text/plain') ||
-        (await window.voyager.bookmarks.consumeDragUrl())) ??
-      ''
-    const url = raw.split('\n')[0]?.trim()
+    const url = await readDroppedBookmarkUrl(event.dataTransfer)
     if (!url) return
     addBookmark(url, url, null, parentId)
   }

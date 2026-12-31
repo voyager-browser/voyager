@@ -60,11 +60,9 @@ export function FindBar({ open, onClose }: FindBarProps): React.JSX.Element | nu
         <button
           type="button"
           onClick={() => {
-            setForward((f) => {
-              const nf = !f
-              if (query) void window.voyager.navigation.findInPage(query, nf)
-              return nf
-            })
+            const next = !forward
+            setForward(next)
+            if (query) void window.voyager.navigation.findInPage(query, next)
           }}
           className="rounded px-1 text-[11px] text-muted hover:bg-hover hover:text-fg"
         >
