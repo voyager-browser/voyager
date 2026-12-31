@@ -1,6 +1,8 @@
 import en from './locales/en.json'
 import es from './locales/es.json'
+import fr from './locales/fr.json'
 import zhCN from './locales/zh-CN.json'
+import zhTW from './locales/zh-TW.json'
 import {
   DEFAULT_LANGUAGE_SETTING,
   DEFAULT_LOCALE,
@@ -28,7 +30,9 @@ export type { LanguageSetting, Locale, TranslationDictionary }
 const dictionaries: Record<Locale, TranslationDictionary> = {
   en,
   es,
-  'zh-CN': zhCN
+  fr,
+  'zh-CN': zhCN,
+  'zh-TW': zhTW
 }
 
 type LocaleListener = () => void

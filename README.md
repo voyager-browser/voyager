@@ -40,7 +40,7 @@ Voyager uses [Crowdin](https://crowdin.com/) for community translations. Source 
 
 [![Crowdin languages](https://badges.crowdin.net/voyager-browser/languages.svg)](https://crowdin.com/project/voyager-browser)
 
-Current source locales in this repository: English (`en`), Spanish (`es`), and Simplified Chinese (`zh-CN`). More languages can be added later by creating the locale in Crowdin and adding the locale file/mapping in this repository.
+Current source locales in this repository: English (`en`), Spanish (`es`), French (`fr`), Simplified Chinese (`zh-CN`), and Traditional Chinese (`zh-TW`). More languages can be added later by creating the locale in Crowdin and adding the locale file/mapping in this repository.
 
 ## Performance
 

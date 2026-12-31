@@ -90,7 +90,7 @@ We do tend to have a lot more frontend code, therefore why we have ~5 packages s
 Voyager's UI strings are localized through Crowdin.
 
 - Source strings live in `src/shared/i18n/locales/en.json`.
-- Translation files live in `src/shared/i18n/locales/<locale>.json` (for example `es.json`, `zh-CN.json`).
+- Translation files live in `src/shared/i18n/locales/<locale>.json` (for example `es.json`, `fr.json`, `zh-CN.json`, `zh-TW.json`).
 - Crowdin config is in `crowdin.yml`; the source language is English (`en`).
 - When adding a new user-visible string, add a key to `en.json` and use the i18n helper (`t('key')`) instead of hardcoding text. Keep keys stable and descriptive.
 - To add a new language later: add the locale in Crowdin, add the locale to `src/shared/i18n/types.ts` (`SUPPORTED_LOCALES` + label), add a `src/shared/i18n/locales/<locale>.json` file, and update the Crowdin language mapping if the Crowdin locale code differs from the file name.
