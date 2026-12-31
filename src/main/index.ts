@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { app, protocol } from 'electron'
 import { autoUpdater } from 'electron-updater'
@@ -105,8 +105,12 @@ app.on('will-quit', () => {
 function isMsiManagedInstall(): boolean {
   if (process.platform !== 'win32' || !app.isPackaged) return false
   const uninstallerPath = join(dirname(app.getPath('exe')), 'Uninstall Voyager.exe')
-  // codacy-disable-next-line
-  return !existsSync(uninstallerPath)
+  try {
+    statSync(uninstallerPath)
+    return false
+  } catch {
+    return true
+  }
 }
 
 import { createAppMenu } from './menu/menu'
