@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": false,
   "description": "Voyager - a modern, pretty web browser built with Electron",
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "main": "./out/main/index.js",
   "engines": {
     "node": ">=22.12.0"
