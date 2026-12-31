@@ -85,6 +85,18 @@ We do tend to have a lot more frontend code, therefore why we have ~5 packages s
 - Make sure your code passes using ESLint.
 - Run tests locally, see if something is broken, and if it is, then yes. A test failing may be only devoted to the CI runner, it runs on Linux.
 
+## Translations
+
+Voyager's UI strings are localized through Crowdin.
+
+- Source strings live in `src/shared/i18n/locales/en.json`.
+- Translation files live in `src/shared/i18n/locales/<locale>.json` (for example `es.json`, `zh-CN.json`).
+- Crowdin config is in `crowdin.yml`; the source language is English (`en`).
+- When adding a new user-visible string, add a key to `en.json` and use the i18n helper (`t('key')`) instead of hardcoding text. Keep keys stable and descriptive.
+- To add a new language later: add the locale in Crowdin, add the locale to `src/shared/i18n/types.ts` (`SUPPORTED_LOCALES` + label), add a `src/shared/i18n/locales/<locale>.json` file, and update the Crowdin language mapping if the Crowdin locale code differs from the file name.
+
+Crowdin project setup (maintainers): create a Crowdin project (Crowdin OSS plan for open-source projects), set `CROWDIN_PROJECT_ID`/`CROWDIN_PERSONAL_TOKEN` for CLI/CI sync, and update the README badge URL with the real Crowdin project name.
+
 ## Fixing errors
 
 ESLint's fix command and Prettier could optimize your code and fix it for you.

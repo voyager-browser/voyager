@@ -16,6 +16,7 @@ import { queuePendingUrls, takePendingUrls } from './launch/pendingUrls'
 import { DEFAULT_PROFILE_ID } from '../shared/profiles'
 import { lastProfileId } from './profiles/profiles'
 import { ensureProfileSession } from './profiles/session'
+import { DEFAULT_LOCALE, isLocale, setLocale } from '../shared/i18n'
 
 app.setName('Voyager')
 
@@ -105,6 +106,8 @@ app.whenReady().then(async (): Promise<void> => {
   ensureProfileSession(DEFAULT_PROFILE_ID)
   const startupProfileId = lastProfileId()
   ensureProfileSession(startupProfileId)
+  const savedLanguage = getSettings(startupProfileId, 'language', DEFAULT_LOCALE)
+  setLocale(isLocale(savedLanguage) ? savedLanguage : DEFAULT_LOCALE)
 
   controller = new WindowController({
     profileId: startupProfileId,

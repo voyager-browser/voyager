@@ -1,0 +1,16 @@
+# Crowdin configuration for Voyager.
+# Create a Crowdin project (Crowdin OSS plan for open-source projects), then set
+# CROWDIN_PROJECT_ID and CROWDIN_PERSONAL_TOKEN in your environment/CI secrets.
+# The Crowdin project name/ID can be filled in after the project is created.
+
+project_id_env: 'CROWDIN_PROJECT_ID'
+api_token_env: 'CROWDIN_PERSONAL_TOKEN'
+preserve_hierarchy: true
+
+files:
+  - source: /src/shared/i18n/locales/en.json
+    translation: /src/shared/i18n/locales/%locale%.json
+    languages_mapping:
+      locale:
+        es-ES: es
+        zh-CN: zh-CN

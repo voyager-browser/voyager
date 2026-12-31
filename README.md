@@ -30,6 +30,18 @@ A modern, pretty web browser built with Electron.
 
 Read [CONTRIBUTING.md](./CONTRIBUTING.md) to get started contributing to Voyager!
 
+## Translations
+
+Voyager uses [Crowdin](https://crowdin.com/) for community translations. Source strings live in `src/shared/i18n/locales/en.json`, and translated locales are synced to the same directory.
+
+<!-- Replace `voyager-browser` with the real Crowdin project name after the project is created. -->
+
+[![Crowdin translation status](https://badges.crowdin.net/voyager-browser/localized.svg)](https://crowdin.com/project/voyager-browser)
+
+[![Crowdin languages](https://badges.crowdin.net/voyager-browser/languages.svg)](https://crowdin.com/project/voyager-browser)
+
+Current source locales in this repository: English (`en`), Spanish (`es`), and Simplified Chinese (`zh-CN`). More languages can be added later by creating the locale in Crowdin and adding the locale file/mapping in this repository.
+
 ## Performance
 
 This is a table of how Voyager performs on a MDN page:

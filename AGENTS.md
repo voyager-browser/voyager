@@ -176,6 +176,13 @@ building on files that are absent here.
 - Avoid new dependencies. If one is unavoidable, explain why in the PR.
 - Do not edit `out/`, `dist/`, `test-results/`, or `playwright-report/`.
 
+## Translations / i18n
+
+- User-visible UI strings should be translatable. Source strings live in `src/shared/i18n/locales/en.json`; translated locales live beside it (for example `es.json`, `zh-CN.json`).
+- Use the shared i18n helper (`t('key')` from `src/shared/i18n` / renderer `useI18n()`) instead of hardcoding new UI text. Keep keys stable and namespaced (e.g. `menu.*`, `settings.*`, `common.*`).
+- When adding a string, add it to `en.json` first. Crowdin sync is configured by `crowdin.yml` (source: `en.json`, translations: `%locale%.json`).
+- To add a language: add the locale to `SUPPORTED_LOCALES`/`LOCALE_LABELS` in `src/shared/i18n/types.ts`, add `src/shared/i18n/locales/<locale>.json`, and update `crowdin.yml` language mapping if needed. More languages can be added later without changing the i18n structure.
+
 ## Common tasks
 
 ### Add a browser IPC command

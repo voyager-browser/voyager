@@ -18,6 +18,7 @@ import { VerticalTabStrip } from './components/VerticalTabStrip'
 import { focusOmnibox, installChromeShortcuts } from './lib/shortcuts'
 import type { MenuAnchor } from './lib/menuAnchor'
 import { DEFAULT_SEARCH_ENGINE, isSearchEngineId } from '../../shared/search'
+import { DEFAULT_LOCALE, isLocale, setLocale } from '../../shared/i18n'
 import type { UserPreferences } from '../../shared/types'
 import { useBookmarksStore } from './state/bookmarksStore'
 import { useBrowserStore } from './state/browserStore'
@@ -94,6 +95,9 @@ export default function App(): React.JSX.Element {
       if (typeof prefs.homeUrl === 'string' && prefs.homeUrl.trim()) {
         store.setHomeUrl(prefs.homeUrl)
       }
+      const nextLocale = isLocale(prefs.language) ? prefs.language : DEFAULT_LOCALE
+      setLocale(nextLocale)
+      document.documentElement.lang = nextLocale
     }
     void window.voyager.settings.get().then(applyPreferences)
     return window.voyager.settings.onChanged(applyPreferences)

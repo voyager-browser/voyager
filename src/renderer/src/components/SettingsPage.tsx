@@ -29,6 +29,8 @@ import { useDownloadsStore } from '../state/downloadsStore'
 import { useTheme } from './providers/theme-context'
 import { useBrowserStore } from '../state/browserStore'
 import { DEFAULT_SEARCH_ENGINE, SEARCH_ENGINES, type SearchEngineId } from '../../../shared/search'
+import { DEFAULT_LOCALE, availableLocales, isLocale, setLocale } from '../../../shared/i18n'
+import { useI18n } from '../lib/i18n'
 import { DEFAULT_FILTER_LISTS, FILTER_LISTS } from '../../../shared/filter-lists'
 import { DEFAULT_NEW_TAB_URL } from '../../../shared/constants'
 import { DEFAULT_PROXY_CONFIG, type ProxyMode, type ProxyScheme } from '../../../shared/proxy'
@@ -135,6 +137,7 @@ function reportBugUrl(): string {
 }
 
 export function SettingsPage(): React.JSX.Element {
+  const { t } = useI18n()
   const { mode, setMode } = useTheme()
   const bookmarks = useBookmarksStore((state) => state.items)
   const history = useHistoryStore((state) => state.entries)
@@ -891,6 +894,31 @@ export function SettingsPage(): React.JSX.Element {
                 {Object.entries(SEARCH_ENGINES).map(([id, engine]) => (
                   <option key={id} value={id}>
                     {engine.name}
+                  </option>
+                ))}
+              </select>
+            </section>
+
+            <section
+              data-settings-section="language"
+              className="rounded-lg border border-border bg-surface p-5"
+            >
+              <h2 className="mb-4 text-[15px] font-semibold text-fg">{t('settings.language')}</h2>
+              <p className="mb-3 text-[13px] text-muted">{t('settings.languageDescription')}</p>
+              <select
+                className="rounded-md border border-border bg-bg px-2 py-1 text-[13px] text-fg"
+                value={isLocale(preferences.language) ? preferences.language : DEFAULT_LOCALE}
+                onChange={(e) => {
+                  const language = e.target.value
+                  if (!isLocale(language)) return
+                  setLocale(language)
+                  document.documentElement.lang = language
+                  void window.voyager.settings.set('language', language)
+                }}
+              >
+                {availableLocales().map((locale) => (
+                  <option key={locale.value} value={locale.value}>
+                    {locale.label}
                   </option>
                 ))}
               </select>

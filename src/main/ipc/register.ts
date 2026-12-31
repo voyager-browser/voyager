@@ -29,6 +29,8 @@ import type {
   WindowState
 } from '../../shared/types'
 import { DEFAULT_SEARCH_ENGINE, isSearchEngineId, type SearchEngineId } from '../../shared/search'
+import { isLocale, setLocale } from '../../shared/i18n'
+import { createAppMenu } from '../menu/menu'
 import {
   addBookmark,
   addFolder,
@@ -344,6 +346,7 @@ export function registerIpcHandlers(context: IpcContext): void {
     'clearSitePermissions',
     'openDownloadsWhenDone',
     'searchEngine',
+    'language',
     'restoreSession',
     'verticalTabs',
     'contentBlocking',
@@ -393,6 +396,18 @@ export function registerIpcHandlers(context: IpcContext): void {
         }
         setSettings(profileId, 'searchEngine', value)
         // Open start pages show the active engine; rebuild them in place.
+        for (const window of allWindows()) {
+          if (window.profile === profileId) window.tabs.refreshStartPages()
+        }
+        return respond()
+      }
+      if (key === 'language') {
+        if (!isLocale(value)) {
+          throw new Error(`Unknown language: ${String(value)}`)
+        }
+        setSettings(profileId, 'language', value)
+        setLocale(value)
+        createAppMenu()
         for (const window of allWindows()) {
           if (window.profile === profileId) window.tabs.refreshStartPages()
         }
