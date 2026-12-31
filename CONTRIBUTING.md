@@ -79,6 +79,45 @@ Helpers or shared code is in `src/shared`. These helpers are here to make life s
 
 We do tend to have a lot more frontend code, therefore why we have ~5 packages simply devoted to frontend code. Frontend is usually made in a stack of Vite, React, and TailwindCSS. These are in `src/preload` and `src/renderer`. Make sure to add tests when you do so!
 
+### Building for macOS (signing)
+
+Most contributors do not need signing credentials. For a local unsigned test
+build, run:
+
+```sh
+npm run dist:mac:test
+```
+
+This builds an arm64 app directory with certificate identity discovery disabled
+(`CSC_IDENTITY_AUTO_DISCOVERY=false`) and notarization turned off, so no
+`.env.signing` file is required.
+
+You only need `.env.signing` when producing a signed macOS build locally with:
+
+```sh
+npm run dist:mac
+```
+
+That script loads `.env.signing` automatically when the file exists (via Node's
+`--env-file-if-exists` flag) and passes the values to electron-builder. To set
+it up, copy [`.env.signing.example`](./.env.signing.example) to `.env.signing`
+and fill in:
+
+- `CSC_LINK` — the base64-encoded `.p12` signing certificate, on a single line
+  with no surrounding quotes. electron-builder imports it into a temporary
+  keychain, which avoids the interactive keychain prompt during local builds.
+- `CSC_KEY_PASSWORD` — the password for that `.p12` certificate.
+
+These values correspond to the repository's GitHub Actions secrets
+(`APPLE_CERTIFICATE` and `APPLE_CERTIFICATE_PASSWORD`), so in practice only
+maintainers with access to those secrets can produce a signed build. Never
+commit `.env.signing` or share its values; the file is gitignored.
+
+Notarization is currently disabled (`build.mac.notarize` is `false` in
+`package.json`), so the `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and
+`APPLE_TEAM_ID` values listed in `.env.signing.example` have no effect yet.
+They are documented there for when notarization is re-enabled.
+
 ## Some ground rules
 
 - If your code is frontend (and sometimes backend), try to add Playwright tests.
