@@ -106,7 +106,6 @@ function isMsiManagedInstall(): boolean {
   if (process.platform !== 'win32' || !app.isPackaged) return false
   const uninstallerPath = join(dirname(app.getPath('exe')), 'Uninstall Voyager.exe')
   try {
-    // codacy-disable-next-line
     statSync(uninstallerPath)
     return false
   } catch {
