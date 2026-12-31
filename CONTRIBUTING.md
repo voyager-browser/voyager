@@ -90,7 +90,9 @@ npm run dist:mac:test
 
 This builds an arm64 app directory with certificate identity discovery disabled
 (`CSC_IDENTITY_AUTO_DISCOVERY=false`) and notarization turned off, so no
-`.env.signing` file is required.
+`.env.signing` file is required. The script also unsets `CSC_LINK` and
+`CSC_KEY_PASSWORD`, so signing credentials inherited from your environment
+cannot sign the test app.
 
 You only need `.env.signing` when producing a signed macOS build locally with:
 
@@ -108,10 +110,11 @@ and fill in:
   keychain, which avoids the interactive keychain prompt during local builds.
 - `CSC_KEY_PASSWORD` — the password for that `.p12` certificate.
 
-These values correspond to the repository's GitHub Actions secrets
-(`APPLE_CERTIFICATE` and `APPLE_CERTIFICATE_PASSWORD`), so in practice only
-maintainers with access to those secrets can produce a signed build. Never
-commit `.env.signing` or share its values; the file is gitignored.
+For maintainers, these values correspond to the repository's GitHub Actions
+secrets (`APPLE_CERTIFICATE` and `APPLE_CERTIFICATE_PASSWORD`), so they can
+sign with the repository's certificate. Anyone else with a valid signing
+certificate of their own can supply it locally through the same variables.
+Never commit `.env.signing` or share its values; the file is gitignored.
 
 Notarization is currently disabled (`build.mac.notarize` is `false` in
 `package.json`), so the `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and
