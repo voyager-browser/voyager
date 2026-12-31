@@ -21,7 +21,7 @@ A modern, pretty web browser built with Electron.
 
 | Layer      | Technology                                            |
 | ---------- | ----------------------------------------------------- |
-| Framing    | Electron 44, `BaseWindow` + `WebContentsView` per tab |
+| Framing    | Electron 45, `BaseWindow` + `WebContentsView` per tab |
 | Chrome UI  | React 19, TypeScript, Tailwind CSS, Zustand           |
 | Build tool | electron-vite 5 (Vite 7)                              |
 | Quality    | ESLint, Prettier, husky + commitlint hooks            |
