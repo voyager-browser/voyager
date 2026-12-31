@@ -36,7 +36,7 @@ function updateUrlFor(info: ExtensionUpdateInfo): string | null {
     const params = new URLSearchParams({
       response: 'updatecheck',
       prod: 'chromecrx',
-      prodversion: process.versions.chrome || ['141', '0', '0', '0'].join('.'),
+      prodversion: process.versions.chrome ?? ['141', '0', '0', '0'].join('.'),
       acceptformat: 'crx2,crx3',
       x: `id=${info.storeId}&installsource=ondemand&uc`
     })
@@ -88,7 +88,7 @@ async function runProfileExtensionUpdateCheck(profileId: string): Promise<Extens
     const info = updateInfoForPath(profileId, path)
     const current = loaded.get(resolve(path))
     const name = current?.name ?? path
-    const fromVersion = info?.version || current?.version || ''
+    const fromVersion = info?.version ?? current?.version ?? ''
     if (!info || (!info.storeId && !info.updateUrl)) {
       results.push({ name, fromVersion, status: 'skipped' })
       continue
@@ -222,7 +222,7 @@ export function startExtensionUpdateScheduler(): void {
   updateTimer = setInterval(() => {
     void checkAllExtensionUpdates().catch(() => undefined)
   }, EXTENSION_UPDATE_INTERVAL_MS)
-  updateTimer.unref?.()
+  updateTimer.unref()
 }
 
 export function stopExtensionUpdateScheduler(): void {

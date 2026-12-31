@@ -304,11 +304,9 @@ function refreshThemeWindowsIfDarknessChanged(): boolean {
 }
 
 function applyThemeMode(mode: ThemeMode): void {
-  if (mode !== 'system' && mode !== 'light' && mode !== 'dark') {
-    throw new Error(`Unsupported theme mode: ${String(mode)}`)
-  }
   setThemeMode(mode)
   if (nativeTheme.themeSource !== mode) nativeTheme.themeSource = mode
+  for (const window of allWindows()) window.tabs.refreshStartPages()
   refreshThemeWindowsIfDarknessChanged()
 }
 
@@ -477,7 +475,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   }
 
   const profileForExtensionEvent = (event: ExtensionInvokeEvent): string | null =>
-    isWorkerEvent(event) ? profileForSession(event.session) : profileFor(event as any)
+    isWorkerEvent(event) ? profileForSession(event.session) : profileFor(event)
 
   const extensionOwnerFor = (event: ExtensionInvokeEvent, profileId: string | null) => {
     if (!profileId) return null
@@ -645,10 +643,10 @@ export function registerIpcHandlers(context: IpcContext): void {
   handleBrowser(IpcChannels.DefaultBrowserSet, (event) => (void event, setDefaultBrowser()))
 
   handleBrowser(IpcChannels.SettingsOpen, (event, target?: SettingsTarget) => {
-    return openSettingsWindow(target, profileFor(event as any))
+    return openSettingsWindow(target, profileFor(event))
   })
 
-  handleBrowser(IpcChannels.SettingsGet, (event) => userPreferences(profileFor(event as any)))
+  handleBrowser(IpcChannels.SettingsGet, (event) => userPreferences(profileFor(event)))
 
   const supportedSettings = new Set<keyof UserPreferences>([
     'clearHistory',
@@ -695,7 +693,7 @@ export function registerIpcHandlers(context: IpcContext): void {
       if (!supportedSettings.has(key)) {
         throw new Error(`Unsupported setting: ${key}`)
       }
-      const profileId = profileFor(_event as any)
+      const profileId = profileFor(_event)
       const respond = (): UserPreferences => {
         const prefs = userPreferences(profileId)
         sendToProfile(profileId, IpcChannels.SettingsChanged, prefs)
@@ -906,32 +904,26 @@ export function registerIpcHandlers(context: IpcContext): void {
 
   handleBrowser(IpcChannels.ThemeGet, (event): ThemeState => {
     const window = windowForAnyWebContents(event.sender)
-    return currentThemeState(
-      window?.profile ?? profileFor(event as any),
-      window?.isIncognito ?? false
-    )
+    return currentThemeState(window?.profile ?? profileFor(event), window?.isIncognito ?? false)
   })
 
   handleBrowser(IpcChannels.ThemeSet, (event, mode: ThemeMode): ThemeState => {
     applyThemeMode(mode)
     broadcastThemeState()
     const window = windowForAnyWebContents(event.sender)
-    return currentThemeState(
-      window?.profile ?? profileFor(event as any),
-      window?.isIncognito ?? false
-    )
+    return currentThemeState(window?.profile ?? profileFor(event), window?.isIncognito ?? false)
   })
 
   handleBrowser(IpcChannels.ThemeSetColors, (event, patch: ThemeColorPatch): ThemeState =>
-    setChromeColors(profileFor(event as any), patch, nativeTheme.shouldUseDarkColors)
+    setChromeColors(profileFor(event), patch, nativeTheme.shouldUseDarkColors)
   )
 
   handleBrowser(IpcChannels.ThemeSetStartPage, (event, input: ThemeStartPageInput): ThemeState =>
-    setStartPage(profileFor(event as any), input, nativeTheme.shouldUseDarkColors)
+    setStartPage(profileFor(event), input, nativeTheme.shouldUseDarkColors)
   )
 
   handleBrowser(IpcChannels.ThemeImport, (event, files: ThemeFileInput[]): ThemeState =>
-    importChromeTheme(profileFor(event as any), files, nativeTheme.shouldUseDarkColors)
+    importChromeTheme(profileFor(event), files, nativeTheme.shouldUseDarkColors)
   )
 
   handleBrowser(
@@ -940,20 +932,17 @@ export function registerIpcHandlers(context: IpcContext): void {
       if (typeof input !== 'string' || input.trim() === '') {
         throw new Error('Enter a Chrome Web Store theme URL first.')
       }
-      return importChromeStoreTheme(
-        profileFor(event as any),
-        input,
-        nativeTheme.shouldUseDarkColors
-      )
+      return importChromeStoreTheme(profileFor(event), input, nativeTheme.shouldUseDarkColors)
     }
   )
 
   handleBrowser(IpcChannels.ThemeReset, (event): ThemeState =>
-    resetTheme(profileFor(event as any), nativeTheme.shouldUseDarkColors)
+    resetTheme(profileFor(event), nativeTheme.shouldUseDarkColors)
   )
 
   // Push live updates when 'system' changes as the OS theme flips.
   nativeTheme.on('updated', () => {
+    for (const window of allWindows()) window.tabs.refreshStartPages()
     refreshThemeWindowsIfDarknessChanged()
     broadcastThemeState()
   })
@@ -962,11 +951,11 @@ export function registerIpcHandlers(context: IpcContext): void {
 
   handleBrowser(
     IpcChannels.TabsGetState,
-    (event) => context.getWindow(event as any)?.tabs.snapshot() ?? null
+    (event) => context.getWindow(event)?.tabs.snapshot() ?? null
   )
 
   handleBrowser(IpcChannels.TabsCreate, (event, request: NewTabRequest) =>
-    context.getWindow(event as any)?.tabs.create(request)
+    context.getWindow(event)?.tabs.create(request)
   )
 
   handleExtension(
@@ -1504,40 +1493,40 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
 
   handleBrowser(IpcChannels.TabsClose, (event, id: string) =>
-    context.getWindow(event as any)?.tabs.close(id)
+    context.getWindow(event)?.tabs.close(id)
   )
 
   handleBrowser(IpcChannels.TabsActivate, (event, id: string) =>
-    context.getWindow(event as any)?.tabs.activate(id)
+    context.getWindow(event)?.tabs.activate(id)
   )
 
   handleBrowser(IpcChannels.TabsReorder, (event, ids: string[]) =>
-    context.getWindow(event as any)?.tabs.reorder(ids)
+    context.getWindow(event)?.tabs.reorder(ids)
   )
 
   handleBrowser(IpcChannels.TabsPinToggle, (event, id: string) =>
-    context.getWindow(event as any)?.tabs.pinToggle(id)
+    context.getWindow(event)?.tabs.pinToggle(id)
   )
 
   handleBrowser(IpcChannels.TabsDuplicate, (event, id: string) =>
-    context.getWindow(event as any)?.tabs.duplicate(id)
+    context.getWindow(event)?.tabs.duplicate(id)
   )
 
   handleBrowser(IpcChannels.TabsMuteToggle, (event, id: string) =>
-    context.getWindow(event as any)?.tabs.muteToggle(id)
+    context.getWindow(event)?.tabs.muteToggle(id)
   )
 
   handleBrowser(IpcChannels.TabsCloseOthers, (event, id: string) =>
-    context.getWindow(event as any)?.tabs.closeOthers(id)
+    context.getWindow(event)?.tabs.closeOthers(id)
   )
 
   handleBrowser(IpcChannels.TabsCloseToRight, (event, id: string) =>
-    context.getWindow(event as any)?.tabs.closeToRight(id)
+    context.getWindow(event)?.tabs.closeToRight(id)
   )
 
   handleBrowser(IpcChannels.TabsCopyUrl, (event, id: string) => {
     const tab = context
-      .getWindow(event as any)
+      .getWindow(event)
       ?.tabs.snapshot()
       .tabs.find((tab) => tab.id === id)
     if (tab) clipboard.writeText(tab.url)
@@ -1545,51 +1534,45 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
 
   handleBrowser(IpcChannels.TabsOpenSplit, (event, firstId: string, secondId: string) =>
-    context.getWindow(event as any)?.tabs.openSplit(firstId, secondId)
+    context.getWindow(event)?.tabs.openSplit(firstId, secondId)
   )
 
-  handleBrowser(IpcChannels.TabsCloseSplit, (event) =>
-    context.getWindow(event as any)?.tabs.closeSplit()
-  )
+  handleBrowser(IpcChannels.TabsCloseSplit, (event) => context.getWindow(event)?.tabs.closeSplit())
 
   /* ---- navigation ------------------------------------------------------ */
 
-  handleBrowser(IpcChannels.NavBack, (event) => context.getWindow(event as any)?.tabs.goBack())
-  handleBrowser(IpcChannels.NavForward, (event) =>
-    context.getWindow(event as any)?.tabs.goForward()
-  )
+  handleBrowser(IpcChannels.NavBack, (event) => context.getWindow(event)?.tabs.goBack())
+  handleBrowser(IpcChannels.NavForward, (event) => context.getWindow(event)?.tabs.goForward())
   handleBrowser(IpcChannels.NavReload, (event, id?: string) =>
-    context.getWindow(event as any)?.tabs.reload(id)
+    context.getWindow(event)?.tabs.reload(id)
   )
-  handleBrowser(IpcChannels.NavStop, (event) => context.getWindow(event as any)?.tabs.stop())
+  handleBrowser(IpcChannels.NavStop, (event) => context.getWindow(event)?.tabs.stop())
   handleBrowser(IpcChannels.NavGo, (event, url: string) =>
-    context.getWindow(event as any)?.tabs.navigate(url)
+    context.getWindow(event)?.tabs.navigate(url)
   )
   handleBrowser(IpcChannels.NavForceReload, (event) =>
-    context.getWindow(event as any)?.tabs.reloadIgnoringCache()
+    context.getWindow(event)?.tabs.reloadIgnoringCache()
   )
   handleBrowser(IpcChannels.NavFindInPage, (event, query: string, forward?: boolean) =>
-    context.getWindow(event as any)?.tabs.findInPage(query, forward ?? true)
+    context.getWindow(event)?.tabs.findInPage(query, forward ?? true)
   )
   handleBrowser(IpcChannels.NavStopFindInPage, (event) =>
-    context.getWindow(event as any)?.tabs.stopFindInPage()
+    context.getWindow(event)?.tabs.stopFindInPage()
   )
-  handleBrowser(IpcChannels.NavZoomIn, (event) => context.getWindow(event as any)?.tabs.zoomIn())
-  handleBrowser(IpcChannels.NavZoomOut, (event) => context.getWindow(event as any)?.tabs.zoomOut())
-  handleBrowser(IpcChannels.NavZoomReset, (event) =>
-    context.getWindow(event as any)?.tabs.zoomReset()
-  )
-  handleBrowser(IpcChannels.NavPrint, (event) => context.getWindow(event as any)?.tabs.print())
+  handleBrowser(IpcChannels.NavZoomIn, (event) => context.getWindow(event)?.tabs.zoomIn())
+  handleBrowser(IpcChannels.NavZoomOut, (event) => context.getWindow(event)?.tabs.zoomOut())
+  handleBrowser(IpcChannels.NavZoomReset, (event) => context.getWindow(event)?.tabs.zoomReset())
+  handleBrowser(IpcChannels.NavPrint, (event) => context.getWindow(event)?.tabs.print())
   handleBrowser(IpcChannels.NavPrintToPdf, async (event) => {
-    const buf = await context.getWindow(event as any)?.tabs.printToPdf()
+    const buf = await context.getWindow(event)?.tabs.printToPdf()
     return buf ? buf.toString('base64') : null
   })
   handleBrowser(IpcChannels.DevToolsToggle, (event) =>
-    context.getWindow(event as any)?.tabs.toggleDevTools()
+    context.getWindow(event)?.tabs.toggleDevTools()
   )
 
   handleBrowser(IpcChannels.TabsReopenLastClosed, (event) =>
-    context.getWindow(event as any)?.tabs.reopenLastClosed()
+    context.getWindow(event)?.tabs.reopenLastClosed()
   )
 
   /* ---- bookmarks ------------------------------------------------------ */
@@ -1604,31 +1587,29 @@ export function registerIpcHandlers(context: IpcContext): void {
   const broadcastBookmarkClipboard = (): void =>
     broadcastToAll(IpcChannels.BookmarksClipboardChanged, currentBookmarkClipboard())
 
-  handleBrowser(IpcChannels.BookmarksGetState, (event) =>
-    currentBookmarksState(profileFor(event as any))
-  )
+  handleBrowser(IpcChannels.BookmarksGetState, (event) => currentBookmarksState(profileFor(event)))
 
   handleBrowser(IpcChannels.BookmarksAdd, (event, input: NewBookmarkInput) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     return addBookmark(profileId, input, broadcastBookmarks(profileId), (visible) =>
       setBookmarksBarVisibleForProfile(profileId, visible)
     )
   })
 
   handleBrowser(IpcChannels.BookmarksRemove, (event, id: string) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     return removeBookmark(profileId, id, broadcastBookmarks(profileId), (visible) =>
       setBookmarksBarVisibleForProfile(profileId, visible)
     )
   })
 
   handleBrowser(IpcChannels.BookmarksUpdate, (event, id: string, patch: BookmarkPatch) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     return updateBookmark(profileId, id, patch, broadcastBookmarks(profileId))
   })
 
   handleBrowser(IpcChannels.BookmarksAddFolder, (event, input: NewBookmarkFolderInput) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     return addFolder(profileId, input, broadcastBookmarks(profileId), (visible) =>
       setBookmarksBarVisibleForProfile(profileId, visible)
     )
@@ -1643,18 +1624,18 @@ export function registerIpcHandlers(context: IpcContext): void {
   }
 
   handleBrowser(IpcChannels.PermissionsGetState, (event) =>
-    currentSitePermissions(profileFor(event as any))
+    currentSitePermissions(profileFor(event))
   )
 
   handleBrowser(IpcChannels.PermissionsGetForOrigin, (event, origin: string) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     return typeof origin === 'string'
       ? sitePermissionsForOrigin(profileId, origin)
       : { decisions: [] }
   })
 
   handleBrowser(IpcChannels.PermissionsRemove, (event, origin: string, kind?: PermissionKind) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     if (typeof origin !== 'string') throw new Error('Invalid permission origin')
     if (kind !== undefined && !isPermissionKind(kind)) {
       throw new Error(`Invalid permission kind: ${String(kind)}`)
@@ -1664,13 +1645,13 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
 
   handleBrowser(IpcChannels.PermissionsClear, (event) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     const changed = clearSitePermissions(profileId)
     return changed ? publishPermissions(profileId) : currentSitePermissions(profileId)
   })
 
   handleBrowser(IpcChannels.PermissionsUndoAutoRemoval, (event) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     const changed = undoPermissionAutoRemoval(profileId)
     return changed ? publishPermissions(profileId) : currentSitePermissions(profileId)
   })
@@ -1703,7 +1684,7 @@ export function registerIpcHandlers(context: IpcContext): void {
       if (options.localStorage === true) storages.push('localstorage')
       if (options.indexedDb === true) storages.push('indexdb')
 
-      const profileId = profileFor(_event as any)
+      const profileId = profileFor(_event)
       const ses = sessionForProfile(profileId)
       if (storages.length > 0) {
         await ses.clearStorageData({ storages })
@@ -1729,13 +1710,13 @@ export function registerIpcHandlers(context: IpcContext): void {
   handleBrowser(
     IpcChannels.BookmarksUpdateFolder,
     (event, id: string, patch: BookmarkFolderPatch) => {
-      const profileId = profileFor(event as any)
+      const profileId = profileFor(event)
       return updateFolder(profileId, id, patch, broadcastBookmarks(profileId))
     }
   )
 
   handleBrowser(IpcChannels.BookmarksRemoveFolder, (event, id: string) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     const state = removeFolder(profileId, id, broadcastBookmarks(profileId), (visible) =>
       setBookmarksBarVisibleForProfile(profileId, visible)
     )
@@ -1744,26 +1725,26 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
 
   handleBrowser(IpcChannels.BookmarksMove, (event, input: BookmarkMoveInput) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     return moveBookmarkNode(profileId, input, broadcastBookmarks(profileId))
   })
 
   handleBrowser(IpcChannels.BookmarksCopy, (event, kind: BookmarkNodeKind, id: string) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     const state = copyBookmarkNode(profileId, kind, id, broadcastBookmarks(profileId))
     broadcastBookmarkClipboard()
     return state
   })
 
   handleBrowser(IpcChannels.BookmarksCut, (event, kind: BookmarkNodeKind, id: string) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     const state = cutBookmarkNode(profileId, kind, id, broadcastBookmarks(profileId))
     broadcastBookmarkClipboard()
     return state
   })
 
   handleBrowser(IpcChannels.BookmarksPaste, (event, parentId: string | null) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     const state = pasteBookmarkNode(
       profileId,
       parentId,
@@ -1780,23 +1761,23 @@ export function registerIpcHandlers(context: IpcContext): void {
   )
 
   handleBrowser(IpcChannels.BookmarksOpenWindow, (event, url: string) => {
-    context.openWindow?.(url, profileFor(event as any))
+    context.openWindow?.(url, profileFor(event))
   })
 
   handleBrowser(IpcChannels.BookmarksOpenIncognitoWindow, (event, url: string) => {
-    context.openIncognitoWindow?.(url, profileFor(event as any))
+    context.openIncognitoWindow?.(url, profileFor(event))
   })
 
   handleBrowser(IpcChannels.WindowsOpen, (event, url?: string) => {
-    context.openWindow?.(url, profileFor(event as any))
+    context.openWindow?.(url, profileFor(event))
   })
 
   handleBrowser(IpcChannels.WindowsOpenIncognito, (event, url?: string) => {
-    context.openIncognitoWindow?.(url, profileFor(event as any))
+    context.openIncognitoWindow?.(url, profileFor(event))
   })
 
   handleBrowser(IpcChannels.WindowsGetState, (event): WindowState => {
-    const window = context.getWindow(event as any)
+    const window = context.getWindow(event)
     return {
       incognito: window?.isIncognito ?? false,
       profile: window?.profileInfo ?? {
@@ -1812,27 +1793,27 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
 
   handleBrowser(IpcChannels.WindowsSetTitle, (event, title: string) => {
-    context.getWindow(event as any)?.setWindowTitle(title)
+    context.getWindow(event)?.setWindowTitle(title)
   })
 
   // Resolve the sender's window so a control affects only the window that owns it.
   handleBrowser(IpcChannels.WindowsMinimize, (event) => {
-    context.getWindow(event as any)?.window.minimize()
+    context.getWindow(event)?.window.minimize()
   })
 
   handleBrowser(IpcChannels.WindowsToggleMaximize, (event) => {
-    const window = context.getWindow(event as any)?.window
+    const window = context.getWindow(event)?.window
     if (!window) return
     if (window.isMaximized()) window.unmaximize()
     else window.maximize()
   })
 
   handleBrowser(IpcChannels.WindowsClose, (event) => {
-    context.getWindow(event as any)?.window.close()
+    context.getWindow(event)?.window.close()
   })
 
   handleBrowser(IpcChannels.BookmarksClear, (event) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     const state = clearBookmarks(profileId, broadcastBookmarks(profileId), (visible) =>
       setBookmarksBarVisibleForProfile(profileId, visible)
     )
@@ -1841,7 +1822,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
 
   handleBrowser(IpcChannels.BookmarksToggleBar, (event) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     return toggleBookmarksBar(profileId, broadcastBookmarks(profileId), (visible) =>
       setBookmarksBarVisibleForProfile(profileId, visible)
     )
@@ -1889,12 +1870,10 @@ export function registerIpcHandlers(context: IpcContext): void {
   )
   /* ---- history --------------------------------------------------------- */
 
-  handleBrowser(IpcChannels.HistoryGetState, (event) =>
-    currentHistoryState(profileFor(event as any))
-  )
+  handleBrowser(IpcChannels.HistoryGetState, (event) => currentHistoryState(profileFor(event)))
 
   handleBrowser(IpcChannels.HistoryRecordVisit, (event, visit: { url: string; title: string }) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     recordVisit(profileId, visit)
     return publishHistory(profileId, (state) =>
       sendToProfile(profileId, IpcChannels.HistoryStateChanged, state)
@@ -1902,7 +1881,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
 
   handleBrowser(IpcChannels.HistoryRemove, (event, id: string) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     removeHistory(profileId, id)
     return publishHistory(profileId, (state) =>
       sendToProfile(profileId, IpcChannels.HistoryStateChanged, state)
@@ -1910,7 +1889,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
 
   handleBrowser(IpcChannels.HistoryClear, (event) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     clearHistory(profileId)
     return publishHistory(profileId, (state) =>
       sendToProfile(profileId, IpcChannels.HistoryStateChanged, state)
@@ -1920,61 +1899,61 @@ export function registerIpcHandlers(context: IpcContext): void {
   /* ---- autofill -------------------------------------------------------- */
 
   ipcMain.handle(IpcChannels.AutofillGetState, (event) => {
-    const scope = scopeForAutofillEvent(event as any)
+    const scope = scopeForAutofillEvent(event)
     return currentAutofillState(scope.profileId, scope.store)
   })
 
   handleBrowser(IpcChannels.AutofillSaveAddress, (event, input) => {
     if (!input || typeof input !== 'object') throw new Error('Invalid address')
-    const scope = scopeForAutofillEvent(event as any)
+    const scope = scopeForAutofillEvent(event)
     saveAddress(scope.profileId, input as any, scope.store)
     return publishAutofill(scope)
   })
 
   handleBrowser(IpcChannels.AutofillDeleteAddress, (event, id: string) => {
     if (typeof id !== 'string') throw new Error('Invalid address id')
-    const scope = scopeForAutofillEvent(event as any)
+    const scope = scopeForAutofillEvent(event)
     deleteAddress(scope.profileId, id, scope.store)
     return publishAutofill(scope)
   })
 
   handleBrowser(IpcChannels.AutofillSaveContact, (event, input) => {
     if (!input || typeof input !== 'object') throw new Error('Invalid contact')
-    const scope = scopeForAutofillEvent(event as any)
+    const scope = scopeForAutofillEvent(event)
     saveContact(scope.profileId, input as any, scope.store)
     return publishAutofill(scope)
   })
 
   handleBrowser(IpcChannels.AutofillDeleteContact, (event, id: string) => {
     if (typeof id !== 'string') throw new Error('Invalid contact id')
-    const scope = scopeForAutofillEvent(event as any)
+    const scope = scopeForAutofillEvent(event)
     deleteContact(scope.profileId, id, scope.store)
     return publishAutofill(scope)
   })
 
   handleBrowser(IpcChannels.AutofillSavePayment, (event, input) => {
     if (!input || typeof input !== 'object') throw new Error('Invalid payment method')
-    const scope = scopeForAutofillEvent(event as any)
+    const scope = scopeForAutofillEvent(event)
     savePaymentMethod(scope.profileId, input as any, scope.store)
     return publishAutofill(scope)
   })
 
   handleBrowser(IpcChannels.AutofillDeletePayment, (event, id: string) => {
     if (typeof id !== 'string') throw new Error('Invalid payment method id')
-    const scope = scopeForAutofillEvent(event as any)
+    const scope = scopeForAutofillEvent(event)
     deletePaymentMethod(scope.profileId, id, scope.store)
     return publishAutofill(scope)
   })
 
   ipcMain.handle(IpcChannels.AutofillClearFormHistory, (event) => {
-    const scope = scopeForAutofillEvent(event as any)
+    const scope = scopeForAutofillEvent(event)
     clearFormHistory(scope.profileId, scope.store)
     return publishAutofill(scope)
   })
 
   handleBrowser(IpcChannels.AutofillDeleteFormHistoryEntry, (event, id: string) => {
     if (typeof id !== 'string') throw new Error('Invalid form history id')
-    const scope = scopeForAutofillEvent(event as any)
+    const scope = scopeForAutofillEvent(event)
     removeFormHistoryEntry(scope.profileId, id, scope.store)
     return publishAutofill(scope)
   })
@@ -1982,7 +1961,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   handleBrowser(
     IpcChannels.AutofillGetFormSuggestions,
     (event, payload: { field?: unknown; prefix?: unknown }) => {
-      const scope = scopeForAutofillEvent(event as any)
+      const scope = scopeForAutofillEvent(event)
       if (typeof payload?.field !== 'string') return []
       return getFormHistorySuggestions(
         scope.profileId,
@@ -1996,7 +1975,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   handleBrowser(
     IpcChannels.AutofillRecordFormField,
     (event, payload: { field?: unknown; value?: unknown }) => {
-      const scope = scopeForAutofillEvent(event as any)
+      const scope = scopeForAutofillEvent(event)
       if (typeof payload?.field !== 'string' || typeof payload?.value !== 'string') return
       recordFormHistory(scope.profileId, payload.field, payload.value, scope.store)
       return publishAutofill(scope)
@@ -2004,7 +1983,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   )
 
   ipcMain.handle(IpcChannels.AutofillGetFillData, (event, payload: { kind?: unknown }) => {
-    const scope = scopeForAutofillEvent(event as any)
+    const scope = scopeForAutofillEvent(event)
     const kind = payload?.kind
     if (kind !== 'address' && kind !== 'contact' && kind !== 'payment') return []
     return getAutofillProfileSuggestions(scope.profileId, kind, scope.store)
@@ -2040,7 +2019,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   }
 
   handleBrowser(IpcChannels.ExtensionsGetState, (event) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     return currentExtensionsState(sessionForProfile(profileId), profileId)
   })
 
@@ -2067,10 +2046,10 @@ export function registerIpcHandlers(context: IpcContext): void {
     if (typeof path !== 'string' || path.trim() === '') {
       throw new Error('Choose an extension folder or CRX file first.')
     }
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     const ses = sessionForProfile(profileId)
     const state = await installExtension(ses, profileId, path, {
-      confirm: installConfirmationFor(event as any, profileId)
+      confirm: installConfirmationFor(event, profileId)
     })
     refreshCommandShortcuts(ses, profileId)
     return publishExtensions(profileId, state)
@@ -2080,10 +2059,10 @@ export function registerIpcHandlers(context: IpcContext): void {
     if (typeof input !== 'string' || input.trim() === '') {
       throw new Error('Enter a Chrome Web Store URL or extension id.')
     }
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     const ses = sessionForProfile(profileId)
     const state = await installExtensionFromStore(ses, profileId, input, {
-      confirm: installConfirmationFor(event as any, profileId)
+      confirm: installConfirmationFor(event, profileId)
     })
     refreshCommandShortcuts(ses, profileId)
     return publishExtensions(profileId, state)
@@ -2111,7 +2090,7 @@ export function registerIpcHandlers(context: IpcContext): void {
     if (typeof path !== 'string' || path.trim() === '') {
       throw new Error('No extension selected.')
     }
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     const ses = sessionForProfile(profileId)
     const extension = ses.extensions
       .getAllExtensions()
@@ -2127,7 +2106,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
 
   handleBrowser(IpcChannels.ExtensionsCheckUpdates, async (event) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     const results = await checkProfileExtensionUpdates(profileId)
     publishExtensions(profileId, currentExtensionsState(sessionForProfile(profileId), profileId))
     return results
@@ -2203,7 +2182,7 @@ export function registerIpcHandlers(context: IpcContext): void {
       if (typeof payload?.id !== 'string' || typeof payload.resource !== 'string') {
         throw new Error('The extension action is invalid.')
       }
-      const profileId = profileFor(event as any)
+      const profileId = profileFor(event)
       const ses = sessionForProfile(profileId)
       const extension = ses.extensions
         .getAllExtensions()
@@ -2328,7 +2307,7 @@ export function registerIpcHandlers(context: IpcContext): void {
       if (typeof payload?.id !== 'string' || typeof payload.pinned !== 'boolean') {
         throw new Error('The extension pin change is invalid.')
       }
-      const profileId = profileFor(event as any)
+      const profileId = profileFor(event)
       setExtensionPinned(profileId, payload.id, payload.pinned)
       return publishExtensions(
         profileId,
@@ -2346,7 +2325,7 @@ export function registerIpcHandlers(context: IpcContext): void {
       ) {
         throw new Error('The site access choice is invalid.')
       }
-      const profileId = profileFor(event as any)
+      const profileId = profileFor(event)
       const site = typeof payload.site === 'string' ? payload.site : null
       setExtensionSiteAccessRule(profileId, payload.id, payload.access, site)
       return publishExtensions(
@@ -2442,12 +2421,10 @@ export function registerIpcHandlers(context: IpcContext): void {
     return result.handled
   })
 
-  handleBrowser(IpcChannels.NativeMessagingHostsGet, (event) =>
-    getNativeHosts(profileFor(event as any))
-  )
+  handleBrowser(IpcChannels.NativeMessagingHostsGet, (event) => getNativeHosts(profileFor(event)))
 
   handleBrowser(IpcChannels.NativeMessagingHostsSet, (event, hosts: unknown) =>
-    setNativeHosts(profileFor(event as any), hosts)
+    setNativeHosts(profileFor(event), hosts)
   )
 
   handleExtension(
@@ -2581,7 +2558,7 @@ export function registerIpcHandlers(context: IpcContext): void {
     IpcChannels.ExtensionsShowContextMenu,
     (event, payload: { id?: unknown; x?: unknown; y?: unknown }) => {
       if (typeof payload?.id !== 'string') throw new Error('The extension is invalid.')
-      const profileId = profileFor(event as any)
+      const profileId = profileFor(event)
       const ses = sessionForProfile(profileId)
       const extension = ses.extensions
         .getAllExtensions()
@@ -2693,12 +2670,10 @@ export function registerIpcHandlers(context: IpcContext): void {
 
   /* ---- downloads ------------------------------------------------------ */
 
-  handleBrowser(IpcChannels.DownloadsGetState, (event) =>
-    currentDownloadsState(profileFor(event as any))
-  )
+  handleBrowser(IpcChannels.DownloadsGetState, (event) => currentDownloadsState(profileFor(event)))
 
   handleBrowser(IpcChannels.DownloadsClear, (event) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     clearDownloads(profileId)
     return publishDownloads(profileId, (state) =>
       sendToProfile(profileId, IpcChannels.DownloadsStateChanged, state)
@@ -2711,32 +2686,32 @@ export function registerIpcHandlers(context: IpcContext): void {
     )
 
   handleBrowser(IpcChannels.DownloadsPause, (event, id: string) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     pauseDownload(id)
     return publishDownloadsState(profileId)
   })
 
   handleBrowser(IpcChannels.DownloadsResume, (event, id: string) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     resumeDownload(id)
     return publishDownloadsState(profileId)
   })
 
   handleBrowser(IpcChannels.DownloadsCancel, (event, id: string) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     cancelDownload(id)
     return publishDownloadsState(profileId)
   })
 
   handleBrowser(IpcChannels.DownloadsRemove, (event, id: string) => {
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     removeDownload(profileId, id)
     return publishDownloadsState(profileId)
   })
 
   handleBrowser(IpcChannels.DownloadsCopyUrl, (event, id: string) => {
     void event
-    const profileId = profileFor(event as any)
+    const profileId = profileFor(event)
     const url = downloadUrl(profileId, id)
     if (url) clipboard.writeText(url)
     return url
@@ -2744,7 +2719,7 @@ export function registerIpcHandlers(context: IpcContext): void {
 
   handleBrowser(IpcChannels.DownloadsOpenFolder, (event, id: string) => {
     void event
-    return openDownloadFolder(profileFor(event as any), id)
+    return openDownloadFolder(profileFor(event), id)
   })
 
   /* ---- profiles -------------------------------------------------------- */
@@ -2754,7 +2729,7 @@ export function registerIpcHandlers(context: IpcContext): void {
     activeProfileId
   })
 
-  handleBrowser(IpcChannels.ProfilesGetState, (event) => profilesState(profileFor(event as any)))
+  handleBrowser(IpcChannels.ProfilesGetState, (event) => profilesState(profileFor(event)))
 
   handleBrowser(IpcChannels.ProfilesCreate, (event, input: CreateProfileInput) => {
     if (!input || typeof input.name !== 'string') throw new Error('Profile name is required')
@@ -2815,13 +2790,13 @@ export function registerIpcHandlers(context: IpcContext): void {
   // The chrome view is normally clipped to its strip height; while a dropdown,
   // palette or menu is open it expands over the page so overlays are not cut off.
   handleBrowser(IpcChannels.UiOpenDownloads, (event) =>
-    context.getWindow(event as any)?.sendToChrome(IpcChannels.UiOpenDownloads)
+    context.getWindow(event)?.sendToChrome(IpcChannels.UiOpenDownloads)
   )
   handleBrowser(IpcChannels.UiSetOverlayOpen, (event, open: boolean) =>
-    context.getWindow(event as any)?.setOverlayOpen(open)
+    context.getWindow(event)?.setOverlayOpen(open)
   )
   handleBrowser(IpcChannels.UiSetRailExpanded, (event, expanded: boolean) =>
-    context.getWindow(event as any)?.setRailExpanded(expanded)
+    context.getWindow(event)?.setRailExpanded(expanded)
   )
 
   handleExtension(

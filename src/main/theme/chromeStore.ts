@@ -21,7 +21,7 @@ export async function downloadChromeWebStoreCrx(
   url.searchParams.set('response', 'redirect')
   url.searchParams.set('prod', 'chromecrx')
   const defaultChromeVersion = ['141', '0', '0', '0'].join('.')
-  url.searchParams.set('prodversion', process.versions.chrome || defaultChromeVersion)
+  url.searchParams.set('prodversion', process.versions.chrome ?? defaultChromeVersion)
   url.searchParams.set('acceptformat', 'crx2,crx3')
   url.searchParams.set('x', `id=${id}&installsource=ondemand&uc`)
 

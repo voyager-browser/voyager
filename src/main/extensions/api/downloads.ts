@@ -28,7 +28,9 @@ const idKey = (profileId: string): string => `downloads:ids:${profileId}`
 
 function idMap(profileId: string): IdMap {
   const stored = getApiSetting<IdMap>(profileId, idKey(profileId), {})
-  return stored && typeof stored === 'object' && !Array.isArray(stored) ? { ...stored } : {}
+  return stored !== null && typeof stored === 'object' && !Array.isArray(stored)
+    ? { ...stored }
+    : {}
 }
 
 function numericId(profileId: string, internalId: string, allocate = false): number | undefined {
@@ -188,11 +190,12 @@ export function registerDownloads(): void {
         if (typeof query.url === 'string' && query.url.length > 0) {
           items = items.filter((item) => item.url === query.url)
         }
-                const filenameNeedle =
+        const filenameNeedle =
           typeof query.filename === 'string' && query.filename.length > 0
             ? query.filename.toLowerCase()
             : null
-        if (filenameNeedle) items = items.filter((item) => item.filename.toLowerCase().includes(filenameNeedle))
+        if (filenameNeedle)
+          items = items.filter((item) => item.filename.toLowerCase().includes(filenameNeedle))
         return items.map((item) => publicItem(profileId, item))
       }
       if (method === 'getFileIcon') {
@@ -204,14 +207,16 @@ export function registerDownloads(): void {
 
       if (method === 'open') {
         const item = state.items.find((candidate) => candidate.id === internal)
-        if (!item?.path) return false
-        void shell.openPath(item.path!)
+        const itemPath = item?.path
+        if (!itemPath) return false
+        void shell.openPath(itemPath)
         return true
       }
       if (method === 'show') {
         const item = state.items.find((candidate) => candidate.id === internal)
-        if (!item?.path) return false
-        shell.showItemInFolder(item.path!)
+        const itemPath = item?.path
+        if (!itemPath) return false
+        shell.showItemInFolder(itemPath)
         return true
       }
       if (method === 'pause') return pauseDownload(internal)

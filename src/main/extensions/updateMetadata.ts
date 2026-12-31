@@ -76,7 +76,7 @@ export function recordExtensionUpdateInfo(
   const all = extensionUpdateInfoMap(profileId)
   const merged = { ...(all[path] ?? {}), ...patch }
   const cleaned = validUpdateInfo(merged) ?? {}
-  if (Object.keys(cleaned).length === 0) delete all[path]
+  if (Object.keys(cleaned).length === 0) Reflect.deleteProperty(all, path)
   else all[path] = cleaned
   setSettings(profileId, SETTINGS_KEY, all)
 }
@@ -85,6 +85,6 @@ export function recordExtensionUpdateInfo(
 export function forgetExtensionUpdateInfo(profileId: string, path: string): void {
   const all = extensionUpdateInfoMap(profileId)
   if (!(path in all)) return
-  delete all[path]
+  Reflect.deleteProperty(all, path)
   setSettings(profileId, SETTINGS_KEY, all)
 }

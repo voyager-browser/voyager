@@ -11,7 +11,9 @@ export function registerExtensionApiHandler(path: string, spec: ExtensionApiHand
 function permissionsFor(spec: ExtensionApiHandlerSpec, method: string): string[] {
   if (!spec.permissions) return []
   if (Array.isArray(spec.permissions)) return spec.permissions
-  return spec.permissions[method] ?? spec.permissions['*'] ?? []
+  const methodPerms: string[] | undefined = spec.permissions[method]
+  const wildcardPerms: string[] | undefined = spec.permissions['*']
+  return methodPerms ?? wildcardPerms ?? []
 }
 
 export async function invokeExtensionApi(
@@ -27,5 +29,7 @@ export async function invokeExtensionApi(
     context.manifest,
     permissionsFor(spec, call.method)
   )
-  return await Promise.resolve(spec.invoke(context, call.method, Array.isArray(call.args) ? call.args : []))
+  return await Promise.resolve(
+    spec.invoke(context, call.method, Array.isArray(call.args) ? call.args : [])
+  )
 }

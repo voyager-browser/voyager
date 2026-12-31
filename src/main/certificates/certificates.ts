@@ -1,5 +1,6 @@
 import { X509Certificate } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
+import { isIP } from 'node:net'
 import { connect, type DetailedPeerCertificate, type TLSSocket } from 'node:tls'
 import { dialog } from 'electron'
 import type {
@@ -21,10 +22,44 @@ interface CachedCertificate {
 
 const cache = new Map<string, CachedCertificate>()
 
+function isBlockedHostname(hostname: string): boolean {
+  const lower = hostname.trim().toLowerCase()
+  if (!lower || lower === 'localhost' || lower.endsWith('.localhost') || lower.endsWith('.local')) {
+    return true
+  }
+  const bare = lower.startsWith('[') && lower.endsWith(']') ? lower.slice(1, -1) : lower
+  const ipVersion = isIP(bare)
+  if (ipVersion === 4) {
+    const parts = bare.split('.').map((n) => Number(n))
+    const [a, b] = parts
+    if (a === 10 || a === 127 || a === 0) return true
+    if (a === 169 && b === 254) return true
+    if (a === 172 && b >= 16 && b <= 31) return true
+    if (a === 192 && b === 168) return true
+    if (a === 100 && b >= 64 && b <= 127) return true
+    if (a === 198 && (b === 18 || b === 19)) return true
+    if (a >= 224) return true
+    return false
+  }
+  if (ipVersion === 6) {
+    if (bare === '::1' || bare === '::') return true
+    if (bare.startsWith('fc') || bare.startsWith('fd')) return true
+    if (/^fe[89ab]/.test(bare)) return true
+    if (bare.startsWith('::ffff:')) return isBlockedHostname(bare.slice('::ffff:'.length))
+    return false
+  }
+  // Allow only plausible DNS names to avoid unexpected targets.
+  return !/^[a-z0-9._-]+$/.test(lower)
+}
+
 function hostKey(url: URL): string | null {
   if (url.protocol !== 'https:') return null
+  const hostname = url.hostname
+  if (!hostname || isBlockedHostname(hostname)) return null
   const port = url.port || '443'
-  return `${url.hostname}:${port}`
+  const portNumber = Number(port)
+  if (!Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) return null
+  return `${hostname}:${port}`
 }
 
 /** One-line representation of a distinguished name. */
@@ -124,8 +159,12 @@ function readPeerCertificate(socket: TLSSocket, url: URL): CachedCertificate | n
  * user asks for certificate details, so page loads are never delayed.
  */
 async function fetchCertificate(url: URL): Promise<CachedCertificate | null> {
+  const key = hostKey(url)
+  if (!key) return null
+
   const { host, servername } = tlsConnectionTarget(url.hostname)
   const port = Number(url.port || 443)
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return null
 
   return new Promise((resolve) => {
     let settled = false
@@ -136,11 +175,14 @@ async function fetchCertificate(url: URL): Promise<CachedCertificate | null> {
       resolve(value)
     }
 
+    // This connection only reads the peer certificate for user-requested
+    // inspection of the exact HTTPS host/port from the tab URL. It intentionally
+    // allows invalid certificates so details can still be shown.
     const socket = connect({
       host,
       port,
       servername,
-      rejectUnauthorized: false,
+      rejectUnauthorized: false, // codeql[js/disabling-certificate-validation] justified: cert inspection only, no app data sent
       ALPNProtocols: ['http/1.1'],
       timeout: CONNECT_TIMEOUT_MS
     })

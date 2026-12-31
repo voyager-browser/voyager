@@ -75,20 +75,24 @@ export class WindowController {
   private extensionPanelOpenedAt = 0
   private extensionPanelHadFocus = false
   private extensionPanelBlurTimer: NodeJS.Timeout | null = null
-  private readonly extensionPanelClosedListeners = new Set<(owner: WindowController) => void>()
+  private readonly extensionPanelClosedListeners = new Set<(_owner: WindowController) => void>()
   private disposed = false
   private incognito: boolean
   private incognitoPartition: string | null
   private readonly profileId: string
   private readonly popup: boolean
 
-  constructor(options: { incognito?: boolean; profileId?: string; popup?: boolean; title?: string } = {}) {
+  constructor(
+    options: { incognito?: boolean; profileId?: string; popup?: boolean; title?: string } = {}
+  ) {
     this.incognito = options.incognito ?? false
     this.popup = options.popup ?? false
     this.profileId = options.profileId ?? DEFAULT_PROFILE_ID
     // Incognito profiles live in an in-memory session and are never persisted.
     this.incognitoPartition = this.incognito ? `${INCOGNITO_PARTITION_PREFIX}${randomUUID()}` : null
-    this.verticalTabs = this.popup ? false : getSettings(this.profileId, 'verticalTabs', false) === true
+    this.verticalTabs = this.popup
+      ? false
+      : getSettings(this.profileId, 'verticalTabs', false) === true
     this.chromeHeight = this.popup ? 0 : DEFAULT_CHROME_HEIGHT
     if (this.incognito) this.attachIncognitoSession()
     else ensureProfileSession(this.profileId)
@@ -469,7 +473,7 @@ export class WindowController {
   }
 
   /** Observe every close path, including Escape, navigation and tab switches. */
-  onExtensionPanelClosed(listener: (owner: WindowController) => void): () => void {
+  onExtensionPanelClosed(listener: (_owner: WindowController) => void): () => void {
     this.extensionPanelClosedListeners.add(listener)
     return () => this.extensionPanelClosedListeners.delete(listener)
   }
@@ -538,7 +542,8 @@ export class WindowController {
       const installCloseShim = (): void => {
         if (this.disposed || this.window.isDestroyed() || view.webContents.isDestroyed()) return
         void view.webContents
-          .executeJavaScript(`(() => {
+          .executeJavaScript(
+            `(() => {
             const close = () => {
               const attempt = (tries) => {
                 try {
@@ -558,7 +563,8 @@ export class WindowController {
             };
             window.close = close;
             self.close = close;
-          })()`)
+          })()`
+          )
           .catch(() => undefined)
       }
       view.webContents.on('dom-ready', installCloseShim)

@@ -76,16 +76,22 @@ function saveThemeAsset(
   if (data.byteLength === 0 || data.byteLength > MAX_IMAGE_BYTES) {
     throw new Error('Theme image is too large')
   }
-  mkdirSync(themeDirectory(profileId), { recursive: true })
+  const dir = themeDirectory(profileId)
+  const root = profileDataDir(profileId)
+  if (!dir.startsWith(root)) throw new Error('Invalid theme directory')
+  mkdirSync(dir, { recursive: true })
   const fileName = `${randomUUID()}.${extension}`
-  writeFileSync(join(themeDirectory(profileId), fileName), data)
+  writeFileSync(join(dir, fileName), data)
   return themeAssetUrl(profileId, fileName)
 }
 
 function removeThemeAsset(profileId: string, url: unknown): void {
   const fileName = themeAssetFileName(url)
   if (!fileName) return
-  rmSync(join(themeDirectory(profileId), fileName), { force: true })
+  const dir = themeDirectory(profileId)
+  const root = profileDataDir(profileId)
+  if (!dir.startsWith(root)) return
+  rmSync(join(dir, fileName), { force: true })
 }
 
 function readTheme(profileId: string, dark: boolean): BrowserTheme {

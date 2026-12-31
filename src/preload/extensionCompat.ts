@@ -10,7 +10,7 @@ import type { ExtensionTabsEventDetails } from '../shared/extensionTabEvents'
 import type { ExtensionWebNavigationDetails } from '../shared/extensionNavigation'
 import { IpcChannels } from '../shared/ipc-channels'
 
-type Listener = (details: ExtensionWebNavigationDetails) => void
+type Listener = (_details: ExtensionWebNavigationDetails) => void
 
 interface ExtensionTabsCreateDetails {
   url?: string
@@ -60,7 +60,7 @@ const safeInvoke = (channel: string, fallback: unknown, ...args: unknown[]): Pro
  * it must not close over anything outside its own body.
  */
 const install = function install(): void {
-  const self = install as any
+  const self = install as unknown as { attempts?: number }
   self.attempts = (self.attempts ?? 0) + 1
   const chrome = (globalThis as any).chrome
   if (!chrome) {
@@ -69,9 +69,11 @@ const install = function install(): void {
     return
   }
 
-  const define = (target: any, key: string, value: any): boolean => {
+  const define = (target: unknown, key: string, value: unknown): boolean => {
+    if (!target || (typeof target !== 'object' && typeof target !== 'function')) return false
+    const obj = target as Record<string, unknown>
     try {
-      Object.defineProperty(target, key, {
+      Object.defineProperty(obj, key, {
         value,
         enumerable: true,
         configurable: true,
@@ -80,7 +82,7 @@ const install = function install(): void {
       return true
     } catch {
       try {
-        target[key] = value
+        obj[key] = value
         return true
       } catch {
         return false
@@ -110,7 +112,10 @@ const install = function install(): void {
 
     const frameLookup =
       (value: null | never[]) =>
-      (_details: unknown, callback?: (result: null | never[]) => void): Promise<null | never[]> => {
+      (
+        _details: unknown,
+        callback?: (_result: null | never[]) => void
+      ): Promise<null | never[]> => {
         const result = Promise.resolve(value)
         if (callback) void result.then(callback)
         return result
@@ -160,8 +165,8 @@ const install = function install(): void {
       const tabs = chrome.tabs ?? {}
       const create = (
         details?: ExtensionTabsCreateDetails,
-        callback?: (tab: any) => void
-      ): Promise<any> => {
+        callback?: (_tab: unknown) => void
+      ): Promise<unknown> => {
         const input = details && typeof details === 'object' ? details : {}
         const lookup = (globalThis as any).__voyagerExtensionTabsCall
         const result = Promise.resolve(createTab(input)).then((id: unknown) => {
@@ -193,8 +198,8 @@ const install = function install(): void {
       const call = (
         payload: unknown,
         fallback: unknown,
-        callback?: (result: any) => void
-      ): Promise<any> => {
+        callback?: (_result: unknown) => void
+      ): Promise<unknown> => {
         const result = Promise.resolve(tabsCall(payload)).then((value) =>
           value === null || value === undefined ? fallback : value
         )

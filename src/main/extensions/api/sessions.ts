@@ -178,7 +178,8 @@ function deviceSessions(profileId: string): ChromeSession[] {
 }
 
 function openSavedTabs(profileId: string, tabs: SessionTabRecord[]): WindowController {
-  const [first, ...rest] = tabs
+  const first = tabs.at(0)
+  const rest = tabs.slice(1)
   const controller = createWindow({ profileId, url: first?.url })
   for (const tab of rest) {
     const id = controller.tabs.create({ url: tab.url, active: false })

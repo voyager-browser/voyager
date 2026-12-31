@@ -148,13 +148,15 @@ function scheduleNext(context: ExtensionApiContext, key: string, utterance: Acti
   }
   const delay = delayFor(state)
   if (utterance.index >= utterance.words.length) {
-    utterance.timer = setTimeout(() => finish(context, key, utterance), delay)
+    utterance.timer = setTimeout(() => {
+      finish(context, key, utterance)
+    }, delay)
     return
   }
   utterance.timer = setTimeout(() => {
     utterance.timer = null
     if (active.get(key) !== utterance) return
-    const span = utterance.words[utterance.index]
+    const span = utterance.words.at(utterance.index)
     if (!span) {
       finish(context, key, utterance)
       return

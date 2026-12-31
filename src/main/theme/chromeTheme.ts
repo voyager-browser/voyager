@@ -6,7 +6,7 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs'
-import { join, resolve, sep } from 'node:path'
+import { resolve, sep } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
 import { deriveChromeThemeColors } from '../../shared/theme'
 import type { BrowserThemeColors, BrowserThemeSource, ThemeFileInput } from '../../shared/types'
@@ -223,13 +223,16 @@ interface ManifestInfo {
 /** Convert a Chrome extension manifest into Voyager's theme colors and assets. */
 function readManifest(value: unknown, dark: boolean): ManifestInfo {
   if (!value || typeof value !== 'object') throw new Error('Theme manifest must be a JSON object')
-  const manifest = value as Record<string, any>
+  const manifest = value as Record<string, unknown>
   const theme = manifest.theme
   if (!theme || typeof theme !== 'object') {
     throw new Error('Selected file is not a Chrome theme (no theme section)')
   }
+  const themeRecord = theme as Record<string, unknown>
   const images: Record<string, unknown> =
-    theme.images && typeof theme.images === 'object' ? theme.images : {}
+    themeRecord.images && typeof themeRecord.images === 'object'
+      ? (themeRecord.images as Record<string, unknown>)
+      : {}
   const imagePaths: string[] = []
   for (const value of Object.values(images)) {
     if (typeof value === 'string') imagePaths.push(value)
@@ -243,7 +246,7 @@ function readManifest(value: unknown, dark: boolean): ManifestInfo {
         ? manifest.name.trim()
         : 'Imported Chrome theme',
     ...(typeof manifest.version === 'string' ? { version: manifest.version } : {}),
-    colors: deriveChromeThemeColors(theme.colors, dark),
+    colors: deriveChromeThemeColors(themeRecord.colors, dark),
     imagePaths
   }
 }
@@ -293,7 +296,8 @@ export function readThemeDirectory(
   source: BrowserThemeSource = 'chrome-extension'
 ): ChromeThemeArtifact | null {
   const root = resolve(path)
-  const manifestPath = join(root, 'manifest.json')
+  const manifestPath = resolve(root, 'manifest.json')
+  if (!manifestPath.startsWith(root + sep)) return null
   if (!existsSync(manifestPath)) return null
 
   let parsed: unknown
@@ -358,9 +362,11 @@ export function parseThemeFiles(files: ThemeFileInput[], dark: boolean): ChromeT
   if (crx) return parseCrxTheme(Buffer.from(crx.data, 'base64'), dark)
 
   const jsonFiles = files.filter((file) => /\.json$/i.test(file.name))
+  if (jsonFiles.length === 0) {
+    throw new Error('Select a Chrome theme .crx, .zip or manifest.json file')
+  }
   const manifestFile =
     jsonFiles.find((file) => baseName(file.name) === 'manifest.json') ?? jsonFiles[0]
-  if (!manifestFile) throw new Error('Select a Chrome theme .crx, .zip or manifest.json file')
   if (manifestFile.data.length > MAX_FILE_BYTES * 2) {
     throw new Error('Theme manifest is too large')
   }

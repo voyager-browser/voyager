@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
-import { join, resolve, sep } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { app } from 'electron'
 import { inflateRawSync } from 'node:zlib'
 import { crxSigningIdentity, verifyCrx3Signature, type CrxSigningIdentity } from './crxSignature'
@@ -265,7 +265,7 @@ function extractArchive(archive: Buffer, destination: string): void {
       throw new Error('The extension archive exceeds the extraction budget.')
     }
     written += contents.length
-    mkdirSync(confinedPath(target, '..'), { recursive: true })
+    mkdirSync(dirname(target), { recursive: true })
     writeFileSync(target, contents)
   }
 }

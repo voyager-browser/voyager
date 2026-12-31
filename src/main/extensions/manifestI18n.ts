@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import { app } from 'electron'
 
 export interface MessageEntry {
@@ -29,9 +29,10 @@ export function extensionMessages(
   const defaultLocale = safeLocale(manifest.default_locale, 'en')
   const uiLocale = app.getLocale()
   const candidates = [uiLocale, uiLocale.split('-')[0] ?? uiLocale, defaultLocale, 'en']
-  const root = join(extensionPath ?? '', '_locales')
+  const root = resolve(join(extensionPath ?? '', '_locales'))
   for (const candidate of candidates) {
-    const file = join(root, safeLocale(candidate, defaultLocale), 'messages.json')
+    const file = resolve(root, safeLocale(candidate, defaultLocale), 'messages.json')
+    if (file !== root && !file.startsWith(`${root}${sep}`)) continue
     if (!existsSync(file)) continue
     try {
       const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))

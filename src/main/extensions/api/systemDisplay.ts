@@ -85,9 +85,15 @@ function emitDisplayChanged(): void {
 export function attachSystemDisplayEvents(): void {
   if (attached) return
   attached = true
-  screen.on('display-added', () => emitDisplayChanged())
-  screen.on('display-removed', () => emitDisplayChanged())
-  screen.on('display-metrics-changed', () => emitDisplayChanged())
+  screen.on('display-added', () => {
+    emitDisplayChanged()
+  })
+  screen.on('display-removed', () => {
+    emitDisplayChanged()
+  })
+  screen.on('display-metrics-changed', () => {
+    emitDisplayChanged()
+  })
 }
 
 export function registerSystemDisplay(): void {

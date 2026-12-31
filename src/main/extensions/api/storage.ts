@@ -21,7 +21,7 @@ export function setApiSetting(profileId: string, key: string, value: unknown): v
 
 export function deleteApiSetting(profileId: string, key: string): void {
   const next = all(profileId)
-  delete next[key]
+  Reflect.deleteProperty(next, key)
   setSettings(profileId, STORAGE_KEY, next)
 }
 

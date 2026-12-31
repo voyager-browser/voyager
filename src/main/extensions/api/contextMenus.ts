@@ -247,7 +247,9 @@ export function registerContextMenus(): void {
     permissions: ['contextMenus'],
     invoke(context, method, args): unknown {
       const items = readItems(context.profileId, context.extensionId)
-      const save = (): void => writeItems(context.profileId, context.extensionId, items)
+      const save = (): void => {
+        writeItems(context.profileId, context.extensionId, items)
+      }
 
       if (method === 'create') {
         const properties = record(typeof args[0] === 'object' ? args[0] : args[1])

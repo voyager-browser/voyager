@@ -8,14 +8,14 @@ import type {
 /** Handler shared by frame IPC (ipcMain) and extension service-worker IPC. */
 export type ExtensionInvokeHandler = (
   event: IpcMainInvokeEvent | IpcMainServiceWorkerInvokeEvent,
-  ...args: any[]
+  ..._args: any[]
 ) => unknown
 
 /** Lifecycle surface shared by permission prompts and native messaging ports. */
 export interface WorkerSender {
   isDestroyed(): boolean
-  onDestroyed(listener: () => void): void
-  removeDestroyedListener(listener: () => void): void
+  onDestroyed(_listener: () => void): void
+  removeDestroyedListener(_listener: () => void): void
 }
 
 /** Adapt a service worker's stopped status to a sender lifecycle. */
@@ -83,7 +83,9 @@ export function attachExtensionServiceWorkerIpc(ses: Session): void {
 
   const state: SessionState = {
     channels: new WeakMap<ServiceWorkerMain, Set<string>>(),
-    registerRunning: () => {}
+    registerRunning: () => {
+      // No-op until a running-status listener is attached below.
+    }
   }
   attachedSessions.set(ses, state)
   ;(ses as NodeJS.EventEmitter).once('destroyed', () => attachedSessions.delete(ses))

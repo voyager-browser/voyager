@@ -5,7 +5,7 @@
  */
 
 import { existsSync, lstatSync, readdirSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 const KNOWN_DEVICES = new Set([
   'con',
@@ -70,9 +70,10 @@ export function isIllegalExtensionEntry(name: string): boolean {
 
 /** Remove illegal entries from an already-unpacked extension directory. */
 export function removeIllegalExtensionFiles(root: string): void {
-  if (!existsSync(root)) return
-  for (const entry of readdirSync(root)) {
-    const path = join(root, entry)
+  const resolvedRoot = resolve(root)
+  if (!existsSync(resolvedRoot)) return
+  for (const entry of readdirSync(resolvedRoot)) {
+    const path = join(resolvedRoot, entry)
     const stat = lstatSync(path, { throwIfNoEntry: false })
     if (!stat || stat.isSymbolicLink() || isIllegalExtensionEntry(entry)) {
       rmSync(path, { recursive: true, force: true })

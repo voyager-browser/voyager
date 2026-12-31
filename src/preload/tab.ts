@@ -38,7 +38,7 @@ void webFrame.executeJavaScript(`
       configurable: true,
       writable: true,
       value: function prompt(message, defaultValue) {
-        return window.${PROMPT_BRIDGE}(
+        return window[${JSON.stringify(PROMPT_BRIDGE)}](
           message === undefined ? '' : String(message),
           defaultValue === undefined ? '' : String(defaultValue)
         )

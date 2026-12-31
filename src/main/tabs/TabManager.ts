@@ -458,14 +458,20 @@ export class TabManager {
       return
     }
     if (entry) this.syncInternalFavicon(entry, url)
-    if (url.startsWith('javascript:')) {
-      let code = url.slice('javascript:'.length)
+    const trimmedUrl = url.trimStart()
+    const lowerUrl = trimmedUrl.toLowerCase()
+    if (lowerUrl.startsWith('javascript:')) {
+      let code = trimmedUrl.slice('javascript:'.length)
       try {
         code = decodeURIComponent(code)
       } catch {
         // Leave malformed escapes untouched; executeJavaScript will report.
       }
       void wc.executeJavaScript(code, true).catch(() => undefined)
+      return
+    }
+    // Block dangerous schemes that must not be navigated/executed from URL input.
+    if (lowerUrl.startsWith('vbscript:') || lowerUrl.startsWith('data:')) {
       return
     }
     void wc.loadURL(url)

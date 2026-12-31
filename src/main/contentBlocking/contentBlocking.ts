@@ -682,7 +682,9 @@ export function attachContentBlocking(
 
   // Chrome match-pattern scheme wildcard covers exactly http and https.
   registerWebRequestHandler(ses, 'onBeforeRequest', (details, callback) => {
-    const passthrough = (): void => callback({ cancel: false })
+    const passthrough = (): void => {
+      callback({ cancel: false })
+    }
     if (isExtensionApiShuttingDown()) {
       passthrough()
       return

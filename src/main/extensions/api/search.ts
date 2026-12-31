@@ -23,7 +23,7 @@ function targetWindow(profileId: string): WindowController | null {
     const contents = id === null ? null : electronWebContents.fromId(id)
     return contents?.session === ses
   })
-  return inSession ?? windows.find((window) => window.window.isFocused()) ?? windows[0] ?? null
+  return inSession ?? windows.find((window) => window.window.isFocused()) ?? windows.at(0) ?? null
 }
 
 export function registerSearch(): void {
