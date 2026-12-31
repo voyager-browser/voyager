@@ -2,16 +2,28 @@ import en from './locales/en.json'
 import es from './locales/es.json'
 import zhCN from './locales/zh-CN.json'
 import {
+  DEFAULT_LANGUAGE_SETTING,
   DEFAULT_LOCALE,
   LOCALE_LABELS,
   SUPPORTED_LOCALES,
+  isLanguageSetting,
   isLocale,
+  resolveLocaleFromSystem,
+  type LanguageSetting,
   type Locale,
   type TranslationDictionary
 } from './types'
 
-export { DEFAULT_LOCALE, LOCALE_LABELS, SUPPORTED_LOCALES, isLocale }
-export type { Locale, TranslationDictionary }
+export {
+  DEFAULT_LANGUAGE_SETTING,
+  DEFAULT_LOCALE,
+  LOCALE_LABELS,
+  SUPPORTED_LOCALES,
+  isLanguageSetting,
+  isLocale,
+  resolveLocaleFromSystem
+}
+export type { LanguageSetting, Locale, TranslationDictionary }
 
 const dictionaries: Record<Locale, TranslationDictionary> = {
   en,

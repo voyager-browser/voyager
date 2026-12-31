@@ -1,6 +1,5 @@
 {
   "app.name": "Voyager",
-
   "menu.settings": "Ajustes…",
   "menu.file": "Archivo",
   "menu.newWindow": "Nueva ventana",
@@ -28,7 +27,6 @@
   "menu.noRecentTabs": "No hay pestañas recientes",
   "menu.clearHistory": "Borrar historial…",
   "menu.window": "Ventana",
-
   "settings.title": "Ajustes",
   "settings.searchPlaceholder": "Buscar ajustes",
   "settings.language": "Idioma",
@@ -39,7 +37,6 @@
   "settings.general": "General",
   "settings.homepage": "Página de inicio",
   "settings.searchEngine": "Motor de búsqueda",
-
   "common.cancel": "Cancelar",
   "common.ok": "Aceptar",
   "common.save": "Guardar",
@@ -48,11 +45,9 @@
   "common.confirm": "Confirmar",
   "common.loading": "Cargando…",
   "common.search": "Buscar",
-
   "tabs.newTab": "Nueva pestaña",
   "tabs.closeTab": "Cerrar pestaña",
   "tabs.untitled": "Sin título",
-
   "chrome.back": "Atrás",
   "chrome.forward": "Adelante",
   "chrome.reload": "Recargar",
@@ -63,26 +58,21 @@
   "chrome.openHistory": "Abrir historial",
   "chrome.downloads": "Descargas",
   "chrome.extensions": "Extensiones",
-
   "start.title": "Nueva pestaña",
   "start.searchPlaceholder": "Buscar en la web",
-
   "history.title": "Historial",
   "history.clear": "Borrar historial",
   "history.empty": "Aún no hay historial",
   "history.searchPlaceholder": "Buscar en el historial",
-
   "bookmarks.title": "Marcadores",
   "bookmarks.add": "Añadir marcador",
   "bookmarks.empty": "Aún no hay marcadores",
-
   "downloads.title": "Descargas",
   "downloads.empty": "Aún no hay descargas",
-
   "permissions.allow": "Permitir",
   "permissions.block": "Bloquear",
   "permissions.ask": "Preguntar",
-
   "dialog.leaveSite": "¿Salir del sitio?",
-  "dialog.changesMayNotBeSaved": "Es posible que los cambios que hiciste no se guarden."
+  "dialog.changesMayNotBeSaved": "Es posible que los cambios que hiciste no se guarden.",
+  "settings.languageSystem": "Predeterminado del sistema"
 }

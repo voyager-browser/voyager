@@ -18,7 +18,12 @@ import { VerticalTabStrip } from './components/VerticalTabStrip'
 import { focusOmnibox, installChromeShortcuts } from './lib/shortcuts'
 import type { MenuAnchor } from './lib/menuAnchor'
 import { DEFAULT_SEARCH_ENGINE, isSearchEngineId } from '../../shared/search'
-import { DEFAULT_LOCALE, isLocale, setLocale } from '../../shared/i18n'
+import {
+  DEFAULT_LANGUAGE_SETTING,
+  isLanguageSetting,
+  resolveLocaleFromSystem,
+  setLocale
+} from '../../shared/i18n'
 import type { UserPreferences } from '../../shared/types'
 import { useBookmarksStore } from './state/bookmarksStore'
 import { useBrowserStore } from './state/browserStore'
@@ -95,7 +100,13 @@ export default function App(): React.JSX.Element {
       if (typeof prefs.homeUrl === 'string' && prefs.homeUrl.trim()) {
         store.setHomeUrl(prefs.homeUrl)
       }
-      const nextLocale = isLocale(prefs.language) ? prefs.language : DEFAULT_LOCALE
+      const setting = isLanguageSetting(prefs.language) ? prefs.language : DEFAULT_LANGUAGE_SETTING
+      const nextLocale =
+        setting === 'system'
+          ? resolveLocaleFromSystem(
+              navigator.languages?.length ? navigator.languages : [navigator.language]
+            )
+          : setting
       setLocale(nextLocale)
       document.documentElement.lang = nextLocale
     }

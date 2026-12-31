@@ -1,6 +1,5 @@
 {
   "app.name": "Voyager",
-
   "menu.settings": "Settings…",
   "menu.file": "File",
   "menu.newWindow": "New Window",
@@ -28,7 +27,6 @@
   "menu.noRecentTabs": "No Recent Tabs",
   "menu.clearHistory": "Clear History…",
   "menu.window": "Window",
-
   "settings.title": "Settings",
   "settings.searchPlaceholder": "Search settings",
   "settings.language": "Language",
@@ -39,7 +37,6 @@
   "settings.general": "General",
   "settings.homepage": "Homepage",
   "settings.searchEngine": "Search engine",
-
   "common.cancel": "Cancel",
   "common.ok": "OK",
   "common.save": "Save",
@@ -48,11 +45,9 @@
   "common.confirm": "Confirm",
   "common.loading": "Loading…",
   "common.search": "Search",
-
   "tabs.newTab": "New Tab",
   "tabs.closeTab": "Close tab",
   "tabs.untitled": "Untitled",
-
   "chrome.back": "Back",
   "chrome.forward": "Forward",
   "chrome.reload": "Reload",
@@ -63,26 +58,21 @@
   "chrome.openHistory": "Open history",
   "chrome.downloads": "Downloads",
   "chrome.extensions": "Extensions",
-
   "start.title": "New Tab",
   "start.searchPlaceholder": "Search the web",
-
   "history.title": "History",
   "history.clear": "Clear history",
   "history.empty": "No history yet",
   "history.searchPlaceholder": "Search history",
-
   "bookmarks.title": "Bookmarks",
   "bookmarks.add": "Add bookmark",
   "bookmarks.empty": "No bookmarks yet",
-
   "downloads.title": "Downloads",
   "downloads.empty": "No downloads yet",
-
   "permissions.allow": "Allow",
   "permissions.block": "Block",
   "permissions.ask": "Ask",
-
   "dialog.leaveSite": "Leave site?",
-  "dialog.changesMayNotBeSaved": "Changes you made may not be saved."
+  "dialog.changesMayNotBeSaved": "Changes you made may not be saved.",
+  "settings.languageSystem": "System default"
 }

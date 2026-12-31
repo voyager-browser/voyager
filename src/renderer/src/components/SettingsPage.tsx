@@ -29,7 +29,13 @@ import { useDownloadsStore } from '../state/downloadsStore'
 import { useTheme } from './providers/theme-context'
 import { useBrowserStore } from '../state/browserStore'
 import { DEFAULT_SEARCH_ENGINE, SEARCH_ENGINES, type SearchEngineId } from '../../../shared/search'
-import { DEFAULT_LOCALE, availableLocales, isLocale, setLocale } from '../../../shared/i18n'
+import {
+  DEFAULT_LANGUAGE_SETTING,
+  availableLocales,
+  isLanguageSetting,
+  resolveLocaleFromSystem,
+  setLocale
+} from '../../../shared/i18n'
 import { useI18n } from '../lib/i18n'
 import { DEFAULT_FILTER_LISTS, FILTER_LISTS } from '../../../shared/filter-lists'
 import { DEFAULT_NEW_TAB_URL } from '../../../shared/constants'
@@ -907,15 +913,26 @@ export function SettingsPage(): React.JSX.Element {
               <p className="mb-3 text-[13px] text-muted">{t('settings.languageDescription')}</p>
               <select
                 className="rounded-md border border-border bg-bg px-2 py-1 text-[13px] text-fg"
-                value={isLocale(preferences.language) ? preferences.language : DEFAULT_LOCALE}
+                value={
+                  isLanguageSetting(preferences.language)
+                    ? preferences.language
+                    : DEFAULT_LANGUAGE_SETTING
+                }
                 onChange={(e) => {
                   const language = e.target.value
-                  if (!isLocale(language)) return
-                  setLocale(language)
-                  document.documentElement.lang = language
+                  if (!isLanguageSetting(language)) return
+                  const resolved =
+                    language === 'system'
+                      ? resolveLocaleFromSystem(
+                          navigator.languages?.length ? navigator.languages : [navigator.language]
+                        )
+                      : language
+                  setLocale(resolved)
+                  document.documentElement.lang = resolved
                   void window.voyager.settings.set('language', language)
                 }}
               >
+                <option value="system">{t('settings.languageSystem')}</option>
                 {availableLocales().map((locale) => (
                   <option key={locale.value} value={locale.value}>
                     {locale.label}

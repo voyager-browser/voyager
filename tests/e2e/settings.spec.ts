@@ -386,3 +386,18 @@ test('deleting the settings profile retargets Settings to the default profile', 
     .poll(async () => (await settings.evaluate(() => window.voyager.settings.get())).verticalTabs)
     .toBe(false)
 })
+
+test('language preference can be changed and persists in settings', async ({ voyager }) => {
+  const settings = await openSettings(voyager)
+  const section = settings.locator('[data-settings-section="language"]')
+  const select = section.locator('select')
+
+  await expect(select).toHaveValue('system')
+  await select.selectOption('es')
+
+  await expect
+    .poll(async () => (await settings.evaluate(() => window.voyager.settings.get())).language)
+    .toBe('es')
+  await expect(select).toHaveValue('es')
+  await expect(section.getByRole('heading', { name: 'Idioma' })).toBeVisible()
+})

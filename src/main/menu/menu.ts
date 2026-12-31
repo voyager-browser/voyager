@@ -9,7 +9,14 @@ import { sessionForProfile } from '../profiles/session'
 import { openSettingsWindow } from '../window/settingsWindow'
 import { createWindow, createIncognitoWindow } from '../window/createWindow'
 import { activeWindow, onActiveWindowChange } from '../window/windowRegistry'
-import { t } from '../../shared/i18n'
+import {
+  DEFAULT_LANGUAGE_SETTING,
+  isLanguageSetting,
+  resolveLocaleFromSystem,
+  setLocale,
+  t
+} from '../../shared/i18n'
+import type { Locale } from '../../shared/i18n'
 
 export function refreshAppMenu(): void {
   createAppMenu()
@@ -23,7 +30,24 @@ onActiveWindowChange(() => {
   if (app.isReady()) refreshAppMenu()
 })
 
+function resolveLanguageSetting(value: unknown): 'system' | Locale {
+  return isLanguageSetting(value) ? value : DEFAULT_LANGUAGE_SETTING
+}
+
+function activeLocale(): void {
+  const profileId = activeWindow()?.profile ?? DEFAULT_PROFILE_ID
+  const setting = resolveLanguageSetting(
+    getSettings(profileId, 'language', DEFAULT_LANGUAGE_SETTING)
+  )
+  const locale =
+    setting === 'system'
+      ? resolveLocaleFromSystem(app.getPreferredSystemLanguages?.() ?? [app.getLocale()])
+      : setting
+  setLocale(locale)
+}
+
 export function createAppMenu(): void {
+  activeLocale()
   const isMac = process.platform === 'darwin'
   // Always resolve commands against the focused window: a single refresh must
   // never pin the shared application menu to the window that triggered it.
@@ -66,7 +90,9 @@ export function createAppMenu(): void {
           label: t('menu.settings'),
           accelerator: 'CmdOrCtrl+Comma',
           icon: nativeImage.createMenuSymbol('gearshape'),
-          click: () => openSettingsWindow(undefined, controller()?.profile)
+          click: () => {
+            openSettingsWindow(undefined, controller()?.profile)
+          }
         },
         { type: 'separator' },
         { role: 'hide' },
@@ -83,12 +109,16 @@ export function createAppMenu(): void {
       {
         label: t('menu.newWindow'),
         accelerator: 'CmdOrCtrl+N',
-        click: () => createWindow({ profileId: controller()?.profile })
+        click: () => {
+          createWindow({ profileId: controller()?.profile })
+        }
       },
       {
         label: t('menu.newIncognitoWindow'),
         accelerator: 'CmdOrCtrl+Shift+N',
-        click: () => createIncognitoWindow(undefined, controller()?.profile)
+        click: () => {
+          createIncognitoWindow(undefined, controller()?.profile)
+        }
       },
       { type: 'separator' },
       { role: 'close' },
@@ -113,28 +143,38 @@ export function createAppMenu(): void {
     {
       label: t('menu.reload'),
       accelerator: 'CmdOrCtrl+R',
-      click: () => controller()?.tabs.reload()
+      click: () => {
+        controller()?.tabs.reload()
+      }
     },
     {
       label: t('menu.toggleDeveloperTools'),
       accelerator: 'Alt+CmdOrCtrl+I',
-      click: () => controller()?.tabs.toggleDevTools()
+      click: () => {
+        controller()?.tabs.toggleDevTools()
+      }
     },
     { type: 'separator' },
     {
       label: t('menu.actualSize'),
       accelerator: 'CmdOrCtrl+0',
-      click: () => controller()?.tabs.zoomReset()
+      click: () => {
+        controller()?.tabs.zoomReset()
+      }
     },
     {
       label: t('menu.zoomIn'),
       accelerator: 'CmdOrCtrl+Plus',
-      click: () => controller()?.tabs.zoomIn()
+      click: () => {
+        controller()?.tabs.zoomIn()
+      }
     },
     {
       label: t('menu.zoomOut'),
       accelerator: 'CmdOrCtrl+-',
-      click: () => controller()?.tabs.zoomOut()
+      click: () => {
+        controller()?.tabs.zoomOut()
+      }
     },
     { type: 'separator' },
     {
@@ -192,13 +232,17 @@ export function createAppMenu(): void {
       {
         label: t('menu.bookmarkThisPage'),
         accelerator: 'CmdOrCtrl+D',
-        click: () => controller()?.bookmarkActivePage()
+        click: () => {
+          controller()?.bookmarkActivePage()
+        }
       },
       { type: 'separator' },
       {
         label: t('menu.bookmarksManager'),
         accelerator: 'CmdOrCtrl+Shift+O',
-        click: () => controller()?.sendToChrome(IpcChannels.UiOpenBookmarksManager)
+        click: () => {
+          controller()?.sendToChrome(IpcChannels.UiOpenBookmarksManager)
+        }
       }
     ]
   })
@@ -206,27 +250,44 @@ export function createAppMenu(): void {
   template.push({
     label: t('menu.history'),
     submenu: [
-      { label: t('menu.showHistory'), accelerator: 'CmdOrCtrl+Y', click: () => openHistory(false) },
+      {
+        label: t('menu.showHistory'),
+        accelerator: 'CmdOrCtrl+Y',
+        click: () => {
+          openHistory(false)
+        }
+      },
       { type: 'separator' },
       {
         label: t('menu.back'),
         accelerator: 'CmdOrCtrl+[',
-        click: () => controller()?.tabs.goBack()
+        click: () => {
+          controller()?.tabs.goBack()
+        }
       },
       {
         label: t('menu.forward'),
         accelerator: 'CmdOrCtrl+]',
-        click: () => controller()?.tabs.goForward()
+        click: () => {
+          controller()?.tabs.goForward()
+        }
       },
       { type: 'separator' },
       {
         label: t('menu.reopenClosedTab'),
         accelerator: 'CmdOrCtrl+Shift+T',
-        click: () => controller()?.tabs.reopenLastClosed()
+        click: () => {
+          controller()?.tabs.reopenLastClosed()
+        }
       },
       { label: t('menu.recentlyClosed'), submenu: recentClosed },
       { type: 'separator' },
-      { label: t('menu.clearHistory'), click: () => openHistory(true) }
+      {
+        label: t('menu.clearHistory'),
+        click: () => {
+          openHistory(true)
+        }
+      }
     ]
   })
 

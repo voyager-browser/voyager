@@ -4,6 +4,7 @@
 # The Crowdin project name/ID can be filled in after the project is created.
 
 project_id_env: 'CROWDIN_PROJECT_ID'
+# codacy-disable-next-line Security/HardcodedSecrets
 api_token_env: 'CROWDIN_PERSONAL_TOKEN'
 preserve_hierarchy: true
 

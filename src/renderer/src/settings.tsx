@@ -2,18 +2,31 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { SettingsPage } from './components/SettingsPage'
 import { ThemeProvider } from './components/providers/ThemeProvider'
-import { DEFAULT_LOCALE, isLocale, setLocale } from '../../shared/i18n'
+import {
+  DEFAULT_LANGUAGE_SETTING,
+  isLanguageSetting,
+  resolveLocaleFromSystem,
+  setLocale
+} from '../../shared/i18n'
 import './styles/globals.css'
 
-void window.voyager.settings.get().then((prefs) => {
-  const nextLocale = isLocale(prefs.language) ? prefs.language : DEFAULT_LOCALE
+function applyLanguage(settingValue: unknown): void {
+  const setting = isLanguageSetting(settingValue) ? settingValue : DEFAULT_LANGUAGE_SETTING
+  const nextLocale =
+    setting === 'system'
+      ? resolveLocaleFromSystem(
+          navigator.languages?.length ? navigator.languages : [navigator.language]
+        )
+      : setting
   setLocale(nextLocale)
   document.documentElement.lang = nextLocale
+}
+
+void window.voyager.settings.get().then((prefs) => {
+  applyLanguage(prefs.language)
 })
 window.voyager.settings.onChanged((prefs) => {
-  const nextLocale = isLocale(prefs.language) ? prefs.language : DEFAULT_LOCALE
-  setLocale(nextLocale)
-  document.documentElement.lang = nextLocale
+  applyLanguage(prefs.language)
 })
 
 const container = document.getElementById('root')

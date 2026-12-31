@@ -1,6 +1,5 @@
 {
   "app.name": "Voyager",
-
   "menu.settings": "设置…",
   "menu.file": "文件",
   "menu.newWindow": "新建窗口",
@@ -28,7 +27,6 @@
   "menu.noRecentTabs": "没有最近关闭的标签页",
   "menu.clearHistory": "清除历史记录…",
   "menu.window": "窗口",
-
   "settings.title": "设置",
   "settings.searchPlaceholder": "搜索设置",
   "settings.language": "语言",
@@ -39,7 +37,6 @@
   "settings.general": "常规",
   "settings.homepage": "主页",
   "settings.searchEngine": "搜索引擎",
-
   "common.cancel": "取消",
   "common.ok": "确定",
   "common.save": "保存",
@@ -48,11 +45,9 @@
   "common.confirm": "确认",
   "common.loading": "加载中…",
   "common.search": "搜索",
-
   "tabs.newTab": "新标签页",
   "tabs.closeTab": "关闭标签页",
   "tabs.untitled": "无标题",
-
   "chrome.back": "后退",
   "chrome.forward": "前进",
   "chrome.reload": "重新加载",
@@ -63,26 +58,21 @@
   "chrome.openHistory": "打开历史记录",
   "chrome.downloads": "下载",
   "chrome.extensions": "扩展",
-
   "start.title": "新标签页",
   "start.searchPlaceholder": "搜索网页",
-
   "history.title": "历史记录",
   "history.clear": "清除历史记录",
   "history.empty": "暂无历史记录",
   "history.searchPlaceholder": "搜索历史记录",
-
   "bookmarks.title": "书签",
   "bookmarks.add": "添加书签",
   "bookmarks.empty": "暂无书签",
-
   "downloads.title": "下载",
   "downloads.empty": "暂无下载",
-
   "permissions.allow": "允许",
   "permissions.block": "阻止",
   "permissions.ask": "询问",
-
   "dialog.leaveSite": "要离开此网站吗？",
-  "dialog.changesMayNotBeSaved": "您所做的更改可能不会保存。"
+  "dialog.changesMayNotBeSaved": "您所做的更改可能不会保存。",
+  "settings.languageSystem": "系统默认"
 }
