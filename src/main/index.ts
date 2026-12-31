@@ -1,4 +1,3 @@
-import { statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { app, protocol } from 'electron'
 import { autoUpdater } from 'electron-updater'
@@ -102,11 +101,12 @@ app.on('will-quit', () => {
  * not. electron-updater delivers NSIS updates, so an MSI-managed install must
  * not apply them (that would leave a second, unmanaged installation).
  */
-function isMsiManagedInstall(): boolean {
+async function isMsiManagedInstall(): Promise<boolean> {
   if (process.platform !== 'win32' || !app.isPackaged) return false
   const uninstallerPath = join(dirname(app.getPath('exe')), 'Uninstall Voyager.exe')
   try {
-    statSync(uninstallerPath)
+    const fs = await import('node:fs')
+    fs.statSync(uninstallerPath)
     return false
   } catch {
     return true
@@ -130,7 +130,7 @@ app.whenReady().then(async (): Promise<void> => {
   })
   registerWindow(controller)
   createAppMenu()
-  if (isMsiManagedInstall()) {
+  if (await isMsiManagedInstall()) {
     console.log(
       'Auto-update skipped for MSI-managed install; uninstall it and install the NSIS build to migrate.'
     )
