@@ -48,7 +48,7 @@ const storageKey = (extensionId: string): string => `${PATH}:${extensionId}`
 
 function readStore(profileId: string, extensionId: string): SettingStore {
   const stored = getApiSetting<SettingStore>(profileId, storageKey(extensionId), {})
-  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {}
+  if (typeof stored !== 'object' || Array.isArray(stored)) return {}
   const result: SettingStore = {}
   for (const [type, rules] of Object.entries(stored)) {
     if (rules && typeof rules === 'object' && !Array.isArray(rules)) {
@@ -274,7 +274,7 @@ function invokeContentSettings(
       })
       if (rules[key]) {
         kept = { ...rules }
-        delete kept[key]
+        Reflect.deleteProperty(kept, key)
       }
     } else {
       kept = Object.fromEntries(
@@ -289,7 +289,7 @@ function invokeContentSettings(
         emit(profileId, { ...setting, value: DEFAULT_VALUE })
       }
     }
-    if (Object.keys(kept).length === 0) delete store[contentType]
+    if (Object.keys(kept).length === 0) Reflect.deleteProperty(store, contentType)
     else store[contentType] = kept
     saveStore(profileId, context.extensionId, store)
     return undefined

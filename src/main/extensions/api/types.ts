@@ -18,8 +18,8 @@ export interface ExtensionApiHandlerSpec {
   /** Permission keys required globally or per method (`*` is the fallback). */
   permissions?: string[] | Record<string, string[]>
   invoke: (
-    _context: ExtensionApiContext,
-    _method: string,
-    _args: unknown[]
+    context: ExtensionApiContext,
+    method: string,
+    args: unknown[]
   ) => unknown | Promise<unknown>
 }

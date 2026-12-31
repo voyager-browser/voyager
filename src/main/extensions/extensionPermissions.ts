@@ -116,7 +116,7 @@ export function recordExtensionPermissionDecision(
 export function clearExtensionPermissionDecisions(profileId: string, extensionId: string): void {
   const decisions = allDecisions(profileId)
   if (!(extensionId in decisions)) return
-  delete decisions[extensionId]
+  Reflect.deleteProperty(decisions, extensionId)
   setSettings(profileId, DECISIONS_KEY, decisions)
 }
 
@@ -132,9 +132,8 @@ export function autoGrantDeclaredPermissions(
   const declared = new Set(declaredManifestKeys(manifest))
   const granted = [...declared].filter((permission) => AUTO_GRANTED_PERMISSIONS.has(permission))
   if (granted.length === 0) return []
-  const undecided = granted.filter(
-    (key) => allDecisions(profileId)[extensionId]?.[key] === undefined
-  )
+  const existing = allDecisions(profileId)[extensionId] ?? {}
+  const undecided = granted.filter((key) => !Object.hasOwn(existing, key))
   if (undecided.length > 0) {
     recordExtensionPermissionDecision(profileId, extensionId, undecided, 'allow')
   }
@@ -212,15 +211,18 @@ export function requestExtensionPermissions(
       extensionId: input.extensionId,
       keys,
       sender: input.sender,
-      onDestroyed: () => cancelExtensionPermission(id),
+      onDestroyed: () => {
+        cancelExtensionPermission(id)
+      },
       onCancelled: input.onCancelled,
       // A request can mix a newly granted permission with one the user blocked
       // earlier. Report success only when every originally requested key is
       // allowed, so callers never see a partial grant as full approval.
-      resolve: (granted) =>
+      resolve: (granted) => {
         resolve(
           granted && hasAllExtensionPermissions(input.profileId, input.extensionId, input.keys)
         )
+      }
     }
     pending.set(id, entry)
     input.sender.onDestroyed(entry.onDestroyed)

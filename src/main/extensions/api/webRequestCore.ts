@@ -49,7 +49,7 @@ interface PendingDecision {
   requestId: string
   event: BlockingEventName
   owners: Set<string>
-  resolve: (_response: Record<string, unknown> | undefined) => void
+  resolve: (response: Record<string, unknown> | undefined) => void
   settled: boolean
   timer?: NodeJS.Timeout
 }
@@ -68,6 +68,7 @@ const BLOCKING_EVENTS: BlockingEventName[] = [
   'onHeadersReceived'
 ]
 const LISTENER_KEY_PREFIX = 'webRequest:listeners:'
+const ALL_URLS_PATTERN = '<all_urls>'
 // Scheme wildcard covers http and https for request interception.
 export const REQUEST_FILTER = { urls: ['*://*/*'] }
 const DECISION_TIMEOUT_MS = 40
@@ -142,11 +143,11 @@ export function contextPermitted(context: ExtensionApiContext, blocking: boolean
 
 function normalizeFilter(value: unknown): FilterSpec {
   const input = record(value)
-  const urls = strings(input.urls)
+  const urlPatterns = strings(input.urls)
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0)
   return {
-    urls: urls.length > 0 ? urls : ['<all_urls>'],
+    urls: urlPatterns.length > 0 ? urlPatterns : [ALL_URLS_PATTERN],
     types: strings(input.types)
   }
 }
@@ -275,7 +276,7 @@ function matchesFilter(filter: FilterSpec, info: RequestInfo): boolean {
     const types = filter.types.map((type) => CHROME_RESOURCE_TYPES[type] ?? type)
     if (!types.includes(info.resourceType)) return false
   }
-  if (filter.urls.length === 0 || filter.urls.includes('<all_urls>')) return true
+  if (filter.urls.length === 0 || filter.urls.includes(ALL_URLS_PATTERN)) return true
   return filter.urls.some((url) => {
     const pattern = url.replace(/^\*\./, '*').replace(/\^/g, '*').replace(/\|$/g, '')
     return globMatch(pattern, info.url)
@@ -427,7 +428,7 @@ function headerRecord(value: unknown): Record<string, string | string[]> {
 
 export function beforeRequestDecision(
   response: Record<string, unknown> | undefined,
-  callback: (_response: CallbackResponse) => void
+  callback: (result: CallbackResponse) => void
 ): void {
   if (!response) {
     callback({ cancel: false })

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { resolve, sep } from 'node:path'
 import type { Extension, Session } from 'electron'
 import { extensionPermissionLabels } from '../../../shared/permissions'
 import type { ExtensionInfo } from '../../../shared/types'
@@ -76,7 +76,7 @@ function rememberedIds(profileId: string): string[] {
 }
 
 function isDisabled(profileId: string, extensionId: string): boolean {
-  return getApiSetting<boolean>(profileId, disabledKey(extensionId), false) === true
+  return getApiSetting<boolean>(profileId, disabledKey(extensionId), false)
 }
 
 function clearRemembered(profileId: string, extensionId: string): void {
@@ -94,9 +94,18 @@ function isInstalledPath(profileId: string, path: string): boolean {
   return installedExtensionPaths(profileId).some((stored) => resolve(stored) === target)
 }
 
+function safeManifestPath(path: string): string | null {
+  const root = resolve(path)
+  const manifestPath = resolve(root, 'manifest.json')
+  if (manifestPath !== root && !manifestPath.startsWith(`${root}${sep}`)) return null
+  return manifestPath
+}
+
 function readManifest(path: string): Record<string, unknown> {
   try {
-    const parsed: unknown = JSON.parse(readFileSync(join(path, 'manifest.json'), 'utf8'))
+    const manifestPath = safeManifestPath(path)
+    if (!manifestPath) return {}
+    const parsed: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'))
     return record(parsed)
   } catch {
     return {}
@@ -104,7 +113,8 @@ function readManifest(path: string): Record<string, unknown> {
 }
 
 function manifestExists(path: string): boolean {
-  return existsSync(join(path, 'manifest.json'))
+  const manifestPath = safeManifestPath(path)
+  return manifestPath !== null && existsSync(manifestPath)
 }
 
 function extensionFor(

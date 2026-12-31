@@ -314,7 +314,7 @@ export function registerWindows(): void {
         const manifest = context.manifest
         const shortName = typeof manifest.short_name === 'string' ? manifest.short_name : undefined
         const name = typeof manifest.name === 'string' ? manifest.name : undefined
-        const title = popup ? shortName || name || 'Extension' : undefined
+        const title = popup ? (shortName ?? name ?? 'Extension') : undefined
         const controller = createWindow({
           incognito: options.incognito === true,
           profileId,

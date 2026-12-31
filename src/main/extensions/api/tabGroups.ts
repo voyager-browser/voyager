@@ -293,7 +293,10 @@ export function registerTabGroups(): void {
           .map((tabId) => live.get(tabId))
           .filter((entry): entry is ExtensionTabEntry => entry !== undefined)
         const owner = entries[0]?.window
-        if (!owner || entries.some((entry) => entry.window !== owner)) {
+        if (!owner) {
+          throw new Error('Moving a tab group across windows is not supported.')
+        }
+        if (entries.some((entry) => entry.window !== owner)) {
           throw new Error('Moving a tab group across windows is not supported.')
         }
         if (typeof moveInfo.windowId === 'number' && moveInfo.windowId >= 0) {

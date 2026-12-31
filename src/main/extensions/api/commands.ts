@@ -15,7 +15,8 @@ interface CommandBinding {
 }
 
 const bindings = new Map<string, CommandBinding>()
-const bindingKey = (profileId: string, accelerator: string): string => `${profileId}\u0000${accelerator}`
+const bindingKey = (profileId: string, accelerator: string): string =>
+  `${profileId}\u0000${accelerator}`
 const RESERVED = new Set([
   '_execute_action',
   '_execute_browser_action',
@@ -97,7 +98,7 @@ export function refreshCommandShortcuts(ses: Session, profileId: string): void {
   for (const [key, binding] of bindings) {
     if (binding.profileId !== profileId) continue
     const next = desired.get(key)
-    if (next?.extensionId === binding.extensionId && next?.name === binding.name) continue
+    if (next && next.extensionId === binding.extensionId && next.name === binding.name) continue
     unregister(binding)
     bindings.delete(key)
   }

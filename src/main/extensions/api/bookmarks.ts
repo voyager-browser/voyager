@@ -25,7 +25,9 @@ interface ChromeNode {
 }
 
 const ROOTS = ['0', '1', '2']
-const noBroadcast = (): void => {}
+const noBroadcast = (): void => {
+  // Intentionally empty: used when no bookmark change broadcast is needed.
+}
 
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value)

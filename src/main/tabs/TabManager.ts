@@ -460,7 +460,12 @@ export class TabManager {
     if (entry) this.syncInternalFavicon(entry, url)
     const trimmedUrl = url.trimStart()
     const lowerUrl = trimmedUrl.toLowerCase()
-    if (lowerUrl.startsWith('javascript:')) {
+    if (
+      lowerUrl.startsWith('javascript:') ||
+      lowerUrl.startsWith('vbscript:') ||
+      lowerUrl.startsWith('data:')
+    ) {
+      if (!lowerUrl.startsWith('javascript:')) return
       let code = trimmedUrl.slice('javascript:'.length)
       try {
         code = decodeURIComponent(code)
@@ -468,10 +473,6 @@ export class TabManager {
         // Leave malformed escapes untouched; executeJavaScript will report.
       }
       void wc.executeJavaScript(code, true).catch(() => undefined)
-      return
-    }
-    // Block dangerous schemes that must not be navigated/executed from URL input.
-    if (lowerUrl.startsWith('vbscript:') || lowerUrl.startsWith('data:')) {
       return
     }
     void wc.loadURL(url)

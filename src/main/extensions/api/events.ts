@@ -6,7 +6,7 @@ import { hasApiPermission } from './permissions'
 
 interface ExtensionTarget {
   isDestroyed(): boolean
-  send(channel: string, ...args: unknown[]): void
+  send(_channel: string, ..._args: unknown[]): void
   getURL?: () => string
   scope?: string
 }
@@ -22,7 +22,7 @@ export function isExtensionApiShuttingDown(): boolean {
 }
 
 /** Make sure a Chromium request callback is settled exactly once. */
-export function onceCallback<T>(callback: (_value: T) => void): (value: T) => void {
+export function onceCallback<T>(callback: (value: T) => void): (value: T) => void {
   let settled = false
   return (value) => {
     if (settled) return

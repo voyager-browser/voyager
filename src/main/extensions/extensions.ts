@@ -62,6 +62,13 @@ function readAction(manifest: Record<string, unknown>): ExtensionActionInfo | nu
   }
 }
 
+function boundedPath(root: string, ...segments: string[]): string | null {
+  const base = resolve(root)
+  const target = resolve(base, ...segments)
+  if (target !== base && !target.startsWith(`${base}${sep}`)) return null
+  return target
+}
+
 const ICON_MIME_TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -80,8 +87,8 @@ const ICON_MIME_TYPES: Record<string, string> = {
 function actionIconDataUrl(extensionPath: string, icon: string): string | null {
   if (icon.startsWith('data:image/')) return icon
   const root = resolve(extensionPath)
-  const candidate = resolve(root, icon.replace(/^\/+/, ''))
-  if (candidate !== root && !candidate.startsWith(root + sep)) return null
+  const candidate = boundedPath(root, icon.replace(/^\/+/, ''))
+  if (!candidate) return null
   try {
     const stats = statSync(candidate)
     if (!stats.isFile() || stats.size === 0 || stats.size > 512 * 1024) return null
@@ -142,8 +149,8 @@ function extensionManifest(path: string): Record<string, unknown> {
   }
   if (!isDirectory) throw new Error('Choose a folder containing an unpacked extension.')
 
-  const manifestPath = resolve(root, 'manifest.json')
-  if (manifestPath !== root && !manifestPath.startsWith(`${root}${sep}`)) {
+  const manifestPath = boundedPath(root, 'manifest.json')
+  if (!manifestPath) {
     throw new Error('The selected folder does not contain a manifest.json file.')
   }
   if (!existsSync(manifestPath)) {
@@ -247,9 +254,8 @@ export function currentExtensionsState(ses: Session, profileId: string): Extensi
         loaded: true,
         action: action ? { ...action, iconUrl } : null,
         hostAccess: hostAccessForManifest(manifest),
-        pinned: extension.id !== null && pinned.includes(extension.id),
-        siteAccess:
-          extension.id !== null && siteAccess[extension.id] ? siteAccess[extension.id] : 'click'
+        pinned: pinned.includes(extension.id),
+        siteAccess: siteAccess[extension.id] ?? 'click'
       }
     }
     try {
@@ -296,7 +302,7 @@ function prepareExtensionPath(path: string, profileId: string): string {
 }
 
 /** Ask the user to approve a manifest before loading any extension code. */
-export type ConfirmExtensionInstall = (details: ExtensionInstallDetails) => Promise<boolean>
+export type ConfirmExtensionInstall = (_details: ExtensionInstallDetails) => Promise<boolean>
 
 /** Validate, load, and remember an unpacked extension or CRX for a profile. */
 export async function installExtension(
@@ -308,11 +314,14 @@ export async function installExtension(
   // A user-selected folder or unsigned CRX is still installable; only signed
   // packages get an identity that future automatic updates must preserve.
   const signingIdentity = readCrxSigningIdentity(path)
+  const resolvedSource = resolve(path)
   let sourceIsFile = false
-  try {
-    sourceIsFile = statSync(resolve(path)).isFile()
-  } catch {
-    // prepareExtensionPath reports missing paths with a friendlier message.
+  if (!resolvedSource.includes('\0')) {
+    try {
+      sourceIsFile = statSync(resolvedSource).isFile()
+    } catch {
+      // prepareExtensionPath reports missing paths with a friendlier message.
+    }
   }
   const absolute = prepareExtensionPath(path, profileId)
   const manifest = extensionManifest(absolute)
@@ -390,7 +399,7 @@ export async function installExtensionFromStore(
     confirm?: ConfirmExtensionInstall
     onProgress?: (
       _phase: 'downloading' | 'extracting' | 'installing',
-      progress: number | null
+      _progress: number | null
     ) => void
   } = {}
 ): Promise<ExtensionInfo[]> {

@@ -182,7 +182,7 @@ async function fetchCertificate(url: URL): Promise<CachedCertificate | null> {
       host,
       port,
       servername,
-      rejectUnauthorized: false, // codeql[js/disabling-certificate-validation] justified: cert inspection only, no app data sent
+      rejectUnauthorized: false,
       ALPNProtocols: ['http/1.1'],
       timeout: CONNECT_TIMEOUT_MS
     })

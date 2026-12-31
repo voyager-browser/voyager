@@ -25,14 +25,16 @@ const readStore = (
   extensionId: string
 ): Record<string, AlarmRecord | undefined> => {
   const stored = getApiSetting<Record<string, AlarmRecord>>(profileId, storageKey(extensionId), {})
-  return stored && typeof stored === 'object' && !Array.isArray(stored) ? { ...stored } : {}
+  return typeof stored === 'object' && !Array.isArray(stored) ? { ...stored } : {}
 }
 
 const saveStore = (
   profileId: string,
   extensionId: string,
   store: Record<string, AlarmRecord | undefined>
-): void => setApiSetting(profileId, storageKey(extensionId), store)
+): void => {
+  setApiSetting(profileId, storageKey(extensionId), store)
+}
 
 const publicAlarm = (alarm: AlarmRecord): Record<string, unknown> => ({
   name: alarm.name,
@@ -97,7 +99,9 @@ export function registerAlarms(): void {
     permissions: ['alarms'],
     invoke(context, method, args): unknown {
       const store = readStore(context.profileId, context.extensionId)
-      const save = (): void => saveStore(context.profileId, context.extensionId, store)
+      const save = (): void => {
+        saveStore(context.profileId, context.extensionId, store)
+      }
 
       if (method === 'create') {
         const name = typeof args[0] === 'string' ? args[0] : ''
@@ -138,7 +142,7 @@ export function registerAlarms(): void {
           const timer = timers.get(key)
           if (timer) clearTimeout(timer)
           timers.delete(key)
-          delete store[name]
+          Reflect.deleteProperty(store, name)
         }
         save()
         return undefined

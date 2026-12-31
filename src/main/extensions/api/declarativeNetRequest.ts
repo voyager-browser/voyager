@@ -179,7 +179,7 @@ export function attachDeclarativeNetRequest(ses: Session, profileId: string): vo
   registerWebRequestHandler(
     ses,
     'onBeforeSendHeaders',
-    (details, callback: (response: BeforeSendResponse) => void) => {
+    (details, callback: (_response: BeforeSendResponse) => void) => {
       if (isExtensionApiShuttingDown()) {
         callback({})
         return
@@ -200,7 +200,7 @@ export function attachDeclarativeNetRequest(ses: Session, profileId: string): vo
   registerWebRequestHandler(
     ses,
     'onHeadersReceived',
-    (details, callback: (response: HeadersReceivedResponse) => void) => {
+    (details, callback: (_response: HeadersReceivedResponse) => void) => {
       const passthrough = (): void => {
         callback({
           responseHeaders: { ...(details.responseHeaders ?? {}) },

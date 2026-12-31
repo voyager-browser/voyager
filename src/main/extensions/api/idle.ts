@@ -106,7 +106,9 @@ function attachPowerMonitor(): void {
 function watchInput(contents: WebContents, profileId: string): void {
   if (watched.has(contents)) return
   watched.add(contents)
-  contents.on('before-input-event', () => noteInput(profileId))
+  contents.on('before-input-event', () => {
+    noteInput(profileId)
+  })
 }
 
 /**
