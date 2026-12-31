@@ -104,7 +104,7 @@ export default function App(): React.JSX.Element {
       const nextLocale =
         setting === 'system'
           ? resolveLocaleFromSystem(
-              navigator.languages?.length ? navigator.languages : [navigator.language]
+              navigator.languages.length > 0 ? navigator.languages : [navigator.language]
             )
           : setting
       setLocale(nextLocale)

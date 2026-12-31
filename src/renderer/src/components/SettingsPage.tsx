@@ -924,7 +924,9 @@ export function SettingsPage(): React.JSX.Element {
                   const resolved =
                     language === 'system'
                       ? resolveLocaleFromSystem(
-                          navigator.languages?.length ? navigator.languages : [navigator.language]
+                          navigator.languages.length > 0
+                            ? navigator.languages
+                            : [navigator.language]
                         )
                       : language
                   setLocale(resolved)

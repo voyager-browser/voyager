@@ -14,7 +14,7 @@ export type LanguageSetting = Locale | 'system'
 
 export const DEFAULT_LANGUAGE_SETTING: LanguageSetting = 'system'
 
-export type TranslationDictionary = Record<string, string>
+export type TranslationDictionary = Record<string, string | undefined>
 
 export function isLocale(value: unknown): value is Locale {
   return typeof value === 'string' && (SUPPORTED_LOCALES as readonly string[]).includes(value)
