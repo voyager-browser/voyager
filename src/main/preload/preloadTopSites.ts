@@ -36,12 +36,11 @@ async function resolveHosts(ses: Session, urls: string[]): Promise<void> {
   await Promise.all(
     urls.map(async (url) => {
       try {
-        const host = new URL(url).hostname
         const resolvable = ses as unknown as {
-          resolveHost?: (hostname: string) => Promise<unknown>
+          resolveHost?: (host: string) => Promise<unknown>
         }
         if (typeof resolvable.resolveHost === 'function') {
-          await resolvable.resolveHost(host)
+          await resolvable.resolveHost(new URL(url).hostname)
         }
       } catch {
         /* ignore */
