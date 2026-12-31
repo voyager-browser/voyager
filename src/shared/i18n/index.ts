@@ -31,7 +31,7 @@ const dictionaries: Record<Locale, TranslationDictionary> = {
   'zh-CN': zhCN
 }
 
-type LocaleListener = (locale: Locale) => void
+type LocaleListener = () => void
 
 let currentLocale: Locale = DEFAULT_LOCALE
 const listeners = new Set<LocaleListener>()
@@ -43,7 +43,7 @@ export function getLocale(): Locale {
 export function setLocale(locale: Locale): void {
   if (currentLocale === locale) return
   currentLocale = locale
-  for (const listener of listeners) listener(locale)
+  for (const listener of listeners) listener()
 }
 
 export function subscribeLocale(listener: LocaleListener): () => void {
@@ -53,7 +53,7 @@ export function subscribeLocale(listener: LocaleListener): () => void {
   }
 }
 
-export function t(key: string, vars?: Record<string, string | number>): string {
+export function t(key: string, vars?: Record<string, string | number | undefined>): string {
   const dict = dictionaries[currentLocale]
   const fallback = dictionaries[DEFAULT_LOCALE]
   const template = dict[key] ?? fallback[key] ?? key
