@@ -30,7 +30,7 @@ prose (including this file) over the manifests.
 - Chrome UI: React, Zustand, Tailwind CSS
 - Build: electron-vite / Vite
 - Tests: Playwright (E2E) and `node --test` (unit)
-- License: MIT
+- License: AGPL-3.0-or-later (see package.json)
 
 ## Fast start
 
