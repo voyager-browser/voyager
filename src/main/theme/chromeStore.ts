@@ -17,15 +17,35 @@ export async function downloadChromeWebStoreCrx(
   const id = chromeWebStoreExtensionId(input)
   if (!id) throw new Error('Enter a Chrome Web Store theme URL or 32-character id.')
 
-  const url = new URL(endpoint)
-  url.searchParams.set('response', 'redirect')
-  url.searchParams.set('prod', 'chromecrx')
+  // The endpoint can come from the environment or a caller; only plain
+  // http(s) URLs without control characters may reach fetch.
+  for (let i = 0; i < endpoint.length; i += 1) {
+    const code = endpoint.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f) {
+      throw new Error('Invalid Chrome Web Store endpoint.')
+    }
+  }
+  let parsedEndpoint: URL
+  try {
+    parsedEndpoint = new URL(endpoint)
+  } catch {
+    throw new Error('Invalid Chrome Web Store endpoint.')
+  }
+  if (
+    (parsedEndpoint.protocol !== 'https:' && parsedEndpoint.protocol !== 'http:') ||
+    parsedEndpoint.username ||
+    parsedEndpoint.password
+  ) {
+    throw new Error('Unsupported Chrome Web Store endpoint.')
+  }
+  parsedEndpoint.searchParams.set('response', 'redirect')
+  parsedEndpoint.searchParams.set('prod', 'chromecrx')
   const defaultChromeVersion = ['141', '0', '0', '0'].join('.')
-  url.searchParams.set('prodversion', process.versions.chrome ?? defaultChromeVersion)
-  url.searchParams.set('acceptformat', 'crx2,crx3')
-  url.searchParams.set('x', `id=${id}&installsource=ondemand&uc`)
+  parsedEndpoint.searchParams.set('prodversion', process.versions.chrome ?? defaultChromeVersion)
+  parsedEndpoint.searchParams.set('acceptformat', 'crx2,crx3')
+  parsedEndpoint.searchParams.set('x', `id=${id}&installsource=ondemand&uc`)
 
-  const response = await fetch(url, {
+  const response = await fetch(parsedEndpoint.href, {
     redirect: 'follow',
     signal: AbortSignal.timeout(60_000)
   })

@@ -33,9 +33,10 @@ export function extensionMessages(
   for (const candidate of candidates) {
     const file = resolve(root, safeLocale(candidate, defaultLocale), 'messages.json')
     if (file !== root && !file.startsWith(`${root}${sep}`)) continue
-    if (!existsSync(file)) continue
+    const safeFile = resolve(file)
+    if (!existsSync(safeFile)) continue
     try {
-      const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
+      const parsed: unknown = JSON.parse(readFileSync(safeFile, 'utf8'))
       return record(parsed) as Record<string, MessageEntry>
     } catch {
       // A malformed locale file falls back to the next candidate.

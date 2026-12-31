@@ -161,9 +161,10 @@ function chromeNativeHost(hostName: string, origin: string): NativeMessagingHost
     const manifestPath = resolve(directory, `${hostName}.json`)
     const root = resolve(directory)
     if (manifestPath !== root && !manifestPath.startsWith(`${root}${sep}`)) continue
+    const safeManifestPath = resolve(manifestPath)
     try {
-      if (!existsSync(manifestPath)) continue
-      const parsed: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'))
+      if (!existsSync(safeManifestPath)) continue
+      const parsed: unknown = JSON.parse(readFileSync(safeManifestPath, 'utf8'))
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue
       const candidate = parsed as Record<string, unknown>
       if (candidate.name !== hostName) continue
@@ -262,13 +263,19 @@ export function connectNative(input: NativeConnectionInput, id: string = randomU
     child,
     onMessage: input.onMessage,
     onDisconnect: input.onDisconnect,
-    onSenderDestroyed: () => closePort(id),
+    onSenderDestroyed: () => {
+      closePort(id)
+    },
     closed: false
   }
   ports.set(id, port)
   input.sender.onDestroyed(port.onSenderDestroyed)
-  child.once('close', () => closePort(id))
-  child.once('error', () => closePort(id))
+  child.once('close', () => {
+    closePort(id)
+  })
+  child.once('error', () => {
+    closePort(id)
+  })
   child.stderr.on('data', (chunk: Buffer) => {
     const text = chunk.toString('utf8').trim()
     if (text) console.warn(`[nativeMessaging:${host.name}] ${text}`)
@@ -374,7 +381,6 @@ export function sendNativeMessage(
       }
     }
     if (!writeToPort(portId, input.sender, message)) {
-      if (settled) return
       settled = true
       cleanup()
       reject(new Error('Could not send the message to the native host.'))

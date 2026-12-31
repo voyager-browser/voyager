@@ -175,15 +175,19 @@ export function verifyCrx3Signature(file: Buffer, expectedId?: string): Verified
     } catch {
       throw new Error('The CRX3 header has an invalid public key.')
     }
-    let valid: boolean
-    if (proof.algorithm === 'rsa') {
-      valid =
-        key.asymmetricKeyType === 'rsa' &&
-        verify('sha256', signedData, { key, padding: constants.RSA_PKCS1_PADDING }, proof.signature)
-    } else {
-      valid = key.asymmetricKeyType === 'ec' && verify('sha256', signedData, key, proof.signature)
+    const isValid =
+      proof.algorithm === 'rsa'
+        ? key.asymmetricKeyType === 'rsa' &&
+          verify(
+            'sha256',
+            signedData,
+            { key, padding: constants.RSA_PKCS1_PADDING },
+            proof.signature
+          )
+        : key.asymmetricKeyType === 'ec' && verify('sha256', signedData, key, proof.signature)
+    if (!isValid) {
+      throw new Error('The extension package has an invalid CRX3 signature.')
     }
-    if (!valid) throw new Error('The extension package has an invalid CRX3 signature.')
 
     const extensionId = deriveExtensionId(proof.publicKey)
     if (!developer && signedId.equals(extensionIdBytes(extensionId))) {

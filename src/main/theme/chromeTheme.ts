@@ -6,7 +6,7 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs'
-import { resolve, sep } from 'node:path'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
 import { deriveChromeThemeColors } from '../../shared/theme'
 import type { BrowserThemeColors, BrowserThemeSource, ThemeFileInput } from '../../shared/types'
@@ -289,6 +289,12 @@ export function parseThemeManifest(
   return asArtifact(info, source, pickImage(info.imagePaths, images))
 }
 
+/** True when `candidate` resolves strictly inside `root`. */
+function isInsideRoot(root: string, candidate: string): boolean {
+  const rel = relative(root, candidate)
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
+}
+
 /** Read a Chrome theme from an already unpacked extension directory. */
 export function readThemeDirectory(
   path: string,
@@ -297,7 +303,9 @@ export function readThemeDirectory(
 ): ChromeThemeArtifact | null {
   const root = resolve(path)
   const manifestPath = resolve(root, 'manifest.json')
-  if (!manifestPath.startsWith(root + sep)) return null
+  if (!isInsideRoot(root, manifestPath) || relative(root, manifestPath) !== 'manifest.json') {
+    return null
+  }
   if (!existsSync(manifestPath)) return null
 
   let parsed: unknown
@@ -314,7 +322,7 @@ export function readThemeDirectory(
     const relative = normalizeEntryPath(rawPath)
     if (!relative) continue
     const imagePath = resolve(root, relative)
-    if (imagePath === root || !imagePath.startsWith(root + sep)) continue
+    if (!isInsideRoot(root, imagePath)) continue
     const mimeType = imageType(relative)
     if (!mimeType) continue
     let data: Buffer

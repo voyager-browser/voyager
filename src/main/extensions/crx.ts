@@ -224,7 +224,8 @@ function extractArchive(archive: Buffer, destination: string): void {
     if (isIllegalExtensionEntry(name)) continue
     if (mode === 0o120000 || mode === 0o140000) continue
     if (name.endsWith('/')) {
-      mkdirSync(confinedPath(target), { recursive: true })
+      const targetDir = confinedPath(target)
+      mkdirSync(resolve(targetDir), { recursive: true })
       continue
     }
 
@@ -282,7 +283,8 @@ export function unpackedExtensionsRoot(profileId: string): string {
 /** True when a confined unpack directory already contains a manifest file. */
 function unpackedManifestExists(directory: string): boolean {
   try {
-    return statSync(confinedPath(directory, 'manifest.json')).isFile()
+    const manifestPath = resolve(confinedPath(directory, 'manifest.json'))
+    return statSync(manifestPath).isFile()
   } catch {
     return false
   }
@@ -294,7 +296,7 @@ function unpackedManifestExists(directory: string): boolean {
  * Web Store id; otherwise native host allowlists and update feeds stop matching.
  */
 function restoreManifestKey(directory: string, publicKeyBase64: string): void {
-  const manifestPath = confinedPath(directory, 'manifest.json')
+  const manifestPath = resolve(confinedPath(directory, 'manifest.json'))
   try {
     const parsed: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'))
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return
@@ -323,7 +325,8 @@ export function unpackCrx(filePath: string, profileId: string): string {
     return destination
   }
 
-  mkdirSync(destination, { recursive: true })
+  const destinationPath = resolve(destination)
+  mkdirSync(destinationPath, { recursive: true })
   try {
     extractArchive(archive, destination)
     removeIllegalExtensionFiles(destination)
@@ -427,15 +430,16 @@ export async function downloadWebStoreCrx(
   const params = new URLSearchParams({
     response: 'redirect',
     prod: 'chromecrx',
-    prodversion: process.versions.chrome || '141.0.0.0',
+    prodversion: process.versions.chrome ?? '141.0.0.0',
     acceptformat: 'crx2,crx3',
     x: `id=${normalizedId}&installsource=ondemand&uc`
   })
   const url = new URL(WEB_STORE_UPDATE_URL)
   url.search = params.toString()
+  const safeUrl = validatedHttpsUrl(url.toString(), 'clients2.google.com')
   let response: Response
   try {
-    response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(60_000) })
+    response = await fetch(safeUrl, { redirect: 'follow', signal: AbortSignal.timeout(60_000) })
   } catch {
     throw new Error('Could not reach the Chrome Web Store. Check your connection and try again.')
   }
@@ -495,8 +499,12 @@ export async function downloadCrx(
   requiredIdentity?: RequiredCrxIdentity
 ): Promise<string> {
   const target = validatedHttpsUrl(url)
+  const safeTarget = validatedHttpsUrl(target.toString())
 
-  const response = await fetch(target, { redirect: 'follow', signal: AbortSignal.timeout(60_000) })
+  const response = await fetch(safeTarget, {
+    redirect: 'follow',
+    signal: AbortSignal.timeout(60_000)
+  })
   if (!response.ok) throw new Error(`The extension update returned HTTP ${response.status}.`)
   let finalUrl: URL
   try {

@@ -31,8 +31,12 @@ import {
   type ProfilesState,
   type RenameProfileInput
 } from '../../shared/profiles'
+import type { ExtensionTabChangeInfo } from '../../shared/extensionTabEvents'
 import type {
   AppVersionInfo,
+  AutofillAddress,
+  AutofillContact,
+  AutofillPaymentMethod,
   BookmarkFolderPatch,
   BookmarkMoveInput,
   BookmarkNodeKind,
@@ -958,83 +962,82 @@ export function registerIpcHandlers(context: IpcContext): void {
     context.getWindow(event)?.tabs.create(request)
   )
 
-  handleExtension(
-    IpcChannels.ExtensionTabsCreate,
-    (event, details: ExtensionTabsCreateProperties | undefined): number | null => {
-      const context = extensionContextFor(event)
-      if (!context) return null
-      const sender = extensionSenderFor(event)
-      const baseUrl = 'getURL' in sender ? sender.getURL() : sender.scope
-      let url: string | undefined
-      const rawUrl = typeof details?.url === 'string' ? details.url : ''
-      if (rawUrl) {
-        try {
-          const resolved = new URL(rawUrl, baseUrl)
-          if (
-            resolved.protocol !== 'http:' &&
-            resolved.protocol !== 'https:' &&
-            resolved.protocol !== 'file:' &&
-            resolved.protocol !== 'chrome-extension:'
-          ) {
-            return null
-          }
-          if (resolved.protocol === 'chrome-extension:') {
-            if (resolved.host !== context.extensionId) return null
-          } else if (
-            !extensionCanAccessSite(context.profileId, context.extensionId, resolved.toString())
-          ) {
-            return null
-          }
-          url = resolved.toString()
-        } catch {
+  handleExtension(IpcChannels.ExtensionTabsCreate, (event, detailsArg: unknown): number | null => {
+    const details = detailsArg as ExtensionTabsCreateProperties | undefined
+    const context = extensionContextFor(event)
+    if (!context) return null
+    const sender = extensionSenderFor(event)
+    const baseUrl = 'getURL' in sender ? sender.getURL() : sender.scope
+    let url: string | undefined
+    const rawUrl = typeof details?.url === 'string' ? details.url : ''
+    if (rawUrl) {
+      try {
+        const resolved = new URL(rawUrl, baseUrl)
+        if (
+          resolved.protocol !== 'http:' &&
+          resolved.protocol !== 'https:' &&
+          resolved.protocol !== 'file:' &&
+          resolved.protocol !== 'chrome-extension:'
+        ) {
           return null
         }
+        if (resolved.protocol === 'chrome-extension:') {
+          if (resolved.host !== context.extensionId) return null
+        } else if (
+          !extensionCanAccessSite(context.profileId, context.extensionId, resolved.toString())
+        ) {
+          return null
+        }
+        url = resolved.toString()
+      } catch {
+        return null
       }
-
-      // Extension service workers are not attached to a browser window, so use
-      // a window from the same profile when the sender cannot resolve one.
-      const owner = extensionOwnerFor(event, context.profileId)
-      if (!owner) return null
-      const requestedWindowId = extensionWindowId(owner, details?.windowId)
-      const target =
-        requestedWindowId === null
-          ? null
-          : allWindows().find(
-              (window) =>
-                window.window.id === requestedWindowId &&
-                window.profile === context.profileId &&
-                !window.window.isDestroyed()
-            )
-      if (!target) return null
-
-      const active = details?.active ?? details?.selected ?? true
-      const internalId = target.tabs.create({
-        url,
-        active,
-        index: typeof details?.index === 'number' ? details.index : undefined
-      })
-      const tabId = target.tabs.webContentsIdForTab(internalId)
-      if (tabId === null) return null
-      if (details?.pinned === true) target.tabs.pinToggle(internalId)
-      if (typeof details?.openerTabId === 'number') {
-        setTabOpener(tabId, details.openerTabId)
-      }
-      if (typeof details?.splitWithTabId === 'number') {
-        const state = target.tabs.snapshot()
-        const sibling = entriesForWindow(target, state).find(
-          (entry) => entry.webContentsId === details?.splitWithTabId
-        )
-        if (sibling) target.tabs.openSplit(internalId, sibling.internalId)
-      }
-      return tabId
     }
-  )
+
+    // Extension service workers are not attached to a browser window, so use
+    // a window from the same profile when the sender cannot resolve one.
+    const owner = extensionOwnerFor(event, context.profileId)
+    if (!owner) return null
+    const requestedWindowId = extensionWindowId(owner, details?.windowId)
+    const target =
+      requestedWindowId === null
+        ? null
+        : allWindows().find(
+            (window) =>
+              window.window.id === requestedWindowId &&
+              window.profile === context.profileId &&
+              !window.window.isDestroyed()
+          )
+    if (!target) return null
+
+    const active = details?.active ?? details?.selected ?? true
+    const internalId = target.tabs.create({
+      url,
+      active,
+      index: typeof details?.index === 'number' ? details.index : undefined
+    })
+    const tabId = target.tabs.webContentsIdForTab(internalId)
+    if (tabId === null) return null
+    if (details?.pinned === true) target.tabs.pinToggle(internalId)
+    if (typeof details?.openerTabId === 'number') {
+      setTabOpener(tabId, details.openerTabId)
+    }
+    if (typeof details?.splitWithTabId === 'number') {
+      const state = target.tabs.snapshot()
+      const sibling = entriesForWindow(target, state).find(
+        (entry) => entry.webContentsId === details?.splitWithTabId
+      )
+      if (sibling) target.tabs.openSplit(internalId, sibling.internalId)
+    }
+    return tabId
+  })
 
   type ExtensionTabEntryWithContents = ExtensionTabEntry
 
   handleExtension(
     IpcChannels.ExtensionTabsCall,
-    async (event, call: ExtensionTabsCall | undefined): Promise<unknown> => {
+    async (event, callArg: unknown): Promise<unknown> => {
+      const call = callArg as ExtensionTabsCall | undefined
       const context = extensionContextFor(event)
       if (!context || !call?.operation) return null
       const owner = extensionOwnerFor(event, context.profileId)
@@ -1048,14 +1051,12 @@ export function registerIpcHandlers(context: IpcContext): void {
       const visibleTab = (entry: ExtensionTabEntryWithContents) => {
         const tab = asExtensionTab(entry)
         if (canAccess(entry)) return tab
-        const {
-          url: _url,
-          pendingUrl: _pendingUrl,
-          title: _title,
-          favIconUrl: _favIconUrl,
-          ...hidden
-        } = tab
-        return { ...hidden }
+        const hidden = { ...tab }
+        delete hidden.url
+        delete hidden.pendingUrl
+        delete hidden.title
+        delete hidden.favIconUrl
+        return hidden
       }
       const refreshed = (entry: ExtensionTabEntryWithContents): ExtensionTabEntryWithContents =>
         extensionTabEntries(context.profileId).find(
@@ -1196,7 +1197,7 @@ export function registerIpcHandlers(context: IpcContext): void {
             if (!contents || contents.isDestroyed()) return null
             void contents.loadURL(url)
           }
-          const changes: Record<string, unknown> = {}
+          const changes: ExtensionTabChangeInfo = {}
           if (properties.autoDiscardable !== undefined) {
             setAutoDiscardable(entry.webContentsId, properties.autoDiscardable)
             changes.autoDiscardable = properties.autoDiscardable
@@ -1205,7 +1206,7 @@ export function registerIpcHandlers(context: IpcContext): void {
             setTabOpener(entry.webContentsId, properties.openerTabId)
           }
           const updated = refreshed(entry)
-          emitTabUpdated(context.profileId, updated, changes as any)
+          emitTabUpdated(context.profileId, updated, changes)
           return asExtensionTab(updated)
         }
         case 'move': {
@@ -1903,10 +1904,14 @@ export function registerIpcHandlers(context: IpcContext): void {
     return currentAutofillState(scope.profileId, scope.store)
   })
 
-  handleBrowser(IpcChannels.AutofillSaveAddress, (event, input) => {
+  handleBrowser(IpcChannels.AutofillSaveAddress, (event, input: unknown) => {
     if (!input || typeof input !== 'object') throw new Error('Invalid address')
     const scope = scopeForAutofillEvent(event)
-    saveAddress(scope.profileId, input as any, scope.store)
+    saveAddress(
+      scope.profileId,
+      input as Omit<AutofillAddress, 'id' | 'updatedAt'> & { id?: string },
+      scope.store
+    )
     return publishAutofill(scope)
   })
 
@@ -1917,10 +1922,14 @@ export function registerIpcHandlers(context: IpcContext): void {
     return publishAutofill(scope)
   })
 
-  handleBrowser(IpcChannels.AutofillSaveContact, (event, input) => {
+  handleBrowser(IpcChannels.AutofillSaveContact, (event, input: unknown) => {
     if (!input || typeof input !== 'object') throw new Error('Invalid contact')
     const scope = scopeForAutofillEvent(event)
-    saveContact(scope.profileId, input as any, scope.store)
+    saveContact(
+      scope.profileId,
+      input as Omit<AutofillContact, 'id' | 'updatedAt'> & { id?: string },
+      scope.store
+    )
     return publishAutofill(scope)
   })
 
@@ -1931,10 +1940,14 @@ export function registerIpcHandlers(context: IpcContext): void {
     return publishAutofill(scope)
   })
 
-  handleBrowser(IpcChannels.AutofillSavePayment, (event, input) => {
+  handleBrowser(IpcChannels.AutofillSavePayment, (event, input: unknown) => {
     if (!input || typeof input !== 'object') throw new Error('Invalid payment method')
     const scope = scopeForAutofillEvent(event)
-    savePaymentMethod(scope.profileId, input as any, scope.store)
+    savePaymentMethod(
+      scope.profileId,
+      input as Omit<AutofillPaymentMethod, 'id' | 'updatedAt'> & { id?: string },
+      scope.store
+    )
     return publishAutofill(scope)
   })
 
@@ -2339,7 +2352,9 @@ export function registerIpcHandlers(context: IpcContext): void {
     IpcChannels.ExtensionPermissionRequest,
     (
       event: ExtensionInvokeEvent,
-      payload:
+      payloadArg: unknown
+    ): Promise<boolean | { permissions: string[]; origins: string[] }> => {
+      const payload = payloadArg as
         | {
             permissions?: unknown
             origins?: unknown
@@ -2347,7 +2362,6 @@ export function registerIpcHandlers(context: IpcContext): void {
             checkOnly?: unknown
           }
         | undefined
-    ): Promise<boolean | { permissions: string[]; origins: string[] }> => {
       const profileId = profileForExtensionEvent(event)
       const extensionId = extensionIdForEvent(event)
       if (!profileId || !extensionId) return Promise.resolve(false)
@@ -2801,7 +2815,8 @@ export function registerIpcHandlers(context: IpcContext): void {
 
   handleExtension(
     IpcChannels.ExtensionApiCall,
-    async (event, call: ExtensionApiCall | undefined): Promise<unknown> => {
+    async (event, callArg: unknown): Promise<unknown> => {
+      const call = callArg as ExtensionApiCall | undefined
       const extensionContext = extensionContextFor(event)
       if (!extensionContext) throw new Error('The calling extension is unavailable.')
       return invokeExtensionApi(extensionContext, call as ExtensionApiCall)

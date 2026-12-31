@@ -18,9 +18,10 @@ function permissionsFor(spec: ExtensionApiHandlerSpec, method: string): string[]
 
 export async function invokeExtensionApi(
   context: ExtensionApiContext,
-  call: ExtensionApiCall
+  call: ExtensionApiCall | undefined
 ): Promise<unknown> {
-  const path = Array.isArray(call?.path) ? call.path.join('.') : ''
+  if (!call) throw new Error('chrome.<unknown> is not supported in this build.')
+  const path = Array.isArray(call.path) ? call.path.join('.') : ''
   const spec = handlers.get(path)
   if (!spec) throw new Error(`chrome.${path || '<unknown>'} is not supported in this build.`)
   requireApiPermission(

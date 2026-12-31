@@ -386,7 +386,7 @@ export class WindowController {
     restricted?: boolean
     /** Allow same-origin navigation within an extension popup. */
     allowedOrigin?: string
-    onNavigateAway?: (url: string) => void
+    onNavigateAway?: (_url: string) => void
   }): void {
     this.closeExtensionPanel()
     if (this.disposed || this.window.isDestroyed()) return

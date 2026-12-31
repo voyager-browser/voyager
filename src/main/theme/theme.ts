@@ -6,7 +6,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { nativeTheme } from 'electron'
 import { IpcChannels } from '../../shared/ipc-channels'
 import {
@@ -49,6 +49,12 @@ function themeDirectory(profileId: string): string {
   return join(profileDataDir(profileId), THEME_DIRECTORY)
 }
 
+/** True when `candidate` resolves strictly inside `root`. */
+function isInsideRoot(root: string, candidate: string): boolean {
+  const rel = relative(root, candidate)
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
+}
+
 function decodeBase64(value: unknown): Buffer | null {
   if (typeof value !== 'string' || value.length === 0 || value.length > MAX_IMAGE_BYTES * 2) {
     return null
@@ -78,10 +84,15 @@ function saveThemeAsset(
   }
   const dir = themeDirectory(profileId)
   const root = profileDataDir(profileId)
-  if (!dir.startsWith(root)) throw new Error('Invalid theme directory')
+  if (!isInsideRoot(root, dir)) throw new Error('Invalid theme directory')
   mkdirSync(dir, { recursive: true })
   const fileName = `${randomUUID()}.${extension}`
-  writeFileSync(join(dir, fileName), data)
+  if (!/^[0-9a-f-]{36}\.[a-z0-9]+$/.test(fileName)) {
+    throw new Error('Invalid theme asset name')
+  }
+  const assetPath = resolve(dir, fileName)
+  if (!isInsideRoot(dir, assetPath)) throw new Error('Invalid theme asset path')
+  writeFileSync(assetPath, data)
   return themeAssetUrl(profileId, fileName)
 }
 
@@ -90,8 +101,10 @@ function removeThemeAsset(profileId: string, url: unknown): void {
   if (!fileName) return
   const dir = themeDirectory(profileId)
   const root = profileDataDir(profileId)
-  if (!dir.startsWith(root)) return
-  rmSync(join(dir, fileName), { force: true })
+  if (!isInsideRoot(root, dir)) return
+  const assetPath = resolve(dir, fileName)
+  if (!isInsideRoot(dir, assetPath)) return
+  rmSync(assetPath, { force: true })
 }
 
 function readTheme(profileId: string, dark: boolean): BrowserTheme {

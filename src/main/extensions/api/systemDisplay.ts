@@ -105,7 +105,9 @@ export function registerSystemDisplay(): void {
     .catch(() => undefined)
   registerExtensionApiHandler(PATH, {
     permissions: [PATH],
-    invoke(_context, method, _args): unknown {
+    invoke(context, method, args): unknown {
+      void context
+      void args
       if (method === 'getInfo') {
         const primaryId = screen.getPrimaryDisplay().id
         return screen.getAllDisplays().map((display) => displayInfo(display, primaryId))

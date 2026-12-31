@@ -1,10 +1,4 @@
-import {
-  app,
-  type BeforeSendResponse,
-  type CallbackResponse,
-  type HeadersReceivedResponse,
-  type Session
-} from 'electron'
+import { app, type BeforeSendResponse, type HeadersReceivedResponse, type Session } from 'electron'
 import { listProfiles } from '../../profiles/profiles'
 import { sessionForProfile } from '../../profiles/session'
 import { registerExtensionApiHandler } from './registry'
@@ -48,38 +42,34 @@ export function attachWebRequest(ses: Session, profileId: string): void {
   if (attached.has(ses)) return
   attached.add(ses)
 
-  registerWebRequestHandler(
-    ses,
-    'onBeforeRequest',
-    (details, callback: (_response: CallbackResponse) => void) => {
-      if (isShuttingDown()) {
+  registerWebRequestHandler(ses, 'onBeforeRequest', (details, callback) => {
+    if (isShuttingDown()) {
+      callback({ cancel: false })
+      return
+    }
+    try {
+      const info = requestInfo(details)
+      emit(profileId, 'onBeforeRequest', {
+        ...commonDetails(info),
+        uploadData: details.uploadData
+      })
+      const owners = blockingOwners(ses, profileId, 'onBeforeRequest', info)
+      if (owners.size === 0) {
         callback({ cancel: false })
         return
       }
-      try {
-        const info = requestInfo(details)
-        emit(profileId, 'onBeforeRequest', {
-          ...commonDetails(info),
-          uploadData: details.uploadData
-        })
-        const owners = blockingOwners(ses, profileId, 'onBeforeRequest', info)
-        if (owners.size === 0) {
+      void requestDecision(profileId, String(details.id), 'onBeforeRequest', owners).then(
+        (response) => {
+          beforeRequestDecision(response, callback)
+        },
+        () => {
           callback({ cancel: false })
-          return
         }
-        void requestDecision(profileId, String(details.id), 'onBeforeRequest', owners).then(
-          (response) => {
-            beforeRequestDecision(response, callback)
-          },
-          () => {
-            callback({ cancel: false })
-          }
-        )
-      } catch {
-        callback({ cancel: false })
-      }
+      )
+    } catch {
+      callback({ cancel: false })
     }
-  )
+  })
 
   registerWebRequestHandler(
     ses,

@@ -218,7 +218,9 @@ function isSafeRegexPattern(pattern: string): boolean {
 }
 
 function compileRegex(pattern: string): RegExp | null {
+  if (!isSafeRegexPattern(pattern)) return null
   try {
+    // Pattern was validated above (length/feature allowlist) before compilation.
     return new RegExp(pattern, 'i')
   } catch {
     return null
@@ -227,10 +229,7 @@ function compileRegex(pattern: string): RegExp | null {
 
 export function regexFor(pattern: string): RegExp | null {
   if (regexCache.has(pattern)) return regexCache.get(pattern) ?? null
-  let compiled: RegExp | null = null
-  if (isSafeRegexPattern(pattern)) {
-    compiled = compileRegex(pattern)
-  }
+  const compiled = compileRegex(pattern)
   regexCache.set(pattern, compiled)
   return compiled
 }

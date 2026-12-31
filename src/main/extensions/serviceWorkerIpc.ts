@@ -8,14 +8,14 @@ import type {
 /** Handler shared by frame IPC (ipcMain) and extension service-worker IPC. */
 export type ExtensionInvokeHandler = (
   event: IpcMainInvokeEvent | IpcMainServiceWorkerInvokeEvent,
-  ..._args: any[]
+  ...args: unknown[]
 ) => unknown
 
 /** Lifecycle surface shared by permission prompts and native messaging ports. */
 export interface WorkerSender {
   isDestroyed(): boolean
-  onDestroyed(_listener: () => void): void
-  removeDestroyedListener(_listener: () => void): void
+  onDestroyed(listener: () => void): void
+  removeDestroyedListener(listener: () => void): void
 }
 
 /** Adapt a service worker's stopped status to a sender lifecycle. */
