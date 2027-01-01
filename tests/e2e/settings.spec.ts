@@ -208,6 +208,46 @@ test('clear browsing data preferences persist', async ({ voyager }) => {
     .toBe(false)
 })
 
+test('clearing form history or autofill updates an open Settings window', async ({
+  launchVoyager
+}) => {
+  const voyager = await launchVoyager({
+    seed: {
+      autofill: {
+        contacts: [{ id: 'c1', name: 'Saved contact', updatedAt: 1 }],
+        formHistory: [{ id: 'h1', field: 'city', value: 'Tangier', count: 1, updatedAt: 1 }]
+      }
+    }
+  })
+  const settings = await openSettings(voyager)
+  const contact = settings.getByText('Saved contact', { exact: true })
+  const entry = settings.getByText('city: Tangier', { exact: true })
+  await expect(contact).toBeVisible()
+  await expect(entry).toBeVisible()
+
+  // Clear from browser chrome so Settings must learn about each change via IPC.
+  const clear = (category: 'formHistory' | 'autofillData') =>
+    voyager.chrome.evaluate(
+      (key) =>
+        window.voyager.browsingData.clear({
+          cookies: false,
+          localStorage: false,
+          indexedDb: false,
+          cache: false,
+          sitePermissions: false,
+          [key]: true
+        }),
+      category
+    )
+
+  await clear('formHistory')
+  await expect(settings.getByText('No saved form history.')).toBeVisible()
+  await expect(contact).toBeVisible()
+
+  await clear('autofillData')
+  await expect(settings.getByText('No saved contacts.')).toBeVisible()
+})
+
 test('site data clearing options default to on and persist', async ({ voyager }) => {
   const settings = await openSettings(voyager)
 
