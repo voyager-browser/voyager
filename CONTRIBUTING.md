@@ -90,9 +90,14 @@ npm run dist:mac:test
 
 This builds an arm64 app directory with certificate identity discovery disabled
 (`CSC_IDENTITY_AUTO_DISCOVERY=false`) and notarization turned off, so no
-`.env.signing` file is required. If you have `CSC_LINK`, `CSC_KEY_PASSWORD`,
-or `CSC_NAME` set in your environment, unset them before running this command
-to keep the test build unsigned.
+`.env.signing` file is required. That flag alone does not prevent signing when
+explicit credentials are inherited: `CSC_LINK`, `CSC_KEY_PASSWORD`, and
+`CSC_NAME` (which can select a matching identity from your keychain) must also
+be unset. For a reliably unsigned test build, run:
+
+```sh
+env -u CSC_LINK -u CSC_KEY_PASSWORD -u CSC_NAME npm run dist:mac:test
+```
 
 You only need `.env.signing` when producing a signed macOS build locally with:
 
@@ -111,7 +116,7 @@ For maintainers, these values correspond to the repository's GitHub Actions secr
 
 Notarization is currently disabled (`build.mac.notarize` is `false` in `package.json`), so the `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID` values listed in `.env.signing.example` have no effect yet. They are documented there for when notarization is re-enabled.
 
-If you want to notarize your app, make sure you have a paid Apple Developer account, and then set `build.mac.notarize` to `true` in `package.json`.
+If you want to notarize your app, make sure you have a paid Apple Developer account, set `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID` in `.env.signing` before enabling notarization (otherwise `npm run dist:mac` invokes electron-builder's notarization step without the credentials it needs and the build fails), and then set `build.mac.notarize` to `true` in `package.json`.
 
 ## Some ground rules
 
