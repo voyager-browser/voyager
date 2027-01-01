@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { FolderDown, Pause, Play, X } from 'lucide-react'
 import type { DownloadItem } from '../../../shared/types'
 import type { ContextMenuItem } from './ui/ContextMenu'
@@ -31,6 +31,13 @@ export function DownloadsPanel({
     y: number
     id: string
   } | null>(null)
+
+  useEffect(() => {
+    if (!open) {
+      setQuery('')
+      setContextMenu(null)
+    }
+  }, [open])
 
   const contextItem = items.find((entry) => entry.id === contextMenu?.id) ?? null
   const contextItems: ContextMenuItem[] =

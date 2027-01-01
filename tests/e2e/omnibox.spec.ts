@@ -27,8 +27,37 @@ test('keeps every character typed after opening a new tab', async ({ voyager }) 
 
   const input = voyager.chrome.locator('#omnibox-input')
   await expect(input).toBeFocused()
-  await input.pressSequentially('ex')
+  await voyager.chrome.keyboard.type('ex')
   await expect(input).toHaveValue('ex')
+})
+
+test('focuses the omnibox immediately when opening a tab from the main menu', async ({
+  voyager,
+  server
+}) => {
+  await voyager.navigate(server.url('/home'))
+  const { chrome } = voyager
+  await chrome.getByRole('button', { name: 'Menu', exact: true }).click()
+  const menu = chrome.getByRole('menu', { name: 'Browser menu' })
+  const newTab = menu.getByRole('button', { name: 'New tab', exact: true })
+
+  // Check in the same turn, before the main process can send its own focus event.
+  const focused = await newTab.evaluate((button: HTMLButtonElement) => {
+    button.focus()
+    button.click()
+    // Simulate input before the main process replies to the create request.
+    const input = document.activeElement
+    if (input instanceof HTMLInputElement) {
+      input.setRangeText('e', input.selectionStart ?? 0, input.selectionEnd ?? 0, 'end')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    return input?.id
+  })
+  expect(focused).toBe('omnibox-input')
+  await expect(menu).toBeHidden()
+  await voyager.waitForTab((tab) => isNewTab(tab.url))
+  await chrome.keyboard.type('x')
+  await expect(chrome.locator('#omnibox-input')).toHaveValue('ex')
 })
 
 test('selects the whole address when focused', async ({ voyager, server }) => {

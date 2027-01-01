@@ -3,6 +3,13 @@
   Voyager
 </h1>
 
+[![Open Source Helpers](https://www.codetriage.com/voyager-browser/voyager/badges/users.svg)](https://www.codetriage.com/voyager-browser/voyager)
+[![License: GPL 3.0 or later](https://img.shields.io/github/license/voyager-browser/voyager)](https://spdx.org/licenses/GPL-3.0-or-later.html)
+![Star the repository!](https://img.shields.io/github/stars/voyager-browser/voyager)
+
+---
+
+
 <p align="center">
   :star: <b>Please star the repository</b> if you found it helpful or like Voyager! :star:
 </p>
@@ -21,7 +28,7 @@ A modern, pretty web browser built with Electron.
 
 | Layer      | Technology                                            |
 | ---------- | ----------------------------------------------------- |
-| Framing    | Electron 44, `BaseWindow` + `WebContentsView` per tab |
+| Framing    | Electron 45, `BaseWindow` + `WebContentsView` per tab |
 | Chrome UI  | React 19, TypeScript, Tailwind CSS, Zustand           |
 | Build tool | electron-vite 5 (Vite 7)                              |
 | Quality    | ESLint, Prettier, husky + commitlint hooks            |

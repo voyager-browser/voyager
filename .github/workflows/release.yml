@@ -78,6 +78,8 @@ jobs:
             dist/*.deb
             dist/*.dmg
             dist/*.pkg
+            dist/*.zip
+            dist/*.exe
             dist/*.msi
             dist/*.yml
             dist/*.blockmap
@@ -117,6 +119,8 @@ jobs:
             artifacts/**/*.deb
             artifacts/**/*.dmg
             artifacts/**/*.pkg
+            artifacts/**/*.zip
+            artifacts/**/*.exe
             artifacts/**/*.msi
             artifacts/**/*.yml
             artifacts/**/*.blockmap

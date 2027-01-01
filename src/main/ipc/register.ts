@@ -835,6 +835,7 @@ export function registerIpcHandlers(context: IpcContext): void {
           store.set('contacts', [])
           store.set('paymentMethods', [])
         }
+        publishAutofill({ profileId, ephemeral: false })
       }
     }
   )

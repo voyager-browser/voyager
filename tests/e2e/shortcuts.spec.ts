@@ -150,9 +150,9 @@ test('page-level bookmark-bar toggle shortcut changes visibility', async ({ voya
 
 test('chrome-level tab shortcuts on new/close/reload etc.', async ({ voyager, server }) => {
   await voyager.navigate(server.url('/home'))
-  // Create a new blank tab and focus the omnibox with Cmd+L.
   await voyager.chrome.locator('body').press(`${primaryKey()}+T`)
   await expect.poll(async () => isNewTab((await voyager.activeTab()).url)).toBe(true)
+  await expect(voyager.chrome.locator('#omnibox-input')).toBeFocused()
 
   await voyager.chrome.locator('body').press(`${primaryKey()}+L`)
   await expect(voyager.chrome.locator('#omnibox-input')).toBeFocused()
