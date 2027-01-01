@@ -17,14 +17,6 @@ export interface TestServer {
   close(): Promise<void>
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-}
-
 function document(title: string, body: string): string {
   return `<!doctype html>
 <html lang="en">
@@ -181,11 +173,12 @@ async function handle(req: URL, res: ServerResponse, counts: Map<string, number>
   }
   if (path === '/search') {
     const query = req.searchParams.get('q') ?? ''
+    const safeQuery = JSON.stringify(query).replace(/</g, '\\u003c')
     sendHtml(
       res,
       document(
         'Search Results',
-        `<h1 id="query">${escapeHtml(query)}</h1><p>Results for the query above.</p>`
+        `<h1 id="query"></h1><p>Results for the query above.</p><script>document.getElementById('query').textContent=${safeQuery}</script>`
       )
     )
     return
@@ -280,9 +273,9 @@ export async function startTestServer(): Promise<TestServer> {
     res.setHeader('cache-control', 'no-store')
     try {
       await handle(parsed, res, counts)
-    } catch (error) {
+    } catch {
       if (!res.headersSent) res.statusCode = 500
-      if (!res.writableEnded) res.end(String(error))
+      if (!res.writableEnded) res.end('Internal Server Error')
     }
   })
 

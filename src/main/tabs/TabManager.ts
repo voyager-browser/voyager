@@ -172,7 +172,10 @@ export class TabManager {
     this.wireEvents(entry)
 
     const requestedUrl = request.url ?? DEFAULT_NEW_TAB_URL
-    const url = isNewTab(requestedUrl) ? this.startUrl() : requestedUrl
+    const safeRequested = this.isBlockedNavigationUrl(requestedUrl)
+      ? DEFAULT_NEW_TAB_URL
+      : requestedUrl
+    const url = isNewTab(safeRequested) ? this.startUrl() : safeRequested
     this.syncInternalFavicon(entry, url)
     void entry.view.webContents.loadURL(url)
 
@@ -367,14 +370,20 @@ export class TabManager {
       return
     }
     if (entry) this.syncInternalFavicon(entry, url)
-    if (url.startsWith('javascript:')) {
-      let code = url.slice('javascript:'.length)
+    const probe = this.normalizedUrlSchemeProbe(url)
+    if (probe.startsWith('javascript:')) {
+      // Only execute clean javascript: URLs; obfuscated scheme forms are ignored.
+      if (!url.trimStart().toLowerCase().startsWith('javascript:')) return
+      let code = url.trimStart().slice('javascript:'.length)
       try {
         code = decodeURIComponent(code)
       } catch {
         // Leave malformed escapes untouched; executeJavaScript will report.
       }
       void wc.executeJavaScript(code, true).catch(() => undefined)
+      return
+    }
+    if (probe.startsWith('vbscript:') || probe.startsWith('data:')) {
       return
     }
     void wc.loadURL(url)
@@ -506,8 +515,24 @@ export class TabManager {
     this.order = [...pinned, ...rest]
   }
 
+  private isBlockedNavigationUrl(url: string): boolean {
+    const probe = this.normalizedUrlSchemeProbe(url)
+    return (
+      probe.startsWith('javascript:') || probe.startsWith('vbscript:') || probe.startsWith('data:')
+    )
+  }
+
+  private normalizedUrlSchemeProbe(url: string): string {
+    let stripped = ''
+    for (let i = 0; i < url.length; i++) {
+      const code = url.charCodeAt(i)
+      if (code > 0x20 && code !== 0x7f) stripped += url[i]
+    }
+    return stripped.toLowerCase()
+  }
+
   private openExternalUrl(url: string): void {
-    if (!/^https?:\/\//i.test(url)) return
+    if (!/^https?:\/\//i.test(url) || this.isBlockedNavigationUrl(url)) return
     this.create({ url })
   }
 
@@ -520,6 +545,7 @@ export class TabManager {
         openSettingsWindow(undefined, this.window.profile)
         return { action: 'deny' }
       }
+      if (this.isBlockedNavigationUrl(url)) return { action: 'deny' }
       this.create({ url })
       return { action: 'deny' }
     })
@@ -544,11 +570,11 @@ export class TabManager {
       const devtools = wc.devToolsWebContents
       if (!devtools) return
       devtools.setWindowOpenHandler(({ url }) => {
-        if (/^https?:\/\//i.test(url)) this.create({ url })
+        if (/^https?:\/\//i.test(url) && !this.isBlockedNavigationUrl(url)) this.create({ url })
         return { action: 'deny' }
       })
       devtools.on('will-navigate', (event, url) => {
-        if (!/^https?:\/\//i.test(url)) return
+        if (!/^https?:\/\//i.test(url) || this.isBlockedNavigationUrl(url)) return
         event.preventDefault()
         this.create({ url })
       })
@@ -570,7 +596,10 @@ export class TabManager {
         // stayed open. Real navigations are recorded by did-navigate / did-navigate-in-page.
         if (updateHistoryTitle(profileId, entry.url, newTitle)) {
           try {
-            this.window.sendToChrome(IpcChannels.HistoryStateChanged, currentHistoryState(profileId))
+            this.window.sendToChrome(
+              IpcChannels.HistoryStateChanged,
+              currentHistoryState(profileId)
+            )
           } catch {
             // Ignore.
           }

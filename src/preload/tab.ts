@@ -34,11 +34,12 @@ const CUSTOM_USER_AGENT = (() => {
 // navigator properties when a custom user agent is configured.
 void webFrame.executeJavaScript(`
   (() => {
+    const promptBridge = ${JSON.stringify(PROMPT_BRIDGE)};
     Object.defineProperty(window, 'prompt', {
       configurable: true,
       writable: true,
       value: function prompt(message, defaultValue) {
-        return window.${PROMPT_BRIDGE}(
+        return window[promptBridge](
           message === undefined ? '' : String(message),
           defaultValue === undefined ? '' : String(defaultValue)
         )
