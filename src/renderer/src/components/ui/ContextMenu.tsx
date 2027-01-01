@@ -7,6 +7,7 @@ import {
   type ReactNode
 } from 'react'
 import { cn } from '../../lib/cn'
+import { closeMenuOnEscape } from '../../lib/escapeKey'
 import { useOverlaySignal } from '../../lib/overlay'
 
 export interface ContextMenuItem {
@@ -127,9 +128,11 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps): React.J
   }, [x, y])
 
   useEffect(() => {
-    const close = (): void => onClose()
+    const close = (): void => {
+      onClose()
+    }
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose()
+      closeMenuOnEscape(event, menuRef.current, onClose)
     }
     // Defer installing the dismiss listeners until the gesture that opened
     // the menu has finished propagating; otherwise this same mousedown /
@@ -137,14 +140,16 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps): React.J
     const frame = window.setTimeout(() => {
       window.addEventListener('mousedown', close)
       window.addEventListener('blur', close)
-      window.addEventListener('keydown', onKeyDown)
+      // Capture so the global shortcut handler sees the prevented Escape
+      // before it dispatches browser.stop for the active page.
+      window.addEventListener('keydown', onKeyDown, true)
       window.addEventListener('scroll', close, true)
     })
     return () => {
       window.clearTimeout(frame)
       window.removeEventListener('mousedown', close)
       window.removeEventListener('blur', close)
-      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keydown', onKeyDown, true)
       window.removeEventListener('scroll', close, true)
     }
   }, [onClose])
