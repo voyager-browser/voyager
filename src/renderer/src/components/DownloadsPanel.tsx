@@ -77,6 +77,13 @@ export function DownloadsPanel({
       <div
         className="no-drag absolute right-3 top-[84px] flex w-[380px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl shadow-black/20"
         onMouseDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            onClose()
+          }
+        }}
       >
         <div className="flex items-center gap-2.5 border-b border-border px-3.5 py-3">
           <FolderDown className="h-4 w-4 shrink-0 text-muted" />
@@ -87,9 +94,6 @@ export function DownloadsPanel({
             placeholder="Search downloads"
             onChange={(event) => setQuery(event.target.value)}
             className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-muted"
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') onClose()
-            }}
           />
           <button
             type="button"

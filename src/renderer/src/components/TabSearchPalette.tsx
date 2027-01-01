@@ -62,6 +62,13 @@ export function TabSearchPalette(): React.JSX.Element | null {
       <div
         className="no-drag mx-auto mt-[14vh] w-[600px] max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-border bg-surface shadow-2xl shadow-black/20"
         onMouseDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            closeTabSearch()
+          }
+        }}
       >
         <div className="flex items-center gap-2.5 border-b border-border px-3.5 py-3">
           <Search className="h-4 w-4 shrink-0 text-muted" />
@@ -84,8 +91,6 @@ export function TabSearchPalette(): React.JSX.Element | null {
               } else if (event.key === 'Enter') {
                 event.preventDefault()
                 runSelection()
-              } else if (event.key === 'Escape') {
-                closeTabSearch()
               }
             }}
             className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-muted"
