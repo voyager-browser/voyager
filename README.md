@@ -3,6 +3,13 @@
   Voyager
 </h1>
 
+[![Open Source Helpers](https://www.codetriage.com/voyager-browser/voyager/badges/users.svg)](https://www.codetriage.com/voyager-browser/voyager)
+[![License: GPL-3.0](https://img.shields.io/github/license/voyager-browser/voyager)](https://opensource.org/license/gpl-3.0)
+![Star the repository!](https://img.shields.io/github/stars/voyager-browser/voyager)
+
+---
+
+
 <p align="center">
   :star: <b>Please star the repository</b> if you found it helpful or like Voyager! :star:
 </p>
