@@ -28,7 +28,7 @@
     "dist": "npm run build && electron-builder",
     "dist:linux": "npm run build && electron-builder --linux --publish never",
     "dist:mac": "npm run build && node --env-file-if-exists=.env.signing ./node_modules/.bin/electron-builder --mac --publish never",
-    "dist:mac:test": "npm run build && env -u CSC_LINK -u CSC_KEY_PASSWORD CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac --arm64 --dir --publish never -c.mac.notarize=false",
+    "dist:mac:test": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac --arm64 --dir --publish never -c.mac.notarize=false",
     "dist:win": "npm run build && electron-builder --win --publish never"
   },
   "build": {
