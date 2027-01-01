@@ -8,6 +8,8 @@ export interface CreateWindowOptions {
   incognito?: boolean
   /** Profile to open. Defaults to the profile used most recently. */
   profileId?: string
+  popup?: boolean
+  title?: string
 }
 
 /** Open another full Voyager window, replaying any queued external URLs. */
@@ -20,7 +22,12 @@ export function createWindow(options: CreateWindowOptions | string = {}): Window
     ...new Set([normalized.url, ...takePendingUrls()].filter((url): url is string => Boolean(url)))
   ]
   const [initialUrl, ...queuedUrls] = urls
-  const controller = new WindowController({ incognito: normalized.incognito, profileId })
+  const controller = new WindowController({
+    incognito: normalized.incognito,
+    profileId,
+    popup: normalized.popup,
+    title: normalized.title
+  })
   if (!normalized.incognito) setLastProfileId(profileId)
   registerWindow(controller)
   void controller.show(initialUrl).then(

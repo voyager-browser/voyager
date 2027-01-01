@@ -13,6 +13,7 @@ import {
   Pencil,
   Plus,
   Power,
+  Puzzle,
   Search,
   Shield,
   ShieldCheck,
@@ -45,6 +46,7 @@ import type {
 import { BUILTIN_BLOCKED_DOMAINS } from '../../../shared/content-blocking'
 import { DEFAULT_PROFILE_ID, type ProfileInfo, type ProfilesState } from '../../../shared/profiles'
 import { SitePermissionsSettings } from './SitePermissionsSettings'
+import { ThemeSettings } from './ThemeSettings'
 
 function sitePermissionsRoute(): { open: boolean; origin?: string } {
   const hash = window.location.hash.replace(/^#/, '')
@@ -86,7 +88,8 @@ const SETTINGS_NAV_GROUPS: SettingsNavItem[][] = [
     { id: 'proxy', label: 'Proxy', icon: Globe },
     { id: 'downloads', label: 'Downloads', icon: Download },
     { id: 'clear-browsing-data', label: 'Clear browsing data', icon: Trash2 },
-    { id: 'data', label: 'Data', icon: Database }
+    { id: 'data', label: 'Data', icon: Database },
+    { id: 'extensions', label: 'Extensions', icon: Puzzle }
   ],
   [
     { id: 'developer', label: 'Developer', icon: Wrench },
@@ -504,6 +507,7 @@ export function SettingsPage(): React.JSX.Element {
               className={groupIndex > 0 ? 'mt-3 border-t border-border pt-3' : ''}
             >
               {group.map((item) => {
+                if (item.id === 'extensions' && !preferences.developerMode) return null
                 const Icon = item.icon
                 const active = activeSection === item.id
                 return (
@@ -803,6 +807,7 @@ export function SettingsPage(): React.JSX.Element {
                   </label>
                 ))}
               </div>
+              <ThemeSettings />
               <div className="mt-4 border-t border-border pt-4">
                 <label className="flex items-center gap-2 text-[13px] text-fg">
                   <input
@@ -1890,6 +1895,26 @@ export function SettingsPage(): React.JSX.Element {
                   </span>
                 </label>
               )}
+            </section>
+
+            <section
+              data-settings-section="extensions"
+              className="rounded-lg border border-border bg-surface p-5"
+            >
+              <h2 className="mb-1 text-[15px] font-semibold text-fg">Extensions</h2>
+              <p className="mb-4 text-[12px] text-muted">
+                Install Chrome extensions for this profile from an unpacked folder, a CRX file, or
+                the Chrome Web Store. Password managers such as Bitwarden can then offer and fill
+                saved logins.
+              </p>
+              <button
+                type="button"
+                onClick={() => void window.voyager.tabs.create({ url: 'voyager://extensions' })}
+                className="inline-flex items-center gap-2 rounded-md border border-border bg-bg px-3 py-1.5 text-[13px] text-fg hover:bg-hover"
+              >
+                Open extensions
+                <ExternalLink className="h-3.5 w-3.5" />
+              </button>
             </section>
 
             <section

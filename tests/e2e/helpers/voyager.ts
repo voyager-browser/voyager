@@ -29,6 +29,7 @@ export interface LaunchOptions {
   downloadDir: string
   seed?: Record<string, unknown>
   args?: string[]
+  env?: Record<string, string>
   /** Notified right after Electron spawns, before setup steps can fail. */
   onApp?: (app: ElectronApplication) => void
 }
@@ -70,6 +71,23 @@ export async function pollUntil<T>(
     await delay(interval)
   }
   throw new Error(`Timed out after ${timeout}ms waiting for condition`)
+}
+
+/**
+ * Playwright keeps Page objects for destroyed WebContentsViews, so resolve a
+ * fresh extension page and discard stale handles before driving them.
+ */
+export async function liveExtensionPage(app: ElectronApplication): Promise<Page | undefined> {
+  for (const page of app.windows()) {
+    if (page.isClosed()) continue
+    try {
+      const url = await page.evaluate(() => location.href)
+      if (url.startsWith('chrome-extension://')) return page
+    } catch {
+      // The page was disposed after windows() was sampled.
+    }
+  }
+  return undefined
 }
 
 const closeResults = new WeakMap<ElectronApplication, CloseOutcome>()
@@ -201,7 +219,12 @@ function isSettingsPage(page: Page): boolean {
 }
 
 function isTabPage(page: Page): boolean {
-  return !isChromePage(page) && !isSettingsPage(page) && !page.url().startsWith('devtools://')
+  return (
+    !isChromePage(page) &&
+    !isSettingsPage(page) &&
+    !page.url().startsWith('devtools://') &&
+    !page.url().startsWith('chrome-extension://')
+  )
 }
 
 async function waitForChrome(app: ElectronApplication): Promise<Page> {
@@ -294,7 +317,8 @@ export async function launchVoyager(options: LaunchOptions): Promise<VoyagerApp>
   const env = {
     ...process.env,
     VOYAGER_E2E: '1',
-    ELECTRON_DISABLE_SECURITY_WARNINGS: '1'
+    ELECTRON_DISABLE_SECURITY_WARNINGS: '1',
+    ...options.env
   } as Record<string, string>
 
   const app = await launchWithRetry({

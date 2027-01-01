@@ -3,8 +3,8 @@ import { Columns2, PanelLeft, Plus, Volume2, VolumeX, X } from 'lucide-react'
 import type { TabState } from '../../../shared/types'
 import { VERTICAL_TAB_RAIL_COMPACT_WIDTH, VERTICAL_TAB_RAIL_WIDTH } from '../../../shared/constants'
 import { cn } from '../lib/cn'
+import { reorderTabs } from '../lib/reorderTabs'
 import { useBrowserStore } from '../state/browserStore'
-import { reorderTabs } from './TabStrip'
 import { TabIcon } from './TabItem'
 import { buildTabBarMenuItems, buildTabMenuItems } from './tabContextMenu'
 import { ContextMenu } from './ui/ContextMenu'
@@ -122,6 +122,7 @@ export function VerticalTabStrip(): React.JSX.Element {
   return (
     <aside
       aria-label="Tabs"
+      data-chrome-surface
       className="relative flex h-full shrink-0 flex-col border-r border-border bg-bg transition-[width] duration-150 ease-out"
       style={{ width: expanded ? VERTICAL_TAB_RAIL_WIDTH : VERTICAL_TAB_RAIL_COMPACT_WIDTH }}
       onMouseEnter={() => setExpanded(true)}
