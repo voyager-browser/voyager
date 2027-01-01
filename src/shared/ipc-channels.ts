@@ -12,6 +12,7 @@ export const IpcChannels = {
   SettingsOpen: 'settings:open',
   SettingsGet: 'settings:get',
   SettingsSet: 'settings:set',
+  SettingsSetProxy: 'settings:set-proxy',
   SettingsChanged: 'settings:changed',
   ContentBlockingImportFile: 'content-blocking:import-file',
   ContentBlockingRemoveFile: 'content-blocking:remove-file',

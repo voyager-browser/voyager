@@ -4,8 +4,7 @@ import type { WindowController } from '../window/WindowController'
 import { DEFAULT_PROFILE_ID } from '../../shared/profiles'
 import { USER_AGENT_PRESETS, userAgentPresetId } from '../../shared/user-agent'
 import { getSettings, setSettings } from '../store'
-import { applyUserAgentForProfile } from '../userAgent/userAgent'
-import { sessionForProfile } from '../profiles/session'
+import { applyUserAgentForProfileSessions } from '../profiles/session'
 import { openSettingsWindow } from '../window/settingsWindow'
 import { createWindow, createIncognitoWindow } from '../window/createWindow'
 import { activeWindow, onActiveWindowChange } from '../window/windowRegistry'
@@ -173,7 +172,7 @@ export function createAppMenu(): void {
               click: (): void => {
                 const pid = controller()?.profile ?? DEFAULT_PROFILE_ID
                 setSettings(pid, 'userAgent', preset.userAgent)
-                applyUserAgentForProfile(sessionForProfile(pid), pid)
+                applyUserAgentForProfileSessions(pid)
                 refreshAppMenu()
               }
             }))

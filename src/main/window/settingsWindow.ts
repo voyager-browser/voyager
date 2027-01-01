@@ -23,22 +23,26 @@ function settingsBaseUrl(): string {
   return `${base}${separator}dev=1`
 }
 
-function settingsUrlFor(target?: SettingsTarget): string {
-  const base = settingsBaseUrl()
+function settingsUrlFor(target: SettingsTarget | undefined, profileId: string): string {
+  // Including the profile in the query keeps a retargeted window on a distinct
+  // URL, so loading another profile performs a full document load instead of a
+  // same-document hash navigation that would keep the previous profile's data.
+  const url = new URL(settingsBaseUrl())
+  url.searchParams.set('profile', profileId)
   if (target?.page === 'site-permissions') {
     const params = new URLSearchParams()
     if (target.origin) params.set('origin', target.origin)
     const query = params.toString()
-    return `${base}#site-permissions${query ? `?${query}` : ''}`
+    return `${url.toString()}#site-permissions${query ? `?${query}` : ''}`
   }
-  if (target?.page === 'profiles') return `${base}#profiles`
-  return base
+  if (target?.page === 'profiles') return `${url.toString()}#profiles`
+  return url.toString()
 }
 
 /** Open the settings window, or focus it when it is already open. */
 export function openSettingsWindow(target?: SettingsTarget, profileId?: string): void {
   const targetProfile = profileId ?? settingsProfileId
-  const url = settingsUrlFor(target)
+  const url = settingsUrlFor(target, targetProfile)
   const existing = settingsWindow
   if (existing && !existing.isDestroyed()) {
     if (existing.isMinimized()) existing.restore()
