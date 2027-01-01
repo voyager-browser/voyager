@@ -2,6 +2,10 @@
 
 Thank you for taking the time to contribute to [Voyager](https://github.com/voyager-browser/voyager)! :tada:
 
+If you are an AI coding agent, start with [AGENTS.md](./AGENTS.md) instead. It
+covers the repository architecture, conventions, and CI gates that automated
+contributors need.
+
 This document covers:
 
 - Guidelines for contributing to Voyager
@@ -74,6 +78,45 @@ Helpers or shared code is in `src/shared`. These helpers are here to make life s
 ### Frontend
 
 We do tend to have a lot more frontend code, therefore why we have ~5 packages simply devoted to frontend code. Frontend is usually made in a stack of Vite, React, and TailwindCSS. These are in `src/preload` and `src/renderer`. Make sure to add tests when you do so!
+
+### Building for macOS (signing)
+
+Most contributors do not need signing credentials. For a local unsigned test
+build, run:
+
+```sh
+npm run dist:mac:test
+```
+
+This builds an arm64 app directory with certificate identity discovery disabled
+(`CSC_IDENTITY_AUTO_DISCOVERY=false`) and notarization turned off, so no
+`.env.signing` file is required. That flag alone does not prevent signing when
+explicit credentials are inherited: `CSC_LINK`, `CSC_KEY_PASSWORD`, and
+`CSC_NAME` (which can select a matching identity from your keychain) must also
+be unset. For a reliably unsigned test build, run:
+
+```sh
+env -u CSC_LINK -u CSC_KEY_PASSWORD -u CSC_NAME npm run dist:mac:test
+```
+
+You only need `.env.signing` when producing a signed macOS build locally with:
+
+```sh
+npm run dist:mac
+```
+
+That script loads `.env.signing` automatically when the file exists (via Node's `--env-file-if-exists` flag) and passes the values to electron-builder. To set it up, copy [`.env.signing.example`](./.env.signing.example) to `.env.signing` and fill in:
+
+- `CSC_LINK` — the base64-encoded `.p12` signing certificate, on a single line
+  with no surrounding quotes. electron-builder imports it into a temporary
+  keychain, which avoids the interactive keychain prompt during local builds.
+- `CSC_KEY_PASSWORD` — the password for that `.p12` certificate.
+
+For maintainers, these values correspond to the repository's GitHub Actions secrets (`APPLE_CERTIFICATE` and `APPLE_CERTIFICATE_PASSWORD`), so they can sign with the repository's certificate. Anyone else with a valid signing certificate of their own can supply it locally through the same variables. Never commit `.env.signing` or share its values; the file is gitignored.
+
+Notarization is currently disabled (`build.mac.notarize` is `false` in `package.json`), so the `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID` values listed in `.env.signing.example` have no effect yet. They are documented there for when notarization is re-enabled.
+
+If you want to notarize your app, make sure you have a paid Apple Developer account, set `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID` in `.env.signing` before enabling notarization (otherwise `npm run dist:mac` invokes electron-builder's notarization step without the credentials it needs and the build fails), and then set `build.mac.notarize` to `true` in `package.json`.
 
 ## Some ground rules
 

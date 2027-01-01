@@ -232,3 +232,18 @@ test('downloads panel surfaces items and clears them', async ({ voyager, server 
     .toBe(0)
   await expect(voyager.chrome.getByText('No downloads')).toBeVisible()
 })
+
+test('reopening Downloads clears the previous search', async ({ voyager }) => {
+  const toggle = () => voyager.chrome.locator('body').press(`${primaryKey()}+Shift+J`)
+  const search = voyager.chrome.getByPlaceholder('Search downloads')
+
+  await toggle()
+  await search.fill('report.pdf')
+  await expect(search).toHaveValue('report.pdf')
+  await search.press('Escape')
+  await expect(search).toBeHidden()
+
+  await toggle()
+  await expect(search).toBeVisible()
+  await expect(search).toHaveValue('')
+})

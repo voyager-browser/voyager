@@ -28,7 +28,7 @@ test('exposes a Settings menu entry with an accelerator', async ({ voyager }) =>
     return null
   })
 
-  expect(accelerator).toContain(',')
+  expect(accelerator).toBe('CmdOrCtrl+Comma')
 })
 
 test('opens settings in a separate managed popup window', async ({ voyager }) => {
@@ -39,6 +39,19 @@ test('opens settings in a separate managed popup window', async ({ voyager }) =>
   await expect(settings).toHaveTitle(dev ? 'Settings - Voyager (Dev)' : 'Settings - Voyager')
   expect(settings.url()).toContain('voyager://settings')
   expect(await windowCount(voyager.app)).toBe(before + 1)
+})
+
+test('opens Settings and closes its window', async ({ voyager }) => {
+  const before = await windowCount(voyager.app)
+  const settings = await openSettings(voyager)
+
+  await expect(settings.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await expect.poll(() => windowCount(voyager.app)).toBe(before + 1)
+
+  await settings.close()
+
+  await expect.poll(() => settings.isClosed()).toBe(true)
+  await expect.poll(() => windowCount(voyager.app)).toBe(before)
 })
 
 test('settings exposes default browser controls', async ({ voyager }) => {

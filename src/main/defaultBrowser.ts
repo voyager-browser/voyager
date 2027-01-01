@@ -1,40 +1,88 @@
 import { app } from 'electron'
 import { execFileSync } from 'node:child_process'
+import { delimiter, join } from 'node:path'
 
 /** URL schemes Voyager can own, including normal web browsing. */
 export const SUPPORTED_PROTOCOLS = ['http', 'https'] as const
 
 const LINUX_DESKTOP_FILE = 'voyager.desktop'
 
-function linuxDefaultBrowser(): string | null {
-  try {
-    const result = execFileSync('xdg-settings', ['get', 'default-web-browser'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore']
-    })
-    return result.trim() || null
-  } catch {
-    return null
+// xdg tooling must come from fixed system locations. Searching every directory
+// in PATH would let a user-writable entry substitute the executable we launch.
+const TRUSTED_XDG_DIRS = new Set([
+  '/usr/bin',
+  '/bin',
+  '/usr/local/bin',
+  '/run/current-system/sw/bin'
+])
+
+function normalizeTrustedDir(dir: string): string {
+  let normalized = dir
+  while (normalized.length > 1 && normalized.endsWith('/')) {
+    normalized = normalized.slice(0, -1)
   }
+  return normalized || '/'
+}
+
+function trustedXdgCommands(tool: 'xdg-settings' | 'xdg-mime'): string[] {
+  const rawPath = process.env.PATH
+  const pathDirs =
+    rawPath === undefined
+      ? [...TRUSTED_XDG_DIRS]
+      : rawPath.split(delimiter).map((dir) => normalizeTrustedDir(dir))
+  const commands: string[] = []
+  for (const dir of pathDirs) {
+    if (!TRUSTED_XDG_DIRS.has(dir)) continue
+    const command = join(dir, tool)
+    if (!commands.includes(command)) commands.push(command)
+  }
+  return commands
+}
+
+function trustedEnv(): NodeJS.ProcessEnv {
+  return { ...process.env, PATH: [...TRUSTED_XDG_DIRS].join(delimiter) }
+}
+
+function linuxDefaultBrowser(): string | null {
+  for (const command of trustedXdgCommands('xdg-settings')) {
+    try {
+      const result = execFileSync(command, ['get', 'default-web-browser'], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        env: trustedEnv()
+      })
+      return result.trim() || null
+    } catch {
+      // Try the next trusted location; missing tooling falls through to null.
+    }
+  }
+  return null
 }
 
 function setLinuxDefaultBrowser(): void {
-  try {
-    execFileSync('xdg-settings', ['set', 'default-web-browser', LINUX_DESKTOP_FILE], {
-      stdio: 'ignore'
-    })
-    return
-  } catch {
-    // Fall through to xdg-mime below for minimal desktop environments.
-  }
-  try {
-    for (const scheme of ['http', 'https']) {
-      execFileSync('xdg-mime', ['default', LINUX_DESKTOP_FILE, `x-scheme-handler/${scheme}`], {
-        stdio: 'ignore'
+  for (const command of trustedXdgCommands('xdg-settings')) {
+    try {
+      execFileSync(command, ['set', 'default-web-browser', LINUX_DESKTOP_FILE], {
+        stdio: 'ignore',
+        env: trustedEnv()
       })
+      return
+    } catch {
+      // Try the next trusted location, then fall back to xdg-mime.
     }
-  } catch {
-    // The desktop environment may not expose xdg tooling.
+  }
+  for (const command of trustedXdgCommands('xdg-mime')) {
+    try {
+      for (const scheme of ['http', 'https']) {
+        execFileSync(command, ['default', LINUX_DESKTOP_FILE, `x-scheme-handler/${scheme}`], {
+          stdio: 'ignore',
+          env: trustedEnv()
+        })
+      }
+      return
+    } catch {
+      // Try the next trusted location.
+    }
   }
 }
 
