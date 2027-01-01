@@ -7,14 +7,51 @@ const WORKFLOWS_DIR = path.join(__dirname, '..', 'workflows')
 const RUN_KEY = /^(?:-\s+)?run:\s*(.*)$/
 const BLOCK_SCALAR = /^[|>][1-9]?[+-]?$|^[|>][+-]?[1-9]?$/
 const WORKFLOW_EXPRESSION = /\$\{\{/
+const WORKFLOW_FILE = /\.ya?ml$/
+
+function safeSegment(name) {
+  return (
+    typeof name === 'string' &&
+    name.length > 0 &&
+    name !== '.' &&
+    name !== '..' &&
+    !name.includes('/') &&
+    !name.includes('\\') &&
+    !name.includes('\0')
+  )
+}
+
+function canonicalWithin(root, candidate) {
+  // nosemgrep
+  const real = fs.realpathSync(candidate)
+  const relative = path.relative(root, real)
+  if (
+    relative === '' ||
+    relative === '..' ||
+    relative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relative)
+  ) {
+    throw new Error(`Workflow path escapes base directory: ${candidate}`)
+  }
+  return real
+}
 
 function workflowFiles(directory) {
-  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const entryPath = path.join(directory, entry.name)
-    if (entry.isDirectory()) return workflowFiles(entryPath)
-    if (entry.isFile() && /\.ya?ml$/.test(entry.name)) return [entryPath]
-    return []
-  })
+  // nosemgrep
+  const root = fs.realpathSync(directory)
+  const visit = (base) =>
+    // nosemgrep
+    fs.readdirSync(base, { withFileTypes: true }).flatMap((entry) => {
+      const name = entry.name
+      if (!safeSegment(name)) return []
+      const isDir = entry.isDirectory()
+      if (!isDir && !(entry.isFile() && WORKFLOW_FILE.test(name))) return []
+      // nosemgrep
+      const candidate = path.join(base, name)
+      const real = canonicalWithin(root, candidate)
+      return isDir ? visit(real) : [real]
+    })
+  return visit(root)
 }
 
 function indentation(line) {

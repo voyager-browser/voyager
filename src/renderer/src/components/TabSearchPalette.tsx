@@ -49,8 +49,8 @@ export function TabSearchPalette(): React.JSX.Element | null {
 
   if (!open) return null
 
-  const runSelection = (): void => {
-    const tab = results[selected]
+  const runSelection = (index = selected): void => {
+    const tab = results[index]
     if (tab) {
       activateTab(tab.id)
       closeTabSearch()
@@ -101,7 +101,8 @@ export function TabSearchPalette(): React.JSX.Element | null {
                 key={tab.id}
                 type="button"
                 onMouseEnter={() => setSelected(index)}
-                onClick={runSelection}
+                onFocus={() => setSelected(index)}
+                onClick={() => runSelection(index)}
                 className={cn(
                   'flex w-full items-center gap-3 px-3.5 py-2 text-left transition-colors',
                   index === selected ? 'bg-hover' : 'bg-transparent',

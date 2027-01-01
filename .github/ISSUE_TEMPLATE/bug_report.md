@@ -4,6 +4,7 @@ about: Report an unexpected problem or behavior in Voyager
 title: ''
 labels: bug
 assignees: Infinite1024Void
+
 ---
 
 # Bug

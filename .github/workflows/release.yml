@@ -5,13 +5,11 @@ on:
     tags:
       - 'v*.*.*'
 
-permissions:
-  contents: write
-  pull-requests: read
-
 jobs:
   build:
     name: Build ${{ matrix.artifact }}
+    permissions:
+      contents: read
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -66,6 +64,12 @@ jobs:
           APPLE_TEAM_ID: ${{ matrix.platform == 'mac' && secrets.APPLE_TEAM_ID || '' }}
         run: npx electron-builder --$PLATFORM --publish never
 
+      - name: Remove builder debug log
+        run: |
+          # builder-debug.yml is a build log, not a release asset. Keep
+          # latest*.yml updater manifests for electron-updater on all platforms.
+          rm -f dist/builder-debug.yml
+
       - name: Upload installers and updater metadata
         uses: actions/upload-artifact@v7
         with:
@@ -76,6 +80,8 @@ jobs:
             dist/*.deb
             dist/*.dmg
             dist/*.pkg
+            dist/*.zip
+            dist/*.exe
             dist/*.msi
             dist/*.yml
             dist/*.blockmap
@@ -85,6 +91,9 @@ jobs:
   release:
     name: Publish GitHub release
     needs: build
+    permissions:
+      contents: write
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -103,7 +112,7 @@ jobs:
         run: node .github/scripts/generate-release-notes.js "$TAG" release-notes.md
 
       - name: Create release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           body_path: release-notes.md
           files: |
@@ -112,6 +121,8 @@ jobs:
             artifacts/**/*.deb
             artifacts/**/*.dmg
             artifacts/**/*.pkg
+            artifacts/**/*.zip
+            artifacts/**/*.exe
             artifacts/**/*.msi
             artifacts/**/*.yml
             artifacts/**/*.blockmap

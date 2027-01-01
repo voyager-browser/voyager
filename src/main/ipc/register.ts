@@ -1108,6 +1108,7 @@ export function registerIpcHandlers(context: IpcContext): void {
       const scope = scopeForAutofillEvent(event as any)
       if (typeof payload?.field !== 'string' || typeof payload?.value !== 'string') return
       recordFormHistory(scope.profileId, payload.field, payload.value, scope.store)
+      return publishAutofill(scope)
     }
   )
 

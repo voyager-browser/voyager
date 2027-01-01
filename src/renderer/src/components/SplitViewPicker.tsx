@@ -25,6 +25,22 @@ export function SplitViewPicker(): React.JSX.Element | null {
     return () => window.removeEventListener('voyager:open-split-picker', onOpen)
   }, [])
 
+  useEffect(() => {
+    if (!request) return
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        setRequest(null)
+      }
+    }
+    // Capture so Escape closes the picker even when focus is outside the dialog.
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+    }
+  }, [request])
+
   if (!request) return null
 
   const candidates = tabs.filter((tab) => tab.id !== request.sourceId)
@@ -40,9 +56,6 @@ export function SplitViewPicker(): React.JSX.Element | null {
         aria-label="Choose tab for split view"
         className="no-drag pointer-events-auto w-[480px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl shadow-black/30"
         onMouseDown={(event) => event.stopPropagation()}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') setRequest(null)
-        }}
       >
         <div className="flex items-center gap-2 border-b border-border px-4 py-3">
           <Columns2 className="h-4 w-4 shrink-0 text-muted" />
