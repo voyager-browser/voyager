@@ -9,6 +9,10 @@ import {
   type RenameProfileInput
 } from '../../shared/profiles'
 import { dropProfileStores, profileDataDir } from '../store'
+import { invalidateBookmarksState } from '../bookmarks/bookmarks'
+import { clearTopSitesCache } from '../preload/preloadTopSites'
+import { clearContentBlockingProfileCache } from '../contentBlocking/contentBlocking'
+import { clearHistoryProfileCache } from '../history/history'
 import { readJsonFile, writeJsonFile } from '../store/jsonFile'
 
 interface ProfilesRegistry {
@@ -20,6 +24,8 @@ const REGISTRY_FILE = 'profiles.json'
 const PARTITION_PREFIX = 'persist:voyager-profile-'
 
 let cached: ProfilesRegistry | null = null
+const deletingProfiles = new Set<string>()
+const deletionEndedListeners = new Set<() => void>()
 
 function registryPath(): string {
   return join(app.getPath('userData'), REGISTRY_FILE)
@@ -100,6 +106,30 @@ export function setLastProfileId(id: string): void {
   persist()
 }
 
+/** True only while a profile is registered and not being torn down. */
+export function profileIsAvailable(id: string): boolean {
+  return !deletingProfiles.has(id) && profileById(id) !== undefined
+}
+
+/** Whether any profile deletion is still in progress. */
+export function isProfileDeletionPending(): boolean {
+  return deletingProfiles.size > 0
+}
+
+/** Mark a profile unavailable before closing its windows and clearing its data. */
+export function beginProfileDeletion(id: string): void {
+  deletingProfiles.add(id)
+}
+
+export function onProfileDeletionEnded(listener: () => void): void {
+  deletionEndedListeners.add(listener)
+}
+
+export function endProfileDeletion(id: string): void {
+  deletingProfiles.delete(id)
+  for (const listener of deletionEndedListeners) listener()
+}
+
 /**
  * Session partition for a profile. The default profile deliberately uses
  * `null` (Electron's default persistent session) so existing cookies and
@@ -157,8 +187,7 @@ export function updateProfile(input: RenameProfileInput): ProfileInfo {
  */
 export async function deleteProfile(id: string): Promise<void> {
   if (id === DEFAULT_PROFILE_ID) throw new Error('The default profile cannot be deleted')
-  const index = registry().profiles.findIndex((profile) => profile.id === id)
-  if (index === -1) throw new Error('Profile not found')
+  if (!profileById(id)) throw new Error('Profile not found')
 
   // Named profiles own a persistent partition. Clear its cookies, site data
   // and HTTP cache before removing the on-disk stores. The default profile has
@@ -170,9 +199,18 @@ export async function deleteProfile(id: string): Promise<void> {
     await profileSession.clearCache()
   }
 
+  // Resolve the entry after the awaits: a concurrent deletion can shift the
+  // array while this one clears its partition, so a precomputed index could
+  // remove the wrong profile.
+  const index = registry().profiles.findIndex((profile) => profile.id === id)
+  if (index === -1) throw new Error('Profile not found')
   registry().profiles.splice(index, 1)
   if (registry().lastProfileId === id) registry().lastProfileId = DEFAULT_PROFILE_ID
   persist()
   dropProfileStores(id)
+  invalidateBookmarksState(id)
+  clearTopSitesCache(id)
+  clearContentBlockingProfileCache(id)
+  clearHistoryProfileCache(id)
   rmSync(profileDataDir(id), { recursive: true, force: true })
 }

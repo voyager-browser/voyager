@@ -30,11 +30,18 @@ interface TabEntry {
   crashed: boolean
   discarded: boolean
   discarding: boolean
+  navId: number
 }
 
 function isInternalUrl(url: string): boolean {
   return url.startsWith('voyager://')
 }
+
+function ignoreState(state: BrowserState): void {
+  void state
+}
+
+type StateCallback = typeof ignoreState
 
 /**
  * Owns every tab in the window. Each tab is a sandboxed WebContentsView whose
@@ -46,12 +53,20 @@ export class TabManager {
   private order: string[] = []
   private activeId: string | null = null
   private splitId: string | null = null
+  private broadcastQueued = false
+  private pendingState: BrowserState | null = null
   private readonly closedTabs: { url: string; title: string }[] = []
+  private readonly onStateChanged: StateCallback
+  private readonly onStatePersist: StateCallback
 
   constructor(
     private readonly window: WindowController,
-    private readonly onStateChanged: (state: BrowserState) => void
-  ) {}
+    onStateChanged: StateCallback,
+    onStatePersist: StateCallback = ignoreState
+  ) {
+    this.onStateChanged = onStateChanged
+    this.onStatePersist = onStatePersist
+  }
 
   get activeTabId(): string | null {
     return this.activeId
@@ -102,7 +117,8 @@ export class TabManager {
         muted: entry.muted || wc.isAudioMuted(),
         hasAudio: entry.discarded ? false : entry.hasAudio,
         crashed: entry.crashed,
-        discarded: entry.discarded
+        discarded: entry.discarded,
+        navId: entry.navId
       })
     }
     return { tabs, activeTabId: this.activeId, splitTabId: this.splitId }
@@ -158,7 +174,8 @@ export class TabManager {
       hasAudio: false,
       crashed: false,
       discarded: false,
-      discarding: false
+      discarding: false,
+      navId: 0
     }
 
     this.entries.set(entry.id, entry)
@@ -248,6 +265,16 @@ export class TabManager {
     if (url) void entry.view.webContents.loadURL(url)
   }
 
+  closeIfUrl(id: string, expectedUrl: string, expectedNavId?: number): void {
+    const entry = this.entries.get(id)
+    // Only close when the tab still shows the same document the user moved.
+    // URL and nav token are checked together here so a navigation during the move
+    // cannot slip between a renderer-side check and the actual close.
+    if (!entry || entry.url !== expectedUrl) return
+    if (typeof expectedNavId === 'number' && entry.navId !== expectedNavId) return
+    this.close(id)
+  }
+
   close(id: string): void {
     const entry = this.entries.get(id)
     if (!entry) return
@@ -285,8 +312,9 @@ export class TabManager {
   }
 
   reorder(ids: string[]): void {
+    const knownIds = new Set(ids)
     const known = ids.filter((id) => this.entries.has(id))
-    const missing = this.order.filter((id) => !known.includes(id))
+    const missing = this.order.filter((id) => !knownIds.has(id))
     this.order = [...known, ...missing]
     this.normalizeOrder()
     this.broadcast()
@@ -501,8 +529,13 @@ export class TabManager {
 
   /** Pinned tabs always win the leftmost block, in their relative order. */
   private normalizeOrder(): void {
-    const pinned = this.order.filter((id) => this.entries.get(id)?.pinned ?? false)
-    const rest = this.order.filter((id) => !pinned.includes(id))
+    const pinned: string[] = []
+    const rest: string[] = []
+    for (const id of this.order) {
+      const entry = this.entries.get(id)
+      if (entry?.pinned) pinned.push(id)
+      else rest.push(id)
+    }
     this.order = [...pinned, ...rest]
   }
 
@@ -570,7 +603,10 @@ export class TabManager {
         // stayed open. Real navigations are recorded by did-navigate / did-navigate-in-page.
         if (updateHistoryTitle(profileId, entry.url, newTitle)) {
           try {
-            this.window.sendToChrome(IpcChannels.HistoryStateChanged, currentHistoryState(profileId))
+            this.window.sendToChrome(
+              IpcChannels.HistoryStateChanged,
+              currentHistoryState(profileId)
+            )
           } catch {
             // Ignore.
           }
@@ -600,7 +636,9 @@ export class TabManager {
       this.broadcast()
     })
     wc.on('did-start-navigation', (_event, url, isInPlace, isMainFrame) => {
-      if (!isMainFrame || isInPlace) return
+      if (!isMainFrame) return
+      entry.navId += 1
+      if (isInPlace) return
       resetContentBlockingPage(wc.id, this.window.profile, url)
     })
     wc.on('did-navigate', (_event, url) => {
@@ -666,8 +704,24 @@ export class TabManager {
     })
   }
 
+  /**
+   * Persist the session checkpoint immediately so a window close cannot lose the
+   * latest tab state, but coalesce renderer notifications within one turn of the
+   * event loop. A single page load emits several title, favicon, and loading
+   * events; without coalescing each one rebuilt and serialized a full snapshot.
+   */
   private broadcast(): void {
-    this.onStateChanged(this.snapshot())
+    const state = this.snapshot()
+    this.onStatePersist(state)
+    this.pendingState = state
+    if (this.broadcastQueued) return
+    this.broadcastQueued = true
+    queueMicrotask(() => {
+      this.broadcastQueued = false
+      const latest = this.pendingState
+      this.pendingState = null
+      if (latest) this.onStateChanged(latest)
+    })
   }
 
   private handleBeforeInput(event: Electron.Event, input: Input): void {

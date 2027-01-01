@@ -12,9 +12,14 @@ import {
 } from './window/windowRegistry'
 import { createWindow, createIncognitoWindow } from './window/createWindow'
 import { findLaunchUrl } from './launch/urlArgument'
-import { queuePendingUrls, takePendingUrls } from './launch/pendingUrls'
+import { hasPendingUrls, queuePendingUrls, takePendingUrls } from './launch/pendingUrls'
 import { DEFAULT_PROFILE_ID } from '../shared/profiles'
-import { lastProfileId } from './profiles/profiles'
+import {
+  isProfileDeletionPending,
+  lastProfileId,
+  onProfileDeletionEnded,
+  profileIsAvailable
+} from './profiles/profiles'
 import { ensureProfileSession } from './profiles/session'
 
 app.setName('Voyager')
@@ -82,11 +87,21 @@ registerIpcHandlers({
     for (const window of allWindows()) window.sendToChrome(channel, payload)
   },
   getWindow: (event) => windowForAnyWebContents(event?.sender) ?? activeWindow(),
-  openWindow: (url, profileId) => {
-    createWindow({ url, profileId })
+  openWindow: async (...args: unknown[]) => {
+    const [url, profileId] = args
+    const controller = createWindow({
+      url: typeof url === 'string' ? url : undefined,
+      profileId: typeof profileId === 'string' ? profileId : undefined
+    })
+    await controller.whenReady()
   },
-  openIncognitoWindow: (url, profileId) => {
-    createIncognitoWindow(url, profileId)
+  openIncognitoWindow: async (...args: unknown[]) => {
+    const [url, profileId] = args
+    const controller = createIncognitoWindow(
+      typeof url === 'string' ? url : undefined,
+      typeof profileId === 'string' ? profileId : undefined
+    )
+    await controller.whenReady()
   }
 })
 
@@ -125,9 +140,34 @@ app.whenReady().then(async (): Promise<void> => {
   for (const url of takePendingUrls()) controller.openUrl(url)
 })
 
+let pendingActivation = false
+
 app.on('activate', () => {
-  if (allWindows().length === 0) {
-    // createWindow drains any links queued while no window was open.
+  if (allWindows().length !== 0) return
+  if (isProfileDeletionPending() || !profileIsAvailable(lastProfileId())) {
+    // Defer plain activations and queued-link replays until no profile
+    // deletion is pending, so a fallback window cannot strand the queue.
+    pendingActivation = true
+    return
+  }
+  createWindow()
+})
+
+// Once deletion settles, replay links or a deferred activation.
+onProfileDeletionEnded(() => {
+  if (isProfileDeletionPending()) return
+  if (allWindows().length !== 0) {
+    pendingActivation = false
+    if (hasPendingUrls() && profileIsAvailable(lastProfileId())) {
+      const targetId = lastProfileId()
+      const window = allWindows().find((entry) => !entry.isIncognito && entry.profile === targetId)
+      if (window) for (const url of takePendingUrls()) window.openUrl(url)
+    }
+    return
+  }
+  if (!profileIsAvailable(lastProfileId())) return
+  if (pendingActivation || hasPendingUrls()) {
+    pendingActivation = false
     createWindow()
   }
 })

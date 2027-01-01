@@ -118,7 +118,8 @@ const api = {
     getState: (): Promise<BrowserState> => ipcRenderer.invoke(IpcChannels.TabsGetState),
     create: (request?: NewTabRequest): Promise<string> =>
       ipcRenderer.invoke(IpcChannels.TabsCreate, request),
-    close: (id: string): Promise<void> => ipcRenderer.invoke(IpcChannels.TabsClose, id),
+    close: (id: string, expectedUrl?: string, expectedNavId?: number): Promise<void> =>
+      ipcRenderer.invoke(IpcChannels.TabsClose, id, expectedUrl, expectedNavId),
     activate: (id: string): Promise<void> => ipcRenderer.invoke(IpcChannels.TabsActivate, id),
     reorder: (ids: string[]): Promise<void> => ipcRenderer.invoke(IpcChannels.TabsReorder, ids),
     pinToggle: (id: string): Promise<void> => ipcRenderer.invoke(IpcChannels.TabsPinToggle, id),

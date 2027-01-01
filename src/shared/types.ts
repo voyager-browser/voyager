@@ -43,6 +43,8 @@ export interface TabState {
   crashed: boolean
   /** True when the tab has been unloaded by Memory Saver and will reload on activate. */
   discarded?: boolean
+  /** Monotonic main-frame navigation token used to avoid closing a moved tab after it navigates. */
+  navId?: number
 }
 
 export interface BrowserState {
