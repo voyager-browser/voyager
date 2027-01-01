@@ -380,6 +380,7 @@ export class WindowController {
     } else {
       await this.chrome.webContents.loadFile(join(__dirname, '../renderer/index.html'))
     }
+    if (this.disposed || this.window.isDestroyed()) return
     this.restoreSession(initialUrl)
     this.window.show()
     this.settleLayout()
