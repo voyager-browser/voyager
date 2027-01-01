@@ -54,7 +54,7 @@ function MenuList({
         className
       )}
       style={style}
-      onMouseDown={(event) => event.stopPropagation()}
+      onMouseDown={(event) => { event.stopPropagation(); }}
     >
       {items.map((item, index) =>
         item.separator ? (
@@ -63,8 +63,8 @@ function MenuList({
           <div
             key={index}
             className="relative"
-            onMouseEnter={() => setOpenIndex(item.children ? index : null)}
-            onMouseLeave={() => setOpenIndex(null)}
+            onMouseEnter={() => { setOpenIndex(item.children ? index : null); }}
+            onMouseLeave={() => { setOpenIndex(null); }}
           >
             <button
               type="button"
@@ -127,7 +127,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps): React.J
   }, [x, y])
 
   useEffect(() => {
-    const close = (): void => onClose()
+    const close = (): void => { onClose(); }
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') onClose()
     }

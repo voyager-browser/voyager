@@ -74,7 +74,7 @@ export function PromptDialog(): React.JSX.Element | null {
             id="prompt-input"
             type="text"
             value={value}
-            onChange={(event) => setValue(event.target.value)}
+            onChange={(event) => { setValue(event.target.value); }}
             className="h-9 w-full rounded-lg border border-border bg-bg px-3 text-[13px] text-fg outline-none transition-shadow focus:border-accent focus:ring-2 focus:ring-ring"
           />
         </div>
@@ -82,7 +82,7 @@ export function PromptDialog(): React.JSX.Element | null {
           <button
             type="button"
             className="rounded-lg border border-border bg-bg px-3 py-1.5 text-[13px] font-medium text-fg transition-colors hover:bg-hover"
-            onClick={() => finish(null)}
+            onClick={() => { finish(null); }}
           >
             Cancel
           </button>

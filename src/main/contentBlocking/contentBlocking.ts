@@ -13,7 +13,7 @@ import type {
   ContentBlockingStats,
   CustomFilterFile
 } from '../../shared/types'
-import { getSettings, profileDataDir, setSettings } from '../store'
+import { getBooleanSetting, getSettings, profileDataDir, setSettings } from '../store'
 import { readJsonFile, writeJsonFile } from '../store/jsonFile'
 
 /**
@@ -76,7 +76,7 @@ const refreshInProgress = new Set<string>()
 
 function normalizeDomain(value: string): string | null {
   const domain = value.trim().toLowerCase().replace(/\.$/, '')
-  if (!domain || !domain.includes('.')) return null
+  if (!domain.includes('.')) return null
   if (domain === 'localhost' || domain.endsWith('.localhost')) return null
   if (domain.startsWith('[') || domain.endsWith(']')) return null
   if (!/^[a-z0-9.-]+$/.test(domain)) return null
@@ -159,7 +159,7 @@ function writeCachedLists(profileId: string, lists: Map<string, RemoteBlocklistC
 }
 
 export function builtinFilterListEnabled(profileId: string): boolean {
-  return (getSettings(profileId, 'builtinFilterList', true) as boolean) !== false
+  return getSettings(profileId, 'builtinFilterList', true) as boolean
 }
 
 export function enabledFilterLists(profileId: string): FilterListId[] {
@@ -632,7 +632,7 @@ export function contentBlockingStats(
   const exceptions = contentBlockingExceptions(profileId)
   const site = scopedPage?.site ?? null
   return {
-    enabled: (getSettings(profileId, 'contentBlocking', false) as boolean) === true,
+    enabled: getBooleanSetting(profileId, 'contentBlocking', false),
     sessionBlocked: snapshot.blocked,
     topHosts: topHosts(snapshot.hosts),
     pageBlocked: scopedPage?.blocked ?? 0,
@@ -680,7 +680,7 @@ export function attachContentBlocking(
 
   // Chrome match-pattern scheme wildcard covers exactly http and https.
   ses.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, callback) => {
-    if ((getSettings(profileId, 'contentBlocking', false) as boolean) !== true) {
+    if (!getBooleanSetting(profileId, 'contentBlocking', false)) {
       callback({ cancel: false })
       return
     }

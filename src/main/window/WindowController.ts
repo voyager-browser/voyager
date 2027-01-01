@@ -120,7 +120,7 @@ export class WindowController {
 
     // Cancel the post-show layout refresh as soon as teardown starts; the
     // timer must not re-enter the window while it is closing.
-    this.window.on('close', () => this.cancelLayoutSettle())
+    this.window.on('close', () => { this.cancelLayoutSettle(); })
     this.window.on('closed', () => {
       this.disposed = true
       this.cancelLayoutSettle()
@@ -193,7 +193,7 @@ export class WindowController {
     configureIncognitoSession(
       session.fromPartition(this.incognitoPartition),
       this.profileId,
-      (state) => this.sendToChrome(IpcChannels.DownloadsStateChanged, state),
+      (state) => { this.sendToChrome(IpcChannels.DownloadsStateChanged, state); },
       this.incognitoPartition
     )
   }
@@ -249,8 +249,8 @@ export class WindowController {
   toggleBookmarksBar(): void {
     toggleBookmarksBar(
       this.profileId,
-      (state) => broadcastToProfile(this.profileId, IpcChannels.BookmarksStateChanged, state),
-      (visible) => setBookmarksBarVisibleForProfile(this.profileId, visible)
+      (state) => { broadcastToProfile(this.profileId, IpcChannels.BookmarksStateChanged, state); },
+      (visible) => { setBookmarksBarVisibleForProfile(this.profileId, visible); }
     )
   }
 
@@ -268,7 +268,7 @@ export class WindowController {
       broadcastToProfile(this.profileId, IpcChannels.BookmarksStateChanged, next)
     }
     const resize = (visible: boolean): void =>
-      setBookmarksBarVisibleForProfile(this.profileId, visible)
+      { setBookmarksBarVisibleForProfile(this.profileId, visible); }
     if (existing) {
       removeBookmark(this.profileId, existing.id, publish, resize)
       return
@@ -395,7 +395,7 @@ export class WindowController {
     if (this.disposed || this.window.isDestroyed() || attempts >= 10) return
     this.handleWindowShapeChange()
     if (this.disposed || this.window.isDestroyed()) return
-    this.layoutSettleTimer = setTimeout(() => this.settleLayout(attempts + 1), 50)
+    this.layoutSettleTimer = setTimeout(() => { this.settleLayout(attempts + 1); }, 50)
   }
 
   /** Stop any pending post-show layout refresh. */

@@ -142,7 +142,7 @@ export function TabStrip(): React.JSX.Element {
                 split={splitTabId !== null && (tab.id === splitTabId || tab.id === activeTabId)}
                 dragging={dragId === tab.id}
                 dropTarget={overId === tab.id}
-                onSelect={(event) => handleSelect(tab.id, event)}
+                onSelect={(event) => { handleSelect(tab.id, event); }}
                 onDragStart={setDragId}
                 onDragOver={setOverId}
                 onDrop={handleDrop}
@@ -168,7 +168,7 @@ export function TabStrip(): React.JSX.Element {
         </button>
       </div>
       {menu && (
-        <ContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={() => setMenu(null)} />
+        <ContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={() => { setMenu(null); }} />
       )}
     </>
   )

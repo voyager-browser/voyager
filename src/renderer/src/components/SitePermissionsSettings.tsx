@@ -103,7 +103,7 @@ export function SitePermissionsSettings({
             <button
               type="button"
               className="shrink-0 text-[12px] text-accent hover:underline"
-              onClick={() => setOriginFilter(null)}
+              onClick={() => { setOriginFilter(null); }}
             >
               Show all sites
             </button>

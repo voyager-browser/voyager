@@ -417,9 +417,9 @@ export function pasteBookmarkNode(
         storesFor(sourceProfile).bookmarks.update('items', (items) =>
           items.filter((candidate) => candidate.id !== id)
         )
-        hideBarIfEmpty(sourceProfile, (visible) => setBarExtent(sourceProfile, visible))
+        hideBarIfEmpty(sourceProfile, (visible) => { setBarExtent(sourceProfile, visible); })
         publish(sourceProfile, broadcast)
-        revealBarIfNeeded(profileId, true, (visible) => setBarExtent(profileId, visible))
+        revealBarIfNeeded(profileId, true, (visible) => { setBarExtent(profileId, visible); })
         setClipboard(profileId, null)
         return publish(profileId, broadcast)
       }

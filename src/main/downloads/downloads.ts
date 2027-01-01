@@ -68,7 +68,7 @@ export function pauseDownload(id: string): boolean {
 
 export function resumeDownload(id: string): boolean {
   const item = activeItems.get(id)
-  if (!item || !item.isPaused() || !item.canResume()) return false
+  if (!item?.isPaused() || !item.canResume()) return false
   item.resume()
   updatePaused(id, false)
   return true

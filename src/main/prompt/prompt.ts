@@ -85,10 +85,11 @@ function promptDomain(url: string): string {
 export function requestPrompt(
   window: WindowController,
   event: IpcMainEvent,
-  payload: { message?: unknown; defaultValue?: unknown }
+  payload: { message?: unknown; defaultValue?: unknown } | null | undefined
 ): void {
-  const message = typeof payload?.message === 'string' ? payload.message : ''
-  const defaultValue = typeof payload?.defaultValue === 'string' ? payload.defaultValue : ''
+  const data = payload && typeof payload === 'object' ? payload : {}
+  const message = typeof data.message === 'string' ? data.message : ''
+  const defaultValue = typeof data.defaultValue === 'string' ? data.defaultValue : ''
   const entry: PromptEntry = {
     id: randomUUID(),
     window,

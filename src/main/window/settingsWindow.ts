@@ -43,7 +43,7 @@ export function openSettingsWindow(target?: SettingsTarget, profileId?: string):
   if (existing && !existing.isDestroyed()) {
     if (existing.isMinimized()) existing.restore()
     existing.focus()
-    if (target || targetProfile !== settingsProfileId) {
+    if (target ?? targetProfile !== settingsProfileId) {
       settingsProfileId = targetProfile
       void existing.loadURL(url)
     }

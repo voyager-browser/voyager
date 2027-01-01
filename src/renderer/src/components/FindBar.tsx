@@ -29,7 +29,7 @@ export function FindBar({ open, onClose }: FindBarProps): React.JSX.Element | nu
       // regardless of which find-bar control has focus (or listener order).
       window.addEventListener('keydown', handleKey, true)
     }
-    return () => window.removeEventListener('keydown', handleKey, true)
+    return () => { window.removeEventListener('keydown', handleKey, true); }
   }, [open, onClose])
 
   if (!open) return null

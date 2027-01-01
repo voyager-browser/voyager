@@ -60,7 +60,7 @@ export function PageInfoPopover({ url, title }: PageInfoPopoverProps): React.JSX
 
   return (
     <div className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-border bg-surface shadow-xl shadow-black/15">
-      {certificateOpen && <CertificateDialog url={url} onClose={() => setCertificateOpen(false)} />}
+      {certificateOpen && <CertificateDialog url={url} onClose={() => { setCertificateOpen(false); }} />}
       <div className="border-b border-border px-3.5 py-3">
         <p className="truncate text-[13px] font-medium text-fg">{title || 'Untitled'}</p>
         <p className="truncate text-[11.5px] text-muted">{parsed?.host ?? 'Local tab'}</p>
@@ -175,7 +175,7 @@ export function PageInfoPopover({ url, title }: PageInfoPopoverProps): React.JSX
             <button
               type="button"
               className="shrink-0 text-[11.5px] text-accent hover:underline"
-              onClick={() => setCertificateOpen(true)}
+              onClick={() => { setCertificateOpen(true); }}
             >
               View certificate
             </button>

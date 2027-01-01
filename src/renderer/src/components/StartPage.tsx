@@ -67,7 +67,7 @@ export function StartPage(): React.JSX.Element {
               id="start-search"
               type="search"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => { setQuery(event.target.value); }}
               placeholder={`Search with ${SEARCH_ENGINES[engine].name}`}
               aria-label={`Search with ${SEARCH_ENGINES[engine].name}`}
               spellCheck={false}

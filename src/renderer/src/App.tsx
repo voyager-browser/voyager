@@ -39,7 +39,7 @@ export default function App(): React.JSX.Element {
 
   useEffect(() => {
     document.documentElement.classList.toggle('incognito', incognito)
-    return () => document.documentElement.classList.remove('incognito')
+    return () => { document.documentElement.classList.remove('incognito'); }
   }, [incognito])
 
   useEffect(() => {
@@ -55,7 +55,7 @@ export default function App(): React.JSX.Element {
       window.voyager.bookmarks.onStateChanged(applyState),
       window.voyager.bookmarks.onClipboardChanged(applyClipboard)
     ]
-    return () => unsubscribes.forEach((unsubscribe) => unsubscribe())
+    return () => { unsubscribes.forEach((unsubscribe) => unsubscribe()); }
   }, [])
 
   useEffect(() => {
@@ -102,13 +102,13 @@ export default function App(): React.JSX.Element {
   // Shortcuts routed from the main process (page focused) and from the chrome
   // keydown handler share one set of window events.
   useEffect(() => {
-    const openHistory = (): void => setHistoryOpen(true)
-    const openDownloads = (): void => setDownloadsOpen(true)
+    const openHistory = (): void => { setHistoryOpen(true); }
+    const openDownloads = (): void => { setDownloadsOpen(true); }
     const openMainMenu = (event: Event): void => {
       setMainMenuAnchor((event as CustomEvent<MenuAnchor>).detail ?? null)
     }
-    const openFind = (): void => setFindOpen(true)
-    const openNameWindow = (): void => setNameWindowOpen(true)
+    const openFind = (): void => { setFindOpen(true); }
+    const openNameWindow = (): void => { setNameWindowOpen(true); }
     const openHistoryClear = (): void => {
       setHistoryOpen(true)
       setHistoryClearPrompt((value) => value + 1)
@@ -172,23 +172,23 @@ export default function App(): React.JSX.Element {
       <TabSearchPalette />
       <HistoryPanel
         open={historyOpen}
-        onClose={() => setHistoryOpen(false)}
+        onClose={() => { setHistoryOpen(false); }}
         clearPrompt={historyClearPrompt}
       />
       <DownloadsPanel
         open={downloadsOpen}
-        onClose={() => setDownloadsOpen(false)}
+        onClose={() => { setDownloadsOpen(false); }}
         items={useDownloadsStore((state) => state.items)}
         onClear={() => {
           void window.voyager.downloads.clear()
         }}
       />
-      <MainMenu anchor={mainMenuAnchor} onClose={() => setMainMenuAnchor(null)} />
-      <FindBar open={findOpen} onClose={() => setFindOpen(false)} />
+      <MainMenu anchor={mainMenuAnchor} onClose={() => { setMainMenuAnchor(null); }} />
+      <FindBar open={findOpen} onClose={() => { setFindOpen(false); }} />
       <PermissionPrompt />
       <PromptDialog />
       <QrCodeDialog />
-      <NameWindowDialog open={nameWindowOpen} onClose={() => setNameWindowOpen(false)} />
+      <NameWindowDialog open={nameWindowOpen} onClose={() => { setNameWindowOpen(false); }} />
       <SplitViewPicker />
       <BookmarksManager
         open={bookmarksManagerOpen}

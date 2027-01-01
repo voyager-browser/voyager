@@ -19,10 +19,10 @@ export function SplitViewPicker(): React.JSX.Element | null {
   useEffect(() => {
     const onOpen = (event: Event): void => {
       const detail = (event as CustomEvent<SplitRequest>).detail
-      if (detail?.sourceId) setRequest({ sourceId: detail.sourceId })
+      if (detail.sourceId) setRequest({ sourceId: detail.sourceId })
     }
     window.addEventListener('voyager:open-split-picker', onOpen)
-    return () => window.removeEventListener('voyager:open-split-picker', onOpen)
+    return () => { window.removeEventListener('voyager:open-split-picker', onOpen); }
   }, [])
 
   useEffect(() => {
@@ -48,7 +48,7 @@ export function SplitViewPicker(): React.JSX.Element | null {
   return (
     <div
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/20 pt-24"
-      onMouseDown={() => setRequest(null)}
+      onMouseDown={() => { setRequest(null); }}
     >
       <div
         role="dialog"

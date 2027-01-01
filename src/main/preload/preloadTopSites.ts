@@ -10,11 +10,13 @@ function topSiteUrls(profileId: string): string[] {
   const entries = storesFor(profileId).history.get('entries') ?? []
   const byOrigin = new Map<string, { url: string; score: number; visitedAt: number }>()
   for (const entry of entries) {
-    if (!entry?.url || !/^https?:\/\//i.test(entry.url)) continue
-    const origin = permissionOriginForUrl(entry.url)
+    if (!entry || typeof entry !== 'object') continue
+    const value = entry as { url?: unknown; visitCount?: unknown; visitedAt?: unknown }
+    if (typeof value.url !== 'string' || !/^https?:\/\//i.test(value.url)) continue
+    const origin = permissionOriginForUrl(value.url)
     if (!origin) continue
-    const score = typeof entry.visitCount === 'number' ? entry.visitCount : 1
-    const visitedAt = typeof entry.visitedAt === 'number' ? entry.visitedAt : 0
+    const score = typeof value.visitCount === 'number' ? value.visitCount : 1
+    const visitedAt = typeof value.visitedAt === 'number' ? value.visitedAt : 0
     const existing = byOrigin.get(origin)
     if (
       !existing ||
@@ -35,8 +37,10 @@ async function resolveHosts(ses: Session, urls: string[]): Promise<void> {
     urls.map(async (url) => {
       try {
         const host = new URL(url).hostname
-        if ('resolveHost' in ses && typeof (ses as any).resolveHost === 'function') {
-          await (ses as any).resolveHost(host)
+        const resolveHost = (ses as unknown as { resolveHost?: (host: string) => Promise<void> })
+          .resolveHost
+        if (typeof resolveHost === 'function') {
+          await resolveHost(host)
         }
       } catch {
         /* ignore */
@@ -62,7 +66,11 @@ async function preloadUrl(ses: Session, url: string): Promise<void> {
   try {
     await Promise.race([
       win.loadURL(url),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), PRELOAD_TIMEOUT_MS))
+      new Promise((_, reject) =>
+        setTimeout(() => {
+          reject(new Error('timeout'))
+        }, PRELOAD_TIMEOUT_MS)
+      )
     ])
   } catch {
     /* ignore preload failures */

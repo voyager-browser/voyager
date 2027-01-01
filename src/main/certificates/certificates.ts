@@ -152,8 +152,8 @@ async function fetchCertificate(url: URL): Promise<CachedCertificate | null> {
         finish(null)
       }
     })
-    socket.once('timeout', () => finish(null))
-    socket.once('error', () => finish(null))
+    socket.once('timeout', () => { finish(null); })
+    socket.once('error', () => { finish(null); })
   })
 }
 

@@ -121,7 +121,7 @@ function isTextControl(el: Element | null): el is TextControl {
 }
 
 function acToken(el: TextControl): string {
-  const raw = (el.getAttribute('autocomplete') || '').toLowerCase().trim()
+  const raw = (el.getAttribute('autocomplete') ?? '').toLowerCase().trim()
   if (!raw || raw === 'on' || raw === 'off') return ''
   const parts = raw.split(/\s+/)
   return parts[parts.length - 1] || ''
@@ -239,43 +239,47 @@ function controlsInScope(control: TextControl): TextControl[] {
   )
 }
 
-function fillAddressForm(control: TextControl, a: Record<string, any>): void {
+function fillAddressForm(control: TextControl, a: Record<string, unknown>): void {
+  const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+  const name = str(a.name)
+  const parts = name.split(/\s+/).filter(Boolean)
   for (const el of controlsInScope(control)) {
     const t = acToken(el)
     const map: Record<string, string> = {
-      name: a.name,
-      'given-name': (a.name || '').split(/\s+/)[0] || '',
-      'family-name': (a.name || '').split(/\s+/).slice(1).join(' ') || '',
-      email: a.email,
-      tel: a.phone,
-      organization: a.organization,
-      'street-address': [a.streetAddress, a.streetAddress2].filter(Boolean).join(', '),
-      'address-line1': a.streetAddress,
-      'address-line2': a.streetAddress2,
-      'address-level2': a.city,
-      'address-level1': a.region,
-      'postal-code': a.postalCode,
-      country: a.country,
-      'country-name': a.country
+      name,
+      'given-name': parts[0] || '',
+      'family-name': parts.slice(1).join(' '),
+      email: str(a.email),
+      tel: str(a.phone),
+      organization: str(a.organization),
+      'street-address': [str(a.streetAddress), str(a.streetAddress2)].filter(Boolean).join(', '),
+      'address-line1': str(a.streetAddress),
+      'address-line2': str(a.streetAddress2),
+      'address-level2': str(a.city),
+      'address-level1': str(a.region),
+      'postal-code': str(a.postalCode),
+      country: str(a.country),
+      'country-name': str(a.country)
     }
-    if (t && map[t] !== undefined && map[t] !== '') setValue(el, String(map[t]))
+    if (t && map[t]) setValue(el, map[t])
   }
 }
 
-function fillContactForm(control: TextControl, c: Record<string, any>): void {
+function fillContactForm(control: TextControl, c: Record<string, unknown>): void {
+  const str = (v: unknown): string => (typeof v === 'string' ? v : '')
   for (const el of controlsInScope(control)) {
     const t = acToken(el)
     const map: Record<string, string> = {
-      name: c.name,
-      email: c.email,
-      tel: c.phone,
-      organization: c.organization
+      name: str(c.name),
+      email: str(c.email),
+      tel: str(c.phone),
+      organization: str(c.organization)
     }
-    if (t && map[t] !== undefined && map[t] !== '') setValue(el, String(map[t]))
+    if (t && map[t]) setValue(el, map[t])
   }
 }
 
-function fillPaymentForm(control: TextControl, p: Record<string, any>): void {
+function fillPaymentForm(control: TextControl, p: Record<string, unknown>): void {
   for (const el of controlsInScope(control)) {
     const t = acToken(el)
     const key = fieldKey(el).toLowerCase()
@@ -328,7 +332,7 @@ async function refreshSuggestions(control: TextControl): Promise<void> {
     if (kind) {
       const profiles = (await ipcRenderer.invoke(IpcChannels.AutofillGetFillData, {
         kind
-      })) as Array<Record<string, any>>
+      })) as Array<Record<string, unknown>>
       if (
         Array.isArray(profiles) &&
         profiles.length > 0 &&
@@ -366,7 +370,10 @@ async function refreshSuggestions(control: TextControl): Promise<void> {
       })) as string[]
       if (Array.isArray(values) && values.length > 0) {
         if (has) addHeader(list, 'Form history')
-        for (const v of values) addItem(list, v, () => setValue(control, v))
+        for (const v of values)
+          addItem(list, v, () => {
+            setValue(control, v)
+          })
         has = true
       }
     }
@@ -388,7 +395,7 @@ function scheduleSuggestions(control: TextControl): void {
 
 function recordControl(control: TextControl): void {
   if (!isTextControl(control) || !shouldSaveHistory(control)) return
-  const value = control.value?.trim()
+  const value = control.value.trim()
   if (!value) return
   void ipcRenderer.invoke(IpcChannels.AutofillRecordFormField, { field: fieldKey(control), value })
 }

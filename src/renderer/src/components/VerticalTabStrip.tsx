@@ -92,9 +92,9 @@ export function VerticalTabStrip(): React.JSX.Element {
   // A window blur does not always produce a mouseleave, so collapse explicitly
   // to avoid leaving the transparent chrome view above the page.
   useEffect(() => {
-    const collapse = (): void => setExpanded(false)
+    const collapse = (): void => { setExpanded(false); }
     window.addEventListener('blur', collapse)
-    return () => window.removeEventListener('blur', collapse)
+    return () => { window.removeEventListener('blur', collapse); }
   }, [])
 
   const handleDrop = (targetId: string): void => {
@@ -124,8 +124,8 @@ export function VerticalTabStrip(): React.JSX.Element {
       aria-label="Tabs"
       className="relative flex h-full shrink-0 flex-col border-r border-border bg-bg transition-[width] duration-150 ease-out"
       style={{ width: expanded ? VERTICAL_TAB_RAIL_WIDTH : VERTICAL_TAB_RAIL_COMPACT_WIDTH }}
-      onMouseEnter={() => setExpanded(true)}
-      onMouseLeave={() => setExpanded(false)}
+      onMouseEnter={() => { setExpanded(true); }}
+      onMouseLeave={() => { setExpanded(false); }}
       onContextMenu={(event) => {
         event.preventDefault()
         // Tabs and already-open menus handle their own right-clicks. A gesture
@@ -169,11 +169,11 @@ export function VerticalTabStrip(): React.JSX.Element {
             expanded={expanded}
             dragging={dragId === tab.id}
             dropTarget={overId === tab.id}
-            onSelect={(event) => handleSelect(tab.id, event)}
+            onSelect={(event) => { handleSelect(tab.id, event); }}
             onClose={() => closeTab(tab.id)}
-            onDragStart={() => setDragId(tab.id)}
-            onDragOver={() => setOverId(tab.id)}
-            onDrop={() => handleDrop(tab.id)}
+            onDragStart={() => { setDragId(tab.id); }}
+            onDragOver={() => { setOverId(tab.id); }}
+            onDrop={() => { handleDrop(tab.id); }}
             onDragEnd={() => {
               setDragId(null)
               setOverId(null)
@@ -199,7 +199,7 @@ export function VerticalTabStrip(): React.JSX.Element {
       </div>
 
       {menu && (
-        <ContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={() => setMenu(null)} />
+        <ContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={() => { setMenu(null); }} />
       )}
     </aside>
   )

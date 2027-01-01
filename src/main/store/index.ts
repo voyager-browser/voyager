@@ -77,7 +77,12 @@ export function getSettings<T = unknown>(
 ): T | unknown {
   if (key === undefined) return defaultValue ?? ({} as unknown)
   const value = storesFor(profileId).settings.get(key as keyof SettingsShape)
-  return value === undefined ? defaultValue : value
+  return value ?? defaultValue
+}
+
+export function getBooleanSetting(profileId: string, key: string, defaultValue: boolean): boolean {
+  const value = storesFor(profileId).settings.get(key as keyof SettingsShape)
+  return typeof value === 'boolean' ? value : defaultValue
 }
 
 export function setSettings(profileId: string, key: string, value: unknown): void {
