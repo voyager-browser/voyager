@@ -49,6 +49,7 @@ jobs:
           Read the relevant code before concluding anything.
 
           Before reporting any finding, read .tmp/open-issues.md for the current open GitHub issues (collected by a trusted workflow step). Omit any bug already covered by an open issue. Do not paste the issue list into your output.
+          Do not run gh or call the GitHub API; GH_TOKEN is not available in this step and the issue list is already provided.
 
           Output rules:
           - If you find no concrete bugs, output exactly: NO_BUGS_FOUND
