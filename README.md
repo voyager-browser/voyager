@@ -37,6 +37,18 @@ A modern, pretty web browser built with Electron.
 
 Read [CONTRIBUTING.md](./CONTRIBUTING.md) to get started contributing to Voyager!
 
+## Translations
+
+Voyager uses [Weblate](https://weblate.org/) for community translations. Source strings live in `src/shared/i18n/locales/en.json`, and translated locales live in the same directory.
+
+<!-- Replace `voyager-browser` with the real Weblate project slug after the project is created. -->
+
+[![Translation status](https://hosted.weblate.org/widget/voyager-browser/svg-badge.svg)](https://hosted.weblate.org/engage/voyager-browser/)
+
+[![Translation status chart](https://hosted.weblate.org/widget/voyager-browser/multi-auto.svg)](https://hosted.weblate.org/projects/voyager-browser/)
+
+Current locales in this repository: English (`en`), Spanish (`es`), French (`fr`), Simplified Chinese (`zh-CN`), and Traditional Chinese (`zh-TW`). More languages can be added later in Weblate and registered in `src/shared/i18n/types.ts`.
+
 ## Performance
 
 This is a table of how Voyager performs on a MDN page:

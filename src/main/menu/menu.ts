@@ -9,6 +9,14 @@ import { sessionForProfile } from '../profiles/session'
 import { openSettingsWindow } from '../window/settingsWindow'
 import { createWindow, createIncognitoWindow } from '../window/createWindow'
 import { activeWindow, onActiveWindowChange } from '../window/windowRegistry'
+import {
+  DEFAULT_LANGUAGE_SETTING,
+  isLanguageSetting,
+  resolveLocaleFromSystem,
+  setLocale,
+  t
+} from '../../shared/i18n'
+import type { Locale } from '../../shared/i18n'
 
 export function refreshAppMenu(): void {
   createAppMenu()
@@ -22,7 +30,24 @@ onActiveWindowChange(() => {
   if (app.isReady()) refreshAppMenu()
 })
 
+function resolveLanguageSetting(value: unknown): 'system' | Locale {
+  return isLanguageSetting(value) ? value : DEFAULT_LANGUAGE_SETTING
+}
+
+function activeLocale(): void {
+  const profileId = activeWindow()?.profile ?? DEFAULT_PROFILE_ID
+  const setting = resolveLanguageSetting(
+    getSettings(profileId, 'language', DEFAULT_LANGUAGE_SETTING)
+  )
+  const locale =
+    setting === 'system'
+      ? resolveLocaleFromSystem(app.getPreferredSystemLanguages?.() ?? [app.getLocale()])
+      : setting
+  setLocale(locale)
+}
+
 export function createAppMenu(): void {
+  activeLocale()
   const isMac = process.platform === 'darwin'
   // Always resolve commands against the focused window: a single refresh must
   // never pin the shared application menu to the window that triggered it.
@@ -38,7 +63,7 @@ export function createAppMenu(): void {
         }
       })) ?? []
   if (recentClosed.length === 0) {
-    recentClosed.push({ label: 'No Recent Tabs', enabled: false })
+    recentClosed.push({ label: t('menu.noRecentTabs'), enabled: false })
   }
 
   const openHistory = (promptClear: boolean): void => {
@@ -62,10 +87,12 @@ export function createAppMenu(): void {
         { role: 'about' },
         { type: 'separator' },
         {
-          label: 'Settings…',
+          label: t('menu.settings'),
           accelerator: 'CmdOrCtrl+Comma',
           icon: nativeImage.createMenuSymbol('gearshape'),
-          click: () => openSettingsWindow(undefined, controller()?.profile)
+          click: () => {
+            openSettingsWindow(undefined, controller()?.profile)
+          }
         },
         { type: 'separator' },
         { role: 'hide' },
@@ -77,17 +104,21 @@ export function createAppMenu(): void {
   }
 
   template.push({
-    label: 'File',
+    label: t('menu.file'),
     submenu: [
       {
-        label: 'New Window',
+        label: t('menu.newWindow'),
         accelerator: 'CmdOrCtrl+N',
-        click: () => createWindow({ profileId: controller()?.profile })
+        click: () => {
+          createWindow({ profileId: controller()?.profile })
+        }
       },
       {
-        label: 'New Incognito Window',
+        label: t('menu.newIncognitoWindow'),
         accelerator: 'CmdOrCtrl+Shift+N',
-        click: () => createIncognitoWindow(undefined, controller()?.profile)
+        click: () => {
+          createIncognitoWindow(undefined, controller()?.profile)
+        }
       },
       { type: 'separator' },
       { role: 'close' },
@@ -96,7 +127,7 @@ export function createAppMenu(): void {
   })
 
   template.push({
-    label: 'Edit',
+    label: t('menu.edit'),
     submenu: [{ role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }]
   })
 
@@ -110,34 +141,44 @@ export function createAppMenu(): void {
 
   const viewSubmenu: MenuItemConstructorOptions[] = [
     {
-      label: 'Reload',
+      label: t('menu.reload'),
       accelerator: 'CmdOrCtrl+R',
-      click: () => controller()?.tabs.reload()
+      click: () => {
+        controller()?.tabs.reload()
+      }
     },
     {
-      label: 'Toggle Developer Tools',
+      label: t('menu.toggleDeveloperTools'),
       accelerator: 'Alt+CmdOrCtrl+I',
-      click: () => controller()?.tabs.toggleDevTools()
+      click: () => {
+        controller()?.tabs.toggleDevTools()
+      }
     },
     { type: 'separator' },
     {
-      label: 'Actual Size',
+      label: t('menu.actualSize'),
       accelerator: 'CmdOrCtrl+0',
-      click: () => controller()?.tabs.zoomReset()
+      click: () => {
+        controller()?.tabs.zoomReset()
+      }
     },
     {
-      label: 'Zoom In',
+      label: t('menu.zoomIn'),
       accelerator: 'CmdOrCtrl+Plus',
-      click: () => controller()?.tabs.zoomIn()
+      click: () => {
+        controller()?.tabs.zoomIn()
+      }
     },
     {
-      label: 'Zoom Out',
+      label: t('menu.zoomOut'),
       accelerator: 'CmdOrCtrl+-',
-      click: () => controller()?.tabs.zoomOut()
+      click: () => {
+        controller()?.tabs.zoomOut()
+      }
     },
     { type: 'separator' },
     {
-      label: 'Show Bookmarks Bar',
+      label: t('menu.showBookmarksBar'),
       type: 'checkbox',
       checked: getSettings(profileId, 'bookmarksBarVisible') === true,
       accelerator: 'CmdOrCtrl+Shift+B',
@@ -146,7 +187,7 @@ export function createAppMenu(): void {
       }
     },
     {
-      label: 'Developer Mode',
+      label: t('menu.developerMode'),
       type: 'checkbox',
       checked: developerMode,
       click: () => {
@@ -162,10 +203,10 @@ export function createAppMenu(): void {
     viewSubmenu.push(
       { type: 'separator' },
       {
-        label: 'For Developers',
+        label: t('menu.forDevelopers'),
         submenu: [
           {
-            label: 'User Agent',
+            label: t('menu.userAgent'),
             submenu: USER_AGENT_PRESETS.map((preset) => ({
               label: preset.label,
               type: 'radio' as const,
@@ -183,46 +224,75 @@ export function createAppMenu(): void {
     )
   }
 
-  template.push({ label: 'View', submenu: viewSubmenu })
+  template.push({ label: t('menu.view'), submenu: viewSubmenu })
 
   template.push({
-    label: 'Bookmarks',
+    label: t('menu.bookmarks'),
     submenu: [
       {
-        label: 'Bookmark This Page',
+        label: t('menu.bookmarkThisPage'),
         accelerator: 'CmdOrCtrl+D',
-        click: () => controller()?.bookmarkActivePage()
+        click: () => {
+          controller()?.bookmarkActivePage()
+        }
       },
       { type: 'separator' },
       {
-        label: 'Bookmarks Manager',
+        label: t('menu.bookmarksManager'),
         accelerator: 'CmdOrCtrl+Shift+O',
-        click: () => controller()?.sendToChrome(IpcChannels.UiOpenBookmarksManager)
+        click: () => {
+          controller()?.sendToChrome(IpcChannels.UiOpenBookmarksManager)
+        }
       }
     ]
   })
 
   template.push({
-    label: 'History',
+    label: t('menu.history'),
     submenu: [
-      { label: 'Show History', accelerator: 'CmdOrCtrl+Y', click: () => openHistory(false) },
-      { type: 'separator' },
-      { label: 'Back', accelerator: 'CmdOrCtrl+[', click: () => controller()?.tabs.goBack() },
-      { label: 'Forward', accelerator: 'CmdOrCtrl+]', click: () => controller()?.tabs.goForward() },
+      {
+        label: t('menu.showHistory'),
+        accelerator: 'CmdOrCtrl+Y',
+        click: () => {
+          openHistory(false)
+        }
+      },
       { type: 'separator' },
       {
-        label: 'Reopen Closed Tab',
-        accelerator: 'CmdOrCtrl+Shift+T',
-        click: () => controller()?.tabs.reopenLastClosed()
+        label: t('menu.back'),
+        accelerator: 'CmdOrCtrl+[',
+        click: () => {
+          controller()?.tabs.goBack()
+        }
       },
-      { label: 'Recently Closed', submenu: recentClosed },
+      {
+        label: t('menu.forward'),
+        accelerator: 'CmdOrCtrl+]',
+        click: () => {
+          controller()?.tabs.goForward()
+        }
+      },
       { type: 'separator' },
-      { label: 'Clear History…', click: () => openHistory(true) }
+      {
+        label: t('menu.reopenClosedTab'),
+        accelerator: 'CmdOrCtrl+Shift+T',
+        click: () => {
+          controller()?.tabs.reopenLastClosed()
+        }
+      },
+      { label: t('menu.recentlyClosed'), submenu: recentClosed },
+      { type: 'separator' },
+      {
+        label: t('menu.clearHistory'),
+        click: () => {
+          openHistory(true)
+        }
+      }
     ]
   })
 
   template.push({
-    label: 'Window',
+    label: t('menu.window'),
     submenu: [{ role: 'minimize' }, { role: 'close' }]
   })
 

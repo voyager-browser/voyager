@@ -124,6 +124,17 @@ If you want to notarize your app, make sure you have a paid Apple Developer acco
 - Make sure your code passes using ESLint.
 - Run tests locally, see if something is broken, and if it is, then yes. A test failing may be only devoted to the CI runner, it runs on Linux.
 
+## Translations
+
+Voyager's UI strings are localized through [Weblate](https://weblate.org/).
+
+- Source strings live in `src/shared/i18n/locales/en.json` (English, `en`).
+- Translation files live in `src/shared/i18n/locales/<locale>.json` (for example `es.json`, `fr.json`, `zh-CN.json`, `zh-TW.json`).
+- When adding a new user-visible string, add a key to `en.json` and use the i18n helper (`t('key')`) instead of hardcoding text. Keep keys stable and descriptive.
+- To add a new language later: request it in Weblate, add the locale to `src/shared/i18n/types.ts` (`SUPPORTED_LOCALES` + `LOCALE_LABELS`), and add the corresponding `src/shared/i18n/locales/<locale>.json` file.
+
+Weblate project setup (maintainers): create a Weblate project/component for this repository (Weblate Libre hosting is free for free software) with file mask `src/shared/i18n/locales/*.json`, monolingual base language file `src/shared/i18n/locales/en.json`, and JSON file format. Configure language aliases `zh-CN:zh_Hans` and `zh-TW:zh_Hant` so the Chinese file names map to Weblate's standard language codes, then update the README widget URLs with the real Weblate project slug.
+
 ## Fixing errors
 
 ESLint's fix command and Prettier could optimize your code and fix it for you.

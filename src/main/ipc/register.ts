@@ -30,6 +30,13 @@ import type {
 } from '../../shared/types'
 import { DEFAULT_SEARCH_ENGINE, isSearchEngineId, type SearchEngineId } from '../../shared/search'
 import {
+  DEFAULT_LANGUAGE_SETTING,
+  isLanguageSetting,
+  resolveLocaleFromSystem,
+  setLocale
+} from '../../shared/i18n'
+import { createAppMenu } from '../menu/menu'
+import {
   addBookmark,
   addFolder,
   clearBookmarks,
@@ -199,6 +206,10 @@ function userPreferences(profileId: string): UserPreferences {
       const stored = getSettings<SearchEngineId>(profileId, 'searchEngine', DEFAULT_SEARCH_ENGINE)
       return isSearchEngineId(stored) ? stored : DEFAULT_SEARCH_ENGINE
     })(),
+    language: (() => {
+      const stored = getSettings(profileId, 'language', DEFAULT_LANGUAGE_SETTING)
+      return isLanguageSetting(stored) ? stored : DEFAULT_LANGUAGE_SETTING
+    })(),
     restoreSession: getSettings(profileId, 'restoreSession', false) === true,
     verticalTabs: getSettings(profileId, 'verticalTabs', false) === true,
     contentBlocking: (getSettings(profileId, 'contentBlocking', false) as boolean) === true,
@@ -344,6 +355,7 @@ export function registerIpcHandlers(context: IpcContext): void {
     'clearSitePermissions',
     'openDownloadsWhenDone',
     'searchEngine',
+    'language',
     'restoreSession',
     'verticalTabs',
     'contentBlocking',
@@ -393,6 +405,27 @@ export function registerIpcHandlers(context: IpcContext): void {
         }
         setSettings(profileId, 'searchEngine', value)
         // Open start pages show the active engine; rebuild them in place.
+        for (const window of allWindows()) {
+          if (window.profile === profileId) window.tabs.refreshStartPages()
+        }
+        return respond()
+      }
+      if (key === 'language') {
+        if (!isLanguageSetting(value)) {
+          throw new Error(`Unknown language: ${String(value)}`)
+        }
+        setSettings(profileId, 'language', value)
+        const activeProfile = activeWindow()?.profile ?? profileId
+        const activeSetting = getSettings(activeProfile, 'language', DEFAULT_LANGUAGE_SETTING)
+        const resolvedSetting = isLanguageSetting(activeSetting)
+          ? activeSetting
+          : DEFAULT_LANGUAGE_SETTING
+        setLocale(
+          resolvedSetting === 'system'
+            ? resolveLocaleFromSystem(app.getPreferredSystemLanguages?.() ?? [app.getLocale()])
+            : resolvedSetting
+        )
+        createAppMenu()
         for (const window of allWindows()) {
           if (window.profile === profileId) window.tabs.refreshStartPages()
         }

@@ -305,6 +305,8 @@ export interface UserPreferences {
   openDownloadsWhenDone: boolean
   /** Active search engine; incognito windows fall back to the default. */
   searchEngine?: SearchEngineId
+  /** UI language locale code (e.g. "en", "es", "zh-CN"). */
+  language?: string
   /** Reopen the tabs from the previous session on startup (default off). */
   restoreSession: boolean
   /** Show tabs in a vertical rail instead of the horizontal tab strip. */

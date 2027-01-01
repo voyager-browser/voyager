@@ -14,6 +14,8 @@ export interface SettingsShape {
   clearSitePermissions?: boolean
   openDownloadsWhenDone?: boolean
   searchEngine?: SearchEngineId
+  /** UI language locale code (e.g. "en", "es", "zh-CN"). */
+  language?: string
   restoreSession?: boolean
   verticalTabs?: boolean
   contentBlocking?: boolean

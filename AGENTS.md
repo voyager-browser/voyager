@@ -176,6 +176,13 @@ building on files that are absent here.
 - Avoid new dependencies. If one is unavoidable, explain why in the PR.
 - Do not edit `out/`, `dist/`, `test-results/`, or `playwright-report/`.
 
+## Translations / i18n
+
+- User-visible UI strings should be translatable. Source strings live in `src/shared/i18n/locales/en.json`; translated locales live beside it (for example `es.json`, `fr.json`, `zh-CN.json`, `zh-TW.json`).
+- Use the shared i18n helper (`t('key')` from `src/shared/i18n` / renderer `useI18n()`) instead of hardcoding new UI text. Keep keys stable and namespaced (e.g. `menu.*`, `settings.*`, `common.*`).
+- When adding a string, add it to `en.json` first. Translations are managed in Weblate (file mask `src/shared/i18n/locales/*.json`, base file `en.json`); no in-repo sync config is required.
+- To add a language: add the locale to `SUPPORTED_LOCALES`/`LOCALE_LABELS` in `src/shared/i18n/types.ts` and add `src/shared/i18n/locales/<locale>.json` (plus any Weblate language alias if the file name differs from Weblate's code). More languages can be added later without changing the i18n structure.
+
 ## Common tasks
 
 ### Add a browser IPC command
