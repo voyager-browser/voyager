@@ -28,7 +28,12 @@ import { useHistoryStore } from '../state/historyStore'
 import { useDownloadsStore } from '../state/downloadsStore'
 import { useTheme } from './providers/theme-context'
 import { useBrowserStore } from '../state/browserStore'
-import { DEFAULT_SEARCH_ENGINE, SEARCH_ENGINES, type SearchEngineId } from '../../../shared/search'
+import {
+  DEFAULT_SEARCH_ENGINE,
+  SEARCH_ENGINES,
+  isSearchEngineId,
+  type SearchEngineId
+} from '../../../shared/search'
 import { DEFAULT_FILTER_LISTS, FILTER_LISTS } from '../../../shared/filter-lists'
 import { DEFAULT_NEW_TAB_URL } from '../../../shared/constants'
 import { DEFAULT_PROXY_CONFIG, type ProxyMode, type ProxyScheme } from '../../../shared/proxy'
@@ -216,10 +221,19 @@ export function SettingsPage(): React.JSX.Element {
     void window.voyager.bookmarks.getState().then(useBookmarksStore.getState().applyState)
     void window.voyager.history.getState().then(useHistoryStore.getState().applyState)
     void window.voyager.downloads.getState().then(useDownloadsStore.getState().applyState)
-    void window.voyager.settings.get().then((prefs) => {
+    const applyPreferences = (prefs: UserPreferences): void => {
       setPreferences(prefs)
-      useBrowserStore.getState().setSearchEngine(prefs.searchEngine ?? DEFAULT_SEARCH_ENGINE)
-    })
+      const store = useBrowserStore.getState()
+      store.setSearchEngine(
+        isSearchEngineId(prefs.searchEngine) ? prefs.searchEngine : DEFAULT_SEARCH_ENGINE
+      )
+      store.setVerticalTabs(Boolean(prefs.verticalTabs))
+      store.setShowHomeButton(Boolean(prefs.showHomeButton))
+      if (typeof prefs.homeUrl === 'string' && prefs.homeUrl.trim()) {
+        store.setHomeUrl(prefs.homeUrl)
+      }
+    }
+    void window.voyager.settings.get().then(applyPreferences)
     void window.voyager.appInfo().then(setAppInfo)
     void window.voyager.defaultBrowser.isDefault().then(setIsDefaultBrowser)
     void window.voyager.profiles.getState().then(setProfiles)
@@ -232,7 +246,7 @@ export function SettingsPage(): React.JSX.Element {
       window.voyager.history.onStateChanged(history.applyState),
       window.voyager.downloads.onStateChanged(downloads.applyState),
       window.voyager.autofill.onStateChanged(setAutofill),
-      window.voyager.settings.onChanged(setPreferences)
+      window.voyager.settings.onChanged(applyPreferences)
     ]
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe())
   }, [])
