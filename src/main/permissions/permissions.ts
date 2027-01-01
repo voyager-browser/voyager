@@ -77,6 +77,8 @@ const attachedSessions = new WeakSet<Session>()
 const pendingRequests = new Map<string, PendingPermissionRequest>()
 /** Grants scoped to one tab's WebContents, origin and permission category. */
 const tabGrants = new Set<string>()
+/** Ephemeral site-wide decisions for incognito sessions (never persisted). */
+const ephemeralDecisionsBySession = new WeakMap<Session, SitePermissionDecision[]>()
 let resolvePromptRoute: PermissionPromptRouter | null = null
 
 /** Let the IPC layer choose which window receives a permission prompt. */
@@ -245,6 +247,50 @@ export function sitePermissionsForOrigin(profileId: string, origin: string): Sit
   }
 }
 
+function decisionsForSession(ses: Session): SitePermissionDecision[] {
+  return ephemeralDecisionsBySession.get(ses) ?? []
+}
+
+export function currentSitePermissionsForSession(ses: Session): SitePermissionsState {
+  return { decisions: [...decisionsForSession(ses)], autoRemovedDecisions: [] }
+}
+
+export function sitePermissionsForOriginForSession(
+  ses: Session,
+  origin: string
+): SitePermissionsState {
+  const normalized = permissionOriginForUrl(origin) ?? origin
+  return {
+    decisions: decisionsForSession(ses).filter((decision) => decision.origin === normalized),
+    autoRemovedDecisions: []
+  }
+}
+
+export function removeSitePermissionsForSession(
+  ses: Session,
+  origin?: string,
+  kind?: PermissionKind
+): boolean {
+  const current = ephemeralDecisionsBySession.get(ses)
+  if (!current) return false
+  const normalized = origin === undefined ? undefined : (permissionOriginForUrl(origin) ?? origin)
+  const next = current.filter((decision) => {
+    const originMatches = normalized === undefined || decision.origin === normalized
+    const kindMatches = kind === undefined || decision.kind === kind
+    return !(originMatches && kindMatches)
+  })
+  if (next.length === current.length) return false
+  current.splice(0, current.length, ...next)
+  return true
+}
+
+export function clearSitePermissionsForSession(ses: Session): boolean {
+  const current = ephemeralDecisionsBySession.get(ses)
+  if (!current || current.length === 0) return false
+  current.splice(0, current.length)
+  return true
+}
+
 /**
  * Auto-remove site permissions for origins not visited within the last month.
  * Removed decisions are stored so they can be restored from Settings.
@@ -399,6 +445,7 @@ export function attachPermissionHandlers(
   if (attachedSessions.has(ses)) return
   attachedSessions.add(ses)
   const ephemeralDecisions = options.persist === false ? [] : undefined
+  if (ephemeralDecisions) ephemeralDecisionsBySession.set(ses, ephemeralDecisions)
 
   ses.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
     if (AUTO_ALLOWED_PERMISSIONS.has(permission)) return true
