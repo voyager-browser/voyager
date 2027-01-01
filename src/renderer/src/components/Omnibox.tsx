@@ -79,27 +79,43 @@ export function Omnibox(): React.JSX.Element {
     }
   }, [activeUrl, focused])
 
+  // A blank tab opened from chrome gets focus immediately. Its activation and
+  // the main process focus event can arrive in either order after typing starts.
+  const pendingActivation = useRef(false)
+  const pendingFocus = useRef(false)
   useEffect(() => {
-    const handleFocus = (): void => {
-      setValue(isNewTab(activeUrl) ? '' : activeUrl)
+    const handleFocus = (event: Event): void => {
+      const opening = event.type === 'voyager:focus-new-tab'
+      if (!opening && pendingFocus.current) {
+        pendingFocus.current = false
+        if (document.activeElement === inputRef.current) return
+      }
+      pendingActivation.current = opening
+      pendingFocus.current = opening
+      inputRef.current?.focus()
+      setValue(opening || isNewTab(activeUrl) ? '' : activeUrl)
       setFocused(true)
       setHighlight(0)
       setPageInfoOpen(false)
-      inputRef.current?.focus()
       inputRef.current?.select()
     }
     window.addEventListener('voyager:focus-omnibox', handleFocus)
-    return () => window.removeEventListener('voyager:focus-omnibox', handleFocus)
+    window.addEventListener('voyager:focus-new-tab', handleFocus)
+    return () => {
+      window.removeEventListener('voyager:focus-omnibox', handleFocus)
+      window.removeEventListener('voyager:focus-new-tab', handleFocus)
+    }
   }, [activeUrl])
 
   const prevTabIdRef = useRef<string | null>(null)
   useEffect(() => {
     if (prevTabIdRef.current !== null && prevTabIdRef.current !== activeTabId) {
       setHighlight(0)
-      if (focused) {
+      if (focused && !(pendingActivation.current && isNewTab(activeUrl))) {
         setValue(isNewTab(activeUrl) ? '' : activeUrl)
         inputRef.current?.select()
       }
+      pendingActivation.current = false
     }
     prevTabIdRef.current = activeTabId ?? null
   }, [activeTabId, activeUrl, focused])
@@ -108,7 +124,7 @@ export function Omnibox(): React.JSX.Element {
   // Keep this tied to focus only: re-selecting on every keystroke would make
   // the next character replace everything typed so far.
   useLayoutEffect(() => {
-    if (focused) inputRef.current?.select()
+    if (focused && !pendingActivation.current) inputRef.current?.select()
   }, [focused])
 
   const suggestions = useSuggestions(value, focused && value.trim().length > 0, searchEngine)

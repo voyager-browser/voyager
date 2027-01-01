@@ -5,9 +5,6 @@ import { useUiStore } from '../state/uiStore'
 
 /** Focus + select the omnibox input. */
 export function focusOmnibox(): void {
-  const input = document.getElementById('omnibox-input') as HTMLInputElement | null
-  input?.focus()
-  input?.select()
   window.dispatchEvent(new Event('voyager:focus-omnibox'))
 }
 

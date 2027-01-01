@@ -45,12 +45,18 @@ test('focuses the omnibox immediately when opening a tab from the main menu', as
   const focused = await newTab.evaluate((button: HTMLButtonElement) => {
     button.focus()
     button.click()
-    return document.activeElement?.id
+    // Simulate input before the main process replies to the create request.
+    const input = document.activeElement
+    if (input instanceof HTMLInputElement) {
+      input.setRangeText('e', input.selectionStart ?? 0, input.selectionEnd ?? 0, 'end')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    return input?.id
   })
   expect(focused).toBe('omnibox-input')
   await expect(menu).toBeHidden()
   await voyager.waitForTab((tab) => isNewTab(tab.url))
-  await chrome.keyboard.type('ex')
+  await chrome.keyboard.type('x')
   await expect(chrome.locator('#omnibox-input')).toHaveValue('ex')
 })
 
