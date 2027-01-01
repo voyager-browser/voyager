@@ -8,6 +8,7 @@ import { DEFAULT_NEW_TAB_URL, INCOGNITO_PARTITION_PREFIX } from '../../shared/co
 import { DEFAULT_SEARCH_ENGINE, isSearchEngineId, type SearchEngineId } from '../../shared/search'
 import { isNewTab } from '../../shared/url'
 import { getSettings, storesFor } from '../store'
+import { readSessionWindows, writeSessionWindows, type SessionWindowRecord } from '../store/session'
 import { clearContentBlockingSession } from '../contentBlocking/contentBlocking'
 import {
   broadcastToProfile,
@@ -22,7 +23,7 @@ import {
   removeBookmark,
   toggleBookmarksBar
 } from '../bookmarks/bookmarks'
-import { setBookmarksBarVisibleForProfile } from './windowRegistry'
+import { allWindows, isAppQuitting, setBookmarksBarVisibleForProfile } from './windowRegistry'
 
 import { TabManager } from '../tabs/TabManager'
 import { refreshAppMenu } from '../menu/menu'
@@ -46,6 +47,15 @@ function withDevSuffix(title: string): string {
  * traffic lights, Windows is frameless with custom controls, and Linux keeps
  * native decorations so the desktop environment owns its title bar and buttons.
  */
+export interface WindowControllerOptions {
+  incognito?: boolean
+  profileId?: string
+  /** Stable id for the persisted window snapshot (normal windows only). */
+  windowSessionId?: string
+  /** Session snapshot to restore when `show()` is called. */
+  restoreSnapshot?: SessionWindowRecord | null
+}
+
 export class WindowController {
   readonly window: BaseWindow
   readonly chrome: WebContentsView
@@ -65,10 +75,14 @@ export class WindowController {
   private incognito: boolean
   private incognitoPartition: string | null
   private readonly profileId: string
+  private readonly windowSessionId: string
+  private readonly restoreSnapshot: SessionWindowRecord | null
 
-  constructor(options: { incognito?: boolean; profileId?: string } = {}) {
+  constructor(options: WindowControllerOptions = {}) {
     this.incognito = options.incognito ?? false
     this.profileId = options.profileId ?? DEFAULT_PROFILE_ID
+    this.windowSessionId = options.windowSessionId ?? randomUUID()
+    this.restoreSnapshot = options.restoreSnapshot ?? null
     // Incognito profiles live in an in-memory session and are never persisted.
     this.incognitoPartition = this.incognito ? `${INCOGNITO_PARTITION_PREFIX}${randomUUID()}` : null
     this.verticalTabs = getSettings(this.profileId, 'verticalTabs', false) === true
@@ -120,11 +134,14 @@ export class WindowController {
 
     // Cancel the post-show layout refresh as soon as teardown starts; the
     // timer must not re-enter the window while it is closing.
-    this.window.on('close', () => this.cancelLayoutSettle())
+    this.window.on('close', () => {
+      this.cancelLayoutSettle()
+    })
     this.window.on('closed', () => {
       this.disposed = true
       this.cancelLayoutSettle()
       this.clearPrivateBlockingCounters()
+      this.removePersistedSession()
     })
     this.setBookmarksBarVisible(currentBookmarksState(this.profileId).barVisible)
     this.applyLayout()
@@ -160,11 +177,7 @@ export class WindowController {
   /** Search engine that applies to new tabs in this window. */
   get searchEngine(): SearchEngineId {
     if (this.incognito) return DEFAULT_SEARCH_ENGINE
-    const stored = getSettings<SearchEngineId>(
-      this.profileId,
-      'searchEngine',
-      DEFAULT_SEARCH_ENGINE
-    )
+    const stored = getSettings(this.profileId, 'searchEngine', DEFAULT_SEARCH_ENGINE)
     return isSearchEngineId(stored) ? stored : DEFAULT_SEARCH_ENGINE
   }
 
@@ -394,8 +407,9 @@ export class WindowController {
     this.layoutSettleTimer = null
     if (this.disposed || this.window.isDestroyed() || attempts >= 10) return
     this.handleWindowShapeChange()
-    if (this.disposed || this.window.isDestroyed()) return
-    this.layoutSettleTimer = setTimeout(() => this.settleLayout(attempts + 1), 50)
+    this.layoutSettleTimer = setTimeout(() => {
+      this.settleLayout(attempts + 1)
+    }, 50)
   }
 
   /** Stop any pending post-show layout refresh. */
@@ -429,18 +443,17 @@ export class WindowController {
     if (getSettings(this.profileId, 'restoreSession', false) !== true) {
       // Drop any snapshot captured while restore was enabled so tabs do not
       // reappear if the preference is toggled back on later.
-      sessionStore.set('tabs', [])
-      sessionStore.set('activeIndex', 0)
+      writeSessionWindows(sessionStore, [])
       this.tabs.create(start)
       return
     }
-    const { tabs, activeIndex } = sessionStore.snapshot
-    if (tabs.length === 0) {
+    const snapshot = this.restoreSnapshot
+    if (!snapshot || snapshot.tabs.length === 0) {
       this.tabs.create(start)
       return
     }
     const ids: string[] = []
-    for (const tab of tabs) {
+    for (const tab of snapshot.tabs) {
       // Start-page URLs contain settings captured at save time; recreate them
       // from the current engine instead of replaying stale query parameters.
       const request = isNewTab(tab.url) ? {} : { url: tab.url }
@@ -448,7 +461,7 @@ export class WindowController {
       if (tab.pinned) this.tabs.pinToggle(id)
       ids.push(id)
     }
-    const index = Math.min(Math.max(activeIndex, 0), ids.length - 1)
+    const index = Math.min(Math.max(snapshot.activeIndex, 0), ids.length - 1)
     if (ids[index]) this.tabs.activate(ids[index])
     if (initialUrl) this.tabs.create({ url: initialUrl, active: true })
   }
@@ -458,6 +471,7 @@ export class WindowController {
     if (this.incognito) return
     if (this.disposed) return
     if (getSettings(this.profileId, 'restoreSession', false) !== true) return
+
     const sessionStore = storesFor(this.profileId).session
     const entries = state.tabs.map((tab) => ({
       url: isNewTab(tab.url) ? DEFAULT_NEW_TAB_URL : tab.url,
@@ -468,8 +482,40 @@ export class WindowController {
       0,
       state.tabs.findIndex((tab) => tab.id === state.activeTabId)
     )
-    sessionStore.set('tabs', entries)
-    sessionStore.set('activeIndex', activeIndex)
+    const windows = readSessionWindows(sessionStore.snapshot)
+    const nextRecord: SessionWindowRecord = {
+      id: this.windowSessionId,
+      tabs: entries,
+      activeIndex
+    }
+    const index = windows.findIndex((window) => window.id === this.windowSessionId)
+    if (index === -1) windows.push(nextRecord)
+    else windows[index] = nextRecord
+    writeSessionWindows(sessionStore, windows)
+  }
+
+  /** Remove this window's snapshot when it closes during normal use. */
+  private removePersistedSession(): void {
+    if (this.incognito) return
+    if (isAppQuitting()) return
+    const sessionStore = storesFor(this.profileId).session
+    if (getSettings(this.profileId, 'restoreSession', false) !== true) {
+      // Snapshots are stale while restoration is disabled; clear them so
+      // toggling the preference back on cannot resurrect closed windows.
+      if (readSessionWindows(sessionStore.snapshot).length > 0) {
+        writeSessionWindows(sessionStore, [])
+      }
+      return
+    }
+    // On non-macOS, closing the last window exits the app; keep its snapshot so
+    // session restore can bring it back on the next launch.
+    const otherWindows = allWindows().filter((window) => window !== this)
+    if (process.platform !== 'darwin' && otherWindows.length === 0) return
+
+    const windows = readSessionWindows(sessionStore.snapshot)
+    const next = windows.filter((window) => window.id !== this.windowSessionId)
+    if (next.length === windows.length) return
+    writeSessionWindows(sessionStore, next)
   }
 
   /** Recompute chrome + content regions from the window's current size. */
