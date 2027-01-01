@@ -2,7 +2,7 @@ name: Bug scan
 
 on:
   schedule:
-    - cron: '17 9 * * *'
+    - cron: '0 12 * * *'
   workflow_dispatch:
 
 permissions:
@@ -33,6 +33,7 @@ jobs:
         id: scan
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p .tmp
@@ -41,7 +42,7 @@ jobs:
           Focus on real defects in current source code (not style nits, not hypothetical hardening ideas, not dependency bumps).
           Read the relevant code before concluding anything.
 
-          Before reporting any finding, check existing open GitHub issues via the GitHub API (for example: curl "https://api.github.com/repos/voyager-browser/voyager/issues?state=open&per_page=100") and omit any bug already covered by an open issue. Do not paste the issue list into your output.
+          Before reporting any finding, check existing open GitHub issues with the gh CLI, which is installed on the runner (for example: gh issue list --state open --limit 100). Omit any bug already covered by an open issue. Do not paste the issue list into your output.
 
           Output rules:
           - If you find no concrete bugs, output exactly: NO_BUGS_FOUND
@@ -91,4 +92,5 @@ jobs:
             echo "Automated scan issue already exists; skipping."
             exit 0
           fi
-          gh issue create --title "$title" --body-file .tmp/issue-body.md
+          gh label create "automated-bug-finding" --color "D93F0B" --description "Created by the automated bug scan workflow" >/dev/null 2>&1 || true
+          gh issue create --title "$title" --body-file .tmp/issue-body.md --label "automated-bug-finding"
