@@ -37,6 +37,7 @@ export function MainMenu({ anchor, onClose }: MainMenuProps): React.JSX.Element 
   useOverlaySignal(anchor !== null)
   const profile = useBrowserStore((state) => state.profile)
   const incognito = useBrowserStore((state) => state.incognito)
+  const createTab = useBrowserStore((state) => state.createTab)
   const activeTab = useActiveTab()
 
   if (anchor === null) return null
@@ -92,7 +93,7 @@ export function MainMenu({ anchor, onClose }: MainMenuProps): React.JSX.Element 
           <MenuButton
             icon={<Plus className="h-4 w-4" />}
             label="New tab"
-            onClick={() => run(() => void window.voyager.tabs.create({ active: true }))}
+            onClick={() => run(createTab)}
           />
           <MenuButton
             icon={<ExternalLink className="h-4 w-4" />}
