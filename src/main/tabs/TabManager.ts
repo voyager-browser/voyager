@@ -570,7 +570,10 @@ export class TabManager {
         // stayed open. Real navigations are recorded by did-navigate / did-navigate-in-page.
         if (updateHistoryTitle(profileId, entry.url, newTitle)) {
           try {
-            this.window.sendToChrome(IpcChannels.HistoryStateChanged, currentHistoryState(profileId))
+            this.window.sendToChrome(
+              IpcChannels.HistoryStateChanged,
+              currentHistoryState(profileId)
+            )
           } catch {
             // Ignore.
           }
@@ -642,6 +645,15 @@ export class TabManager {
       }
     })
     wc.on('did-fail-load', (_event, _code, _description, url, isMainFrame) => {
+      // Ignore discard-load failures, including stale about:blank failures that
+      // arrive after restore cleared discard flags but before the real URL commits.
+      if (
+        isMainFrame &&
+        url === 'about:blank' &&
+        (entry.discarding || entry.discarded || !isNewTab(entry.url))
+      ) {
+        return
+      }
       if (isMainFrame) {
         entry.url = url
         this.syncInternalFavicon(entry, url)
