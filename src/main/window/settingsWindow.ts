@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, type WebContents } from 'electron'
+import { app, BrowserWindow, dialog, type WebContents } from 'electron'
 import { SETTINGS_URL } from '../../shared/constants'
 import { DEFAULT_PROFILE_ID } from '../../shared/profiles'
 import type { SettingsTarget } from '../../shared/types'
@@ -52,11 +52,23 @@ function loadSettingsWindow(win: BrowserWindow, url: string): void {
       settingsLoadFailed = false
       showSettingsWindowIfAllowed(win)
     })
-    .catch(() => {
+    .catch((error: unknown) => {
       // Allow a later plain open to retry the load instead of focusing a broken hidden window.
       if (settingsWindow === win && settingsLoad === load) {
         settingsLoadFailed = true
         settingsLoad = null
+      }
+      console.error('Failed to load settings window:', error)
+      const detail = error instanceof Error ? error.message : String(error)
+      const options = {
+        type: 'error' as const,
+        message: 'Settings could not be loaded',
+        detail
+      }
+      if (win.isDestroyed()) {
+        void dialog.showMessageBox(options)
+      } else {
+        void dialog.showMessageBox(win, options)
       }
     })
 }
