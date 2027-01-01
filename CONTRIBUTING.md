@@ -100,30 +100,18 @@ You only need `.env.signing` when producing a signed macOS build locally with:
 npm run dist:mac
 ```
 
-That script loads `.env.signing` automatically when the file exists (via Node's
-`--env-file-if-exists` flag) and passes the values to electron-builder. To set
-it up, copy [`.env.signing.example`](./.env.signing.example) to `.env.signing`
-and fill in:
+That script loads `.env.signing` automatically when the file exists (via Node's `--env-file-if-exists` flag) and passes the values to electron-builder. To set it up, copy [`.env.signing.example`](./.env.signing.example) to `.env.signing` and fill in:
 
 - `CSC_LINK` — the base64-encoded `.p12` signing certificate, on a single line
   with no surrounding quotes. electron-builder imports it into a temporary
   keychain, which avoids the interactive keychain prompt during local builds.
 - `CSC_KEY_PASSWORD` — the password for that `.p12` certificate.
 
-For maintainers, these values correspond to the repository's GitHub Actions
-secrets (`APPLE_CERTIFICATE` and `APPLE_CERTIFICATE_PASSWORD`), so they can
-sign with the repository's certificate. Anyone else with a valid signing
-certificate of their own can supply it locally through the same variables.
-Never commit `.env.signing` or share its values; the file is gitignored.
+For maintainers, these values correspond to the repository's GitHub Actions secrets (`APPLE_CERTIFICATE` and `APPLE_CERTIFICATE_PASSWORD`), so they can sign with the repository's certificate. Anyone else with a valid signing certificate of their own can supply it locally through the same variables. Never commit `.env.signing` or share its values; the file is gitignored.
 
-Notarization is currently disabled (`build.mac.notarize` is `false` in
-`package.json`), so the `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and
-`APPLE_TEAM_ID` values listed in `.env.signing.example` have no effect yet.
-They are documented there for when notarization is re-enabled.
+Notarization is currently disabled (`build.mac.notarize` is `false` in `package.json`), so the `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID` values listed in `.env.signing.example` have no effect yet. They are documented there for when notarization is re-enabled.
 
-If you want to notarize your app, make sure you have a paid Apple
-Developer account, and then set `build.mac.notarize` to `true`
-in `package.json`.
+If you want to notarize your app, make sure you have a paid Apple Developer account, and then set `build.mac.notarize` to `true` in `package.json`.
 
 ## Some ground rules
 
