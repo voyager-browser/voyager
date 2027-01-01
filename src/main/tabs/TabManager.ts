@@ -130,7 +130,9 @@ export class TabManager {
     this.broadcast()
   }
 
-  create(request: NewTabRequest = {}): string {
+  create(rawRequest: NewTabRequest | null | undefined = {}): string {
+    const request: NewTabRequest =
+      rawRequest && typeof rawRequest === 'object' && !Array.isArray(rawRequest) ? rawRequest : {}
     const webPreferences: {
       contextIsolation: boolean
       nodeIntegration: boolean
@@ -162,21 +164,21 @@ export class TabManager {
     }
 
     this.entries.set(entry.id, entry)
-    if (request.index === undefined) {
+    if (typeof request.index !== 'number' || !Number.isFinite(request.index)) {
       this.order.push(entry.id)
     } else {
-      const index = Math.max(0, Math.min(request.index, this.order.length))
+      const index = Math.max(0, Math.min(Math.trunc(request.index), this.order.length))
       this.order.splice(index, 0, entry.id)
     }
     this.window.attachTabView(entry.view)
     this.wireEvents(entry)
 
-    const requestedUrl = request.url ?? DEFAULT_NEW_TAB_URL
+    const requestedUrl = typeof request.url === 'string' ? request.url : DEFAULT_NEW_TAB_URL
     const url = isNewTab(requestedUrl) ? this.startUrl() : requestedUrl
     this.syncInternalFavicon(entry, url)
     void entry.view.webContents.loadURL(url)
 
-    if (request.active ?? true) {
+    if (request.active !== false) {
       this.activate(entry.id)
       if (isNewTab(url)) {
         this.window.focusOmnibox()
@@ -285,7 +287,8 @@ export class TabManager {
   }
 
   reorder(ids: string[]): void {
-    const known = ids.filter((id) => this.entries.has(id))
+    const ordered = Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []
+    const known = ordered.filter((id) => this.entries.has(id))
     const missing = this.order.filter((id) => !known.includes(id))
     this.order = [...known, ...missing]
     this.normalizeOrder()
@@ -353,6 +356,7 @@ export class TabManager {
   }
 
   navigate(url: string): void {
+    if (typeof url !== 'string') return
     if (url.startsWith(SETTINGS_URL)) {
       openSettingsWindow(undefined, this.window.profile)
       return
