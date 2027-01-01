@@ -121,6 +121,10 @@ Notarization is currently disabled (`build.mac.notarize` is `false` in
 `APPLE_TEAM_ID` values listed in `.env.signing.example` have no effect yet.
 They are documented there for when notarization is re-enabled.
 
+If you want to notarize your app, make sure you have a paid Apple
+Developer account, and then set `build.mac.notarize` to `true`
+in `package.json`.
+
 ## Some ground rules
 
 - If your code is frontend (and sometimes backend), try to add Playwright tests.
