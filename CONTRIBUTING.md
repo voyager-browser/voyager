@@ -90,9 +90,9 @@ npm run dist:mac:test
 
 This builds an arm64 app directory with certificate identity discovery disabled
 (`CSC_IDENTITY_AUTO_DISCOVERY=false`) and notarization turned off, so no
-`.env.signing` file is required. The script also unsets `CSC_LINK` and
-`CSC_KEY_PASSWORD`, so signing credentials inherited from your environment
-cannot sign the test app.
+`.env.signing` file is required. If you have `CSC_LINK`, `CSC_KEY_PASSWORD`,
+or `CSC_NAME` set in your environment, unset them before running this command
+to keep the test build unsigned.
 
 You only need `.env.signing` when producing a signed macOS build locally with:
 
