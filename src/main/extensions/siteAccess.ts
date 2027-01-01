@@ -102,5 +102,6 @@ export function extensionCanAccessSite(
   if (!rule || rule.access === 'click') return false
   if (rule.access === 'all') return true
   const site = siteKeyForUrl(url)
-  return site !== null && rule.sites.includes(site)
+  if (site === null) return false
+  return rule.sites.includes(site)
 }

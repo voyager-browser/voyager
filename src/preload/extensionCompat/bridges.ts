@@ -92,23 +92,23 @@ export function initializeExtensionCompat(): void {
 
   if (!inExtension) return
 
-  ipcRenderer.on(IpcChannels.ExtensionWebNavigationEvent, (...args: unknown[]) => {
-    dispatchMainWorld('__voyagerWebNavDispatch', args[0])
+  ipcRenderer.on(IpcChannels.ExtensionWebNavigationEvent, (_event: unknown, payload: unknown) => {
+    dispatchMainWorld('__voyagerWebNavDispatch', payload)
   })
-  ipcRenderer.on(IpcChannels.ExtensionTabsEvent, (...args: unknown[]) => {
-    dispatchMainWorld('__voyagerTabsEventDispatch', args[0] as ExtensionTabsEventDetails)
+  ipcRenderer.on(IpcChannels.ExtensionTabsEvent, (_event: unknown, payload: unknown) => {
+    dispatchMainWorld('__voyagerTabsEventDispatch', payload as ExtensionTabsEventDetails)
   })
-  ipcRenderer.on(IpcChannels.ExtensionNativeMessageEvent, (...args: unknown[]) => {
-    dispatchMainWorld('__voyagerExtensionNativeMessage', args[0])
+  ipcRenderer.on(IpcChannels.ExtensionNativeMessageEvent, (_event: unknown, payload: unknown) => {
+    dispatchMainWorld('__voyagerExtensionNativeMessage', payload)
   })
-  ipcRenderer.on(IpcChannels.ExtensionNativeDisconnectEvent, (...args: unknown[]) => {
-    dispatchMainWorld('__voyagerExtensionNativeDisconnectDispatch', args[0])
+  ipcRenderer.on(IpcChannels.ExtensionNativeDisconnectEvent, (_event: unknown, payload: unknown) => {
+    dispatchMainWorld('__voyagerExtensionNativeDisconnectDispatch', payload)
   })
-  ipcRenderer.on(IpcChannels.ExtensionPrivacyChangedEvent, (...args: unknown[]) => {
-    dispatchMainWorld('__voyagerExtensionPrivacyChangeDispatch', args[0])
+  ipcRenderer.on(IpcChannels.ExtensionPrivacyChangedEvent, (_event: unknown, payload: unknown) => {
+    dispatchMainWorld('__voyagerExtensionPrivacyChangeDispatch', payload)
   })
-  ipcRenderer.on(IpcChannels.ExtensionApiEvent, (...args: unknown[]) => {
-    dispatchMainWorld('__voyagerExtensionApiEventDispatch', args[0] as ExtensionApiEventPayload)
+  ipcRenderer.on(IpcChannels.ExtensionApiEvent, (_event: unknown, payload: unknown) => {
+    dispatchMainWorld('__voyagerExtensionApiEventDispatch', payload as ExtensionApiEventPayload)
   })
 
   const createTabBridge = (details: ExtensionTabsCreateDetails): Promise<unknown> =>

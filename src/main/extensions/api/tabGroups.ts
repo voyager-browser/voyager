@@ -292,7 +292,7 @@ export function registerTabGroups(): void {
         const entries = group.tabIds
           .map((tabId) => live.get(tabId))
           .filter((entry): entry is ExtensionTabEntry => entry !== undefined)
-        const owner = entries[0]?.window
+        const owner = entries.at(0)?.window
         if (!owner) {
           throw new Error('Moving a tab group across windows is not supported.')
         }

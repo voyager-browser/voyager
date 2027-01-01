@@ -1,4 +1,4 @@
-import { app, type BeforeSendResponse, type HeadersReceivedResponse, type Session } from 'electron'
+import { app, type Session } from 'electron'
 import { listProfiles } from '../../profiles/profiles'
 import { sessionForProfile } from '../../profiles/session'
 import { registerWebRequestHandler } from '../../webRequest/multiplexer'
@@ -176,53 +176,45 @@ export function attachDeclarativeNetRequest(ses: Session, profileId: string): vo
     }
   })
 
-  registerWebRequestHandler(
-    ses,
-    'onBeforeSendHeaders',
-    (details, callback: (_response: BeforeSendResponse) => void) => {
-      if (isExtensionApiShuttingDown()) {
-        callback({})
-        return
-      }
-      try {
-        const info = requestInfo(details)
-        const headers = applyHeaderOperations(
-          { ...(details.requestHeaders ?? {}) },
-          headerOperations(matchedRules(ses, profileId, info), 'requestHeaders')
-        )
-        callback(Object.keys(headers).length > 0 ? { requestHeaders: headers } : {})
-      } catch {
-        callback({})
-      }
+  registerWebRequestHandler(ses, 'onBeforeSendHeaders', (details, callback) => {
+    if (isExtensionApiShuttingDown()) {
+      callback({})
+      return
     }
-  )
+    try {
+      const info = requestInfo(details)
+      const headers = applyHeaderOperations(
+        { ...(details.requestHeaders ?? {}) },
+        headerOperations(matchedRules(ses, profileId, info), 'requestHeaders')
+      )
+      callback(Object.keys(headers).length > 0 ? { requestHeaders: headers } : {})
+    } catch {
+      callback({})
+    }
+  })
 
-  registerWebRequestHandler(
-    ses,
-    'onHeadersReceived',
-    (details, callback: (_response: HeadersReceivedResponse) => void) => {
-      const passthrough = (): void => {
-        callback({
-          responseHeaders: { ...(details.responseHeaders ?? {}) },
-          statusLine: details.statusLine
-        })
-      }
-      if (isExtensionApiShuttingDown()) {
-        passthrough()
-        return
-      }
-      try {
-        const info = requestInfo(details)
-        const headers = applyHeaderOperations(
-          { ...(details.responseHeaders ?? {}) },
-          headerOperations(matchedRules(ses, profileId, info), 'responseHeaders')
-        )
-        callback({ responseHeaders: headers, statusLine: details.statusLine })
-      } catch {
-        passthrough()
-      }
+  registerWebRequestHandler(ses, 'onHeadersReceived', (details, callback) => {
+    const passthrough = (): void => {
+      callback({
+        responseHeaders: { ...(details.responseHeaders ?? {}) },
+        statusLine: details.statusLine
+      })
     }
-  )
+    if (isExtensionApiShuttingDown()) {
+      passthrough()
+      return
+    }
+    try {
+      const info = requestInfo(details)
+      const headers = applyHeaderOperations(
+        { ...(details.responseHeaders ?? {}) },
+        headerOperations(matchedRules(ses, profileId, info), 'responseHeaders')
+      )
+      callback({ responseHeaders: headers, statusLine: details.statusLine })
+    } catch {
+      passthrough()
+    }
+  })
 
   watchNewContents()
 }

@@ -206,7 +206,7 @@ function restoreSession(profileId: string, sessionId?: string): ChromeSession {
     if (parsed && parsed.profileId === profileId) {
       for (const controller of windowsFor(profileId)) {
         const closed = controller.tabs.getClosedTabs()
-        const entry = closed[parsed.index]
+        const entry = closed.at(parsed.index)
         if (!entry) continue
         controller.tabs.reopenClosedTab(parsed.index)
         return closedTabSession(profileId, controller, parsed.index, entry, sessionId)

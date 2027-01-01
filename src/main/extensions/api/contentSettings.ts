@@ -33,7 +33,7 @@ type SettingStore = Record<string, RuleMap | undefined>
 
 const DEFAULT_VALUE = 'allow'
 const VALID_VALUES = new Set(['allow', 'block', 'ask', 'session_only'])
-const ALL_PATTERN = '<all_urls>'
+const ALL_PATTERN = '\u003call_urls\u003e'
 
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value)

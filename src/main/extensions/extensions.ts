@@ -111,7 +111,7 @@ export function hostAccessForManifest(manifest: Record<string, unknown>): Extens
       )
     : []
   const allUrls = hosts.some((pattern) => /^(<all_urls>|\*:\/\/\*\/?\*?|\*\/\/\*)$/.test(pattern))
-  if (allUrls || permissions.includes('<all_urls>')) return 'full'
+  if (allUrls || permissions.includes('\u003call_urls\u003e')) return 'full'
   const needsAccess =
     hosts.length > 0 || permissions.includes('activeTab') || permissions.includes('tabs')
   return needsAccess ? 'request' : 'none'
@@ -132,8 +132,8 @@ export function setExtensionPinned(profileId: string, id: string, pinned: boolea
   return next
 }
 
-function siteAccessMap(profileId: string): Record<string, ExtensionSiteAccess> {
-  const result: Record<string, ExtensionSiteAccess> = {}
+function siteAccessMap(profileId: string): Partial<Record<string, ExtensionSiteAccess>> {
+  const result: Partial<Record<string, ExtensionSiteAccess>> = {}
   for (const [id, rule] of Object.entries(siteAccessRules(profileId))) result[id] = rule.access
   return result
 }
@@ -373,7 +373,10 @@ export async function installExtension(
       : undefined
   // Only Voyager-owned/managed installs have update information; leave
   // user-selected unpacked folders out of the update registry entirely.
-  if (options.storeId || (manifestUpdateUrl && isManagedExtensionPath(absolute, profileId))) {
+  const shouldRecordUpdateInfo = options.storeId
+    ? true
+    : Boolean(manifestUpdateUrl && isManagedExtensionPath(absolute, profileId))
+  if (shouldRecordUpdateInfo) {
     recordExtensionUpdateInfo(profileId, absolute, {
       storeId: options.storeId,
       updateUrl: manifestUpdateUrl,

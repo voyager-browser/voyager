@@ -37,7 +37,7 @@ export function requiredManifestKeys(manifest: Record<string, unknown>): string[
 }
 
 function isManifestHostPattern(value: string): boolean {
-  return value === '<all_urls>' || value.includes('://')
+  return value === '\u003call_urls\u003e' || value.includes('://')
 }
 
 /**
@@ -143,8 +143,8 @@ export function autoGrantDeclaredPermissions(
 /** Minimal lifecycle surface needed to cancel a pending permission prompt. */
 export interface ExtensionPermissionSender {
   isDestroyed(): boolean
-  onDestroyed(listener: () => void): void
-  removeDestroyedListener(listener: () => void): void
+  onDestroyed(_listener: () => void): void
+  removeDestroyedListener(_listener: () => void): void
 }
 
 /** Adapt a frame's WebContents to the permission sender lifecycle. */
@@ -163,8 +163,8 @@ interface PendingRequest {
   keys: string[]
   sender: ExtensionPermissionSender
   onDestroyed: () => void
-  onCancelled?: (id: string) => void
-  resolve: (granted: boolean) => void
+  onCancelled?: (_id: string) => void
+  resolve: (_granted: boolean) => void
 }
 
 const pending = new Map<string, PendingRequest>()
@@ -176,7 +176,7 @@ export interface ExtensionPermissionRequestInput {
   keys: string[]
   sender: ExtensionPermissionSender
   sendPrompt: (_request: ExtensionPermissionRequest) => void
-  onCancelled?: (id: string) => void
+  onCancelled?: (_id: string) => void
 }
 
 /**

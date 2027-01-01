@@ -6,7 +6,7 @@ import { hasApiPermission } from './permissions'
 
 interface ExtensionTarget {
   isDestroyed(): boolean
-  send(_channel: string, ..._args: unknown[]): void
+  send: (channel: string, ...args: unknown[]) => void
   getURL?: () => string
   scope?: string
 }

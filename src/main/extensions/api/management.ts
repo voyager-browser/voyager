@@ -169,7 +169,7 @@ function iconsFor(extension: Extension): ChromeIconInfo[] {
 }
 
 function isHostPattern(value: string): boolean {
-  return value === '<all_urls>' || value.includes('://')
+  return value === '\u003call_urls\u003e' || value.includes('://')
 }
 
 function permissionParts(manifest: Record<string, unknown>): {

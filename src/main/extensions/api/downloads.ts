@@ -27,10 +27,9 @@ const record = (value: unknown): Record<string, unknown> =>
 const idKey = (profileId: string): string => `downloads:ids:${profileId}`
 
 function idMap(profileId: string): IdMap {
-  const stored = getApiSetting<IdMap>(profileId, idKey(profileId), {})
-  return stored !== null && typeof stored === 'object' && !Array.isArray(stored)
-    ? { ...stored }
-    : {}
+  const stored: unknown = getApiSetting<unknown>(profileId, idKey(profileId), {})
+  if (stored === null || typeof stored !== 'object' || Array.isArray(stored)) return {}
+  return { ...(stored as IdMap) }
 }
 
 function numericId(profileId: string, internalId: string, allocate = false): number | undefined {

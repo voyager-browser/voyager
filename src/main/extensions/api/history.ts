@@ -111,7 +111,10 @@ function addEntry(profileId: string, input: AddUrlInput): HistoryEntry {
   return { ...entry, visitedAt }
 }
 
-function removeMatching(profileId: string, matches: (entry: HistoryEntry) => boolean): string[] {
+function removeMatching(
+  profileId: string,
+  matches: (_entry: HistoryEntry) => boolean
+): string[] {
   const store = storesFor(profileId).history
   const kept: HistoryEntry[] = []
   const removed: string[] = []
@@ -178,9 +181,11 @@ export function registerHistory(): void {
         const url = typeof details.url === 'string' ? details.url : null
         const visitId = typeof details.visitId === 'string' ? details.visitId : null
         const entryId = visitId?.split(':')[0]
-        const removed = removeMatching(profileId, (entry) =>
-          Boolean((url && entry.url === url) || (entryId && entry.id === entryId))
-        )
+        const removed = removeMatching(profileId, (entry) => {
+          if (url && entry.url === url) return true
+          if (entryId && entry.id === entryId) return true
+          return false
+        })
         if (removed.length > 0) emitRemoval(profileId, removed, false)
         return undefined
       }

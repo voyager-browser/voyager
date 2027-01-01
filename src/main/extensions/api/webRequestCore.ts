@@ -49,7 +49,7 @@ interface PendingDecision {
   requestId: string
   event: BlockingEventName
   owners: Set<string>
-  resolve: (response: Record<string, unknown> | undefined) => void
+  resolve: (_response: Record<string, unknown> | undefined) => void
   settled: boolean
   timer?: NodeJS.Timeout
 }
@@ -68,7 +68,7 @@ const BLOCKING_EVENTS: BlockingEventName[] = [
   'onHeadersReceived'
 ]
 const LISTENER_KEY_PREFIX = 'webRequest:listeners:'
-const ALL_URLS_PATTERN = '<all_urls>'
+const ALL_URLS_PATTERN = '\u003call_urls\u003e'
 // Scheme wildcard covers http and https for request interception.
 export const REQUEST_FILTER = { urls: ['*://*/*'] }
 const DECISION_TIMEOUT_MS = 40
@@ -366,7 +366,9 @@ export function requestDecision(
       resolve,
       settled: false
     }
-    entry.timer = setTimeout(() => settleDecision(entry, undefined), DECISION_TIMEOUT_MS)
+    entry.timer = setTimeout(() => {
+      settleDecision(entry, undefined)
+    }, DECISION_TIMEOUT_MS)
     const list = pending.get(key) ?? []
     list.push(entry)
     pending.set(key, list)
@@ -428,7 +430,7 @@ function headerRecord(value: unknown): Record<string, string | string[]> {
 
 export function beforeRequestDecision(
   response: Record<string, unknown> | undefined,
-  callback: (result: CallbackResponse) => void
+  callback: (_result: CallbackResponse) => void
 ): void {
   if (!response) {
     callback({ cancel: false })

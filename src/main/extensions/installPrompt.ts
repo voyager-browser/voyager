@@ -11,7 +11,7 @@ interface PendingInstall {
   id: string
   window: WindowController
   onDestroyed: () => void
-  resolve: (approved: boolean) => void
+  resolve: (_approved: boolean) => void
 }
 
 const pending = new Map<string, PendingInstall>()
