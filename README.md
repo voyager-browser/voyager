@@ -4,7 +4,7 @@
 </h1>
 
 [![Open Source Helpers](https://www.codetriage.com/voyager-browser/voyager/badges/users.svg)](https://www.codetriage.com/voyager-browser/voyager)
-[![License: GPL-3.0](https://img.shields.io/github/license/voyager-browser/voyager)](https://opensource.org/license/gpl-3.0)
+[![License: GPL 3.0 or later](https://img.shields.io/github/license/voyager-browser/voyager)](https://spdx.org/licenses/GPL-3.0-or-later.html)
 ![Star the repository!](https://img.shields.io/github/stars/voyager-browser/voyager)
 
 ---
