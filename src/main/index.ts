@@ -111,7 +111,7 @@ async function isMsiManagedInstall(): Promise<boolean> {
     statSync(uninstallerPath)
     return false
   } catch (error) {
-    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return true
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return true
     throw error
   }
 }
