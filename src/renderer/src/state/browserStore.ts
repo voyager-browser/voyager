@@ -4,7 +4,6 @@ import type { ProfileInfo } from '../../../shared/profiles'
 import { DEFAULT_NEW_TAB_URL } from '../../../shared/constants'
 import { isNewTab, resolveInput } from '../../../shared/url'
 import { DEFAULT_SEARCH_ENGINE, buildSearchUrl, type SearchEngineId } from '../../../shared/search'
-import { focusOmnibox } from '../lib/shortcuts'
 
 interface BrowserStore extends BrowserState {
   ready: boolean
@@ -117,8 +116,8 @@ export const useBrowserStore = create<BrowserStore>()((set, get) => ({
   },
   createTab: (request) => {
     void window.voyager.tabs.create(request)
-    if (!request?.url || isNewTab(request.url)) {
-      focusOmnibox()
+    if (request?.active !== false && (!request?.url || isNewTab(request.url))) {
+      window.dispatchEvent(new Event('voyager:focus-new-tab'))
     }
   },
   reorderTabs: (ids) => {
