@@ -126,15 +126,14 @@ If you want to notarize your app, make sure you have a paid Apple Developer acco
 
 ## Translations
 
-Voyager's UI strings are localized through Crowdin.
+Voyager's UI strings are localized through [Weblate](https://weblate.org/).
 
-- Source strings live in `src/shared/i18n/locales/en.json`.
+- Source strings live in `src/shared/i18n/locales/en.json` (English, `en`).
 - Translation files live in `src/shared/i18n/locales/<locale>.json` (for example `es.json`, `fr.json`, `zh-CN.json`, `zh-TW.json`).
-- Crowdin config is in `crowdin.yml`; the source language is English (`en`).
 - When adding a new user-visible string, add a key to `en.json` and use the i18n helper (`t('key')`) instead of hardcoding text. Keep keys stable and descriptive.
-- To add a new language later: add the locale in Crowdin, add the locale to `src/shared/i18n/types.ts` (`SUPPORTED_LOCALES` + label), add a `src/shared/i18n/locales/<locale>.json` file, and update the Crowdin language mapping if the Crowdin locale code differs from the file name.
+- To add a new language later: request it in Weblate, add the locale to `src/shared/i18n/types.ts` (`SUPPORTED_LOCALES` + `LOCALE_LABELS`), and add the corresponding `src/shared/i18n/locales/<locale>.json` file.
 
-Crowdin project setup (maintainers): create a Crowdin project (Crowdin OSS plan for open-source projects), set `CROWDIN_PROJECT_ID`/`CROWDIN_PERSONAL_TOKEN` for CLI/CI sync, and update the README badge URL with the real Crowdin project name.
+Weblate project setup (maintainers): create a Weblate project/component for this repository (Weblate Libre hosting is free for free software) with file mask `src/shared/i18n/locales/*.json`, monolingual base language file `src/shared/i18n/locales/en.json`, and JSON file format. Configure language aliases `zh-CN:zh_Hans` and `zh-TW:zh_Hant` so the Chinese file names map to Weblate's standard language codes, then update the README widget URLs with the real Weblate project slug.
 
 ## Fixing errors
 

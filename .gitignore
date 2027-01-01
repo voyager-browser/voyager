@@ -29,6 +29,3 @@ blob-report/
 .idea/
 .vscode/*
 !.vscode/extensions.json
-
-# Crowdin local workspace
-.crowdin/

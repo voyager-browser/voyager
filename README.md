@@ -39,15 +39,15 @@ Read [CONTRIBUTING.md](./CONTRIBUTING.md) to get started contributing to Voyager
 
 ## Translations
 
-Voyager uses [Crowdin](https://crowdin.com/) for community translations. Source strings live in `src/shared/i18n/locales/en.json`, and translated locales are synced to the same directory.
+Voyager uses [Weblate](https://weblate.org/) for community translations. Source strings live in `src/shared/i18n/locales/en.json`, and translated locales live in the same directory.
 
-<!-- Replace `voyager-browser` with the real Crowdin project name after the project is created. -->
+<!-- Replace `voyager-browser` with the real Weblate project slug after the project is created. -->
 
-[![Crowdin translation status](https://badges.crowdin.net/voyager-browser/localized.svg)](https://crowdin.com/project/voyager-browser)
+[![Translation status](https://hosted.weblate.org/widget/voyager-browser/svg-badge.svg)](https://hosted.weblate.org/engage/voyager-browser/)
 
-[![Crowdin languages](https://badges.crowdin.net/voyager-browser/languages.svg)](https://crowdin.com/project/voyager-browser)
+[![Translation status chart](https://hosted.weblate.org/widget/voyager-browser/multi-auto.svg)](https://hosted.weblate.org/projects/voyager-browser/)
 
-Current source locales in this repository: English (`en`), Spanish (`es`), French (`fr`), Simplified Chinese (`zh-CN`), and Traditional Chinese (`zh-TW`). More languages can be added later by creating the locale in Crowdin and adding the locale file/mapping in this repository.
+Current locales in this repository: English (`en`), Spanish (`es`), French (`fr`), Simplified Chinese (`zh-CN`), and Traditional Chinese (`zh-TW`). More languages can be added later in Weblate and registered in `src/shared/i18n/types.ts`.
 
 ## Performance
 
