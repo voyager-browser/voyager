@@ -1,7 +1,7 @@
 import { queuePendingUrls, takePendingUrls } from '../launch/pendingUrls'
 import { lastProfileId, setLastProfileId } from '../profiles/profiles'
 import { WindowController } from './WindowController'
-import { registerWindow } from './windowRegistry'
+import { isProfileDeleting, registerWindow } from './windowRegistry'
 
 export interface CreateWindowOptions {
   url?: string
@@ -14,6 +14,9 @@ export interface CreateWindowOptions {
 export function createWindow(options: CreateWindowOptions | string = {}): WindowController {
   const normalized = typeof options === 'string' ? { url: options } : options
   const profileId = normalized.profileId ?? lastProfileId()
+  if (isProfileDeleting(profileId)) {
+    throw new Error('Profile is currently being deleted')
+  }
   // An explicitly requested URL keeps its place; queued links follow it in
   // arrival order. Deduplicate so a repeated launch event opens one tab.
   const urls = [

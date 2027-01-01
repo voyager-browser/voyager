@@ -72,6 +72,8 @@ import {
 import {
   activeWindow,
   allWindows,
+  beginProfileDeletion,
+  endProfileDeletion,
   setBookmarksBarVisibleForProfile,
   windowForAnyWebContents,
   windowForWebContents
@@ -1214,21 +1216,48 @@ export function registerIpcHandlers(context: IpcContext): void {
     if (typeof id !== 'string' || id === DEFAULT_PROFILE_ID) {
       throw new Error('Profile cannot be deleted')
     }
-    // Close windows using the profile before clearing its session and files.
-    for (const window of allWindows()) {
-      if (window.profile === id && !window.window.isDestroyed()) window.window.close()
+    // Block new windows for this profile until deletion succeeds or aborts.
+    beginProfileDeletion(id)
+    try {
+      const affected = allWindows().filter(
+        (window) => window.profile === id && !window.window.isDestroyed()
+      )
+      // Honor tab unload vetoes before closing native windows so unsaved tab
+      // state is never discarded while the window is already gone.
+      for (const controller of affected) {
+        const allowed = await controller.confirmTabsCanClose()
+        if (!allowed) {
+          throw new Error('Profile deletion cancelled because a tab refused to close')
+        }
+      }
+      for (const controller of affected) {
+        await controller.closeAndWait()
+      }
+      // BaseWindow close does not guarantee child WebContentsView webContents
+      // have stopped. Close them explicitly so deleted profile pages cannot
+      // emit late navigation/history events that recreate profile state.
+      await Promise.all(affected.map((window) => window.destroyOwnedWebContents()))
+      // A Settings window opened for the deleted profile must not keep reading
+      // or writing that profile's stores. Reload it against the default profile
+      // before sending the updated registry so its active id is accurate.
+      if (settingsTargetProfileId() === id) {
+        openSettingsWindow(undefined, DEFAULT_PROFILE_ID)
+      }
+      await deleteProfile(id)
+      setLastProfileId(DEFAULT_PROFILE_ID)
+      broadcastProfiles()
+      void event
+      return profilesState(DEFAULT_PROFILE_ID)
+    } catch (error) {
+      // Keep TabManager state in sync with any tabs that already unloaded
+      // before the deletion was vetoed or failed.
+      for (const controller of allWindows()) {
+        if (!controller.window?.isDestroyed()) controller.tabs.pruneDestroyed()
+      }
+      throw error
+    } finally {
+      endProfileDeletion(id)
     }
-    await deleteProfile(id)
-    setLastProfileId(DEFAULT_PROFILE_ID)
-    // A Settings window opened for the deleted profile must not keep reading or
-    // writing that profile's stores. Reload it against the default profile
-    // before sending the updated registry so its active id is accurate.
-    if (settingsTargetProfileId() === id) {
-      openSettingsWindow(undefined, DEFAULT_PROFILE_ID)
-    }
-    broadcastProfiles()
-    void event
-    return profilesState(DEFAULT_PROFILE_ID)
   })
 
   ipcMain.handle(IpcChannels.ProfilesOpenWindow, (event, id: string) => {
