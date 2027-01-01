@@ -6,7 +6,7 @@ const path = require('path')
 const WORKFLOWS_DIR = path.join(__dirname, '..', 'workflows')
 const RUN_KEY = /^(?:-\s+)?run:\s*(.*)$/
 const BLOCK_SCALAR = /^[|>][1-9]?[+-]?$|^[|>][+-]?[1-9]?$/
-const GITHUB_EXPRESSION = /\$\{\{\s*github\./
+const WORKFLOW_EXPRESSION = /\$\{\{/
 const WORKFLOW_FILE = /\.ya?ml$/
 
 function safeSegment(name) {
@@ -152,9 +152,9 @@ function validate(directory) {
   for (const file of workflowFiles(directory)) {
     const relativePath = path.relative(process.cwd(), file)
     for (const command of commandLines(fs.readFileSync(file, 'utf8'))) {
-      if (GITHUB_EXPRESSION.test(command.text)) {
+      if (WORKFLOW_EXPRESSION.test(command.text)) {
         violations.push(
-          `${relativePath}:${command.line}: pass GitHub expressions through env, not shell source`
+          `${relativePath}:${command.line}: pass workflow expressions through env, not shell source`
         )
       }
     }
