@@ -93,4 +93,5 @@ jobs:
             exit 0
           fi
           gh label create "automated-bug-finding" --color "D93F0B" --description "Created by the automated bug scan workflow" >/dev/null 2>&1 || true
-          gh issue create --title "$title" --body-file .tmp/issue-body.md --label "automated-bug-finding"
+          gh label create "good first issue" --color "7057ff" --description "Good for newcomers" >/dev/null 2>&1 || true
+          gh issue create --title "$title" --body-file .tmp/issue-body.md --label "automated-bug-finding" --label "good first issue" --type "Bug"
