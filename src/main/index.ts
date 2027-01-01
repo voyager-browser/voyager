@@ -100,17 +100,43 @@ app.on('will-quit', () => {
  * NSIS installs place an uninstaller beside the executable; MSI installs do
  * not. electron-updater delivers NSIS updates, so an MSI-managed install must
  * not apply them (that would leave a second, unmanaged installation).
+ * Only a missing uninstaller identifies an MSI install; other errors are
+ * propagated so a transient filesystem failure does not disable updates.
  */
 async function isMsiManagedInstall(): Promise<boolean> {
   if (process.platform !== 'win32' || !app.isPackaged) return false
   const uninstallerPath = join(dirname(app.getPath('exe')), 'Uninstall Voyager.exe')
+  const { statSync } = await import('node:fs')
   try {
-    const fs = await import('node:fs')
-    fs.statSync(uninstallerPath)
+    statSync(uninstallerPath)
     return false
-  } catch {
-    return true
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return true
+    throw error
   }
+}
+
+function startAutoUpdate(): void {
+  // NSIS updater metadata is published on the `nsis` channel so previously
+  // released MSI builds (which still read `latest.yml`) cannot consume it and
+  // create a duplicate installation.
+  if (process.platform === 'win32') {
+    autoUpdater.channel = 'nsis'
+    // Setting a channel enables downgrades by default; keep upgrades only.
+    autoUpdater.allowDowngrade = false
+  }
+  autoUpdater.checkForUpdatesAndNotify().then(
+    (result) => {
+      console.log(
+        result?.updateInfo.version
+          ? `Auto-update check found version ${result.updateInfo.version}`
+          : 'Auto-update check completed'
+      )
+    },
+    (error: unknown) => {
+      console.error('Auto-update check failed:', error)
+    }
+  )
 }
 
 import { createAppMenu } from './menu/menu'
@@ -130,23 +156,18 @@ app.whenReady().then(async (): Promise<void> => {
   })
   registerWindow(controller)
   createAppMenu()
-  if (await isMsiManagedInstall()) {
+  let msiManaged = false
+  try {
+    msiManaged = await isMsiManagedInstall()
+  } catch (error) {
+    console.error('Unable to detect MSI-managed install:', error)
+  }
+  if (msiManaged) {
     console.log(
       'Auto-update skipped for MSI-managed install; uninstall it and install the NSIS build to migrate.'
     )
   } else {
-    autoUpdater.checkForUpdatesAndNotify().then(
-      (result) => {
-        console.log(
-          result?.updateInfo.version
-            ? `Auto-update check found version ${result.updateInfo.version}`
-            : 'Auto-update check completed'
-        )
-      },
-      (error: unknown) => {
-        console.error('Auto-update check failed:', error)
-      }
-    )
+    startAutoUpdate()
   }
   controller.onDestroyed(() => {
     if (controller?.window.isDestroyed()) controller = null

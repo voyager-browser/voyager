@@ -110,7 +110,13 @@
           ]
         }
       ],
-      "icon": "build/icon.svg"
+      "icon": "build/icon.svg",
+      "publish": [
+        {
+          "provider": "github",
+          "channel": "nsis"
+        }
+      ]
     },
     "linux": {
       "target": [
