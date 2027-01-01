@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": false,
   "description": "Voyager - a modern, pretty web browser built with Electron",
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "main": "./out/main/index.js",
   "engines": {
     "node": ">=22.12.0"
@@ -176,7 +176,7 @@
     "prettier": "^3.10.3",
     "tailwindcss": "^4.3.3",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-eslint": "^8.77.0",
+    "typescript-eslint": "^8.78.0",
     "vite": "^8.4.6"
   },
   "overrides": {
