@@ -10,7 +10,7 @@ permissions:
   issues: write
 
 concurrency:
-  group: bug-scan-${{ github.ref }}
+  group: bug-scan
   cancel-in-progress: false
 
 jobs:
@@ -54,12 +54,18 @@ jobs:
           PROMPT
           )
           npx -y opencode-ai@1.19.6 run --model opencode/big-pickle "$prompt" | tee .tmp/bug-scan.md
-          if grep -qx 'NO_BUGS_FOUND' .tmp/bug-scan.md; then
+          if grep -Eqx 'NO_BUGS_FOUND[[:space:]]*' .tmp/bug-scan.md; then
             echo "found=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # Treat empty/failed output as no report.
           if [ ! -s .tmp/bug-scan.md ]; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Require a findings section to avoid filing conversational/non-finding responses.
+          if ! grep -Eq '^##[[:space:]]+Findings([[:space:]]|$)' .tmp/bug-scan.md; then
+            echo "Scan output did not contain a findings section; skipping issue creation." >&2
             echo "found=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -80,9 +86,9 @@ jobs:
             echo
             cat "$body_file"
           } > .tmp/issue-body.md
-          existing=$(gh issue list --state open --search 'in:title "bug: automated scan findings"' --json number --jq 'length')
+          existing=$(gh issue list --state all --search 'in:title "bug: automated scan findings"' --json number --jq 'length')
           if [ "$existing" != "0" ]; then
-            echo "Open automated scan issue already exists; skipping."
+            echo "Automated scan issue already exists; skipping."
             exit 0
           fi
           gh issue create --title "$title" --body-file .tmp/issue-body.md
