@@ -30,6 +30,15 @@ jobs:
         with:
           node-version: '26.14.0'
 
+      - name: Ensure issue labels exist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh label create "automated-bug-finding" --color "D93F0B" --description "Created by the automated bug scan workflow" >/dev/null 2>&1 || true
+          gh label create "bug" --color "d73a4a" --description "Something isn't working" >/dev/null 2>&1 || true
+          gh label create "good first issue" --color "7057ff" --description "Good for newcomers" >/dev/null 2>&1 || true
+
       - name: Run bug scan
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
@@ -43,20 +52,28 @@ jobs:
           Read the relevant code before concluding anything.
 
           Use the gh CLI (GH_TOKEN is available) to inspect existing open issues and avoid duplicates:
-          - gh issue list --state open --limit 1000 --json number,title,url,labels
-          - Skip any bug already covered by an open issue.
+          - gh issue list --state open --limit 1000 --json number,title,url,labels,body
+          - For each candidate finding, also search by title keywords (gh issue list --state open --search '...') before creating.
+          - Skip any bug already covered by an open issue. Do not treat a closed issue as covering a still-open bug.
 
           For each concrete bug you find that is not already covered by an open issue, create a separate GitHub issue with gh.
+          - Immediately before creating, recheck for a matching open issue (search by title keywords) to avoid races/duplicates.
           - Title: concise bug title.
           - Body: include affected file path(s), why it is a bug, and the smallest safe fix direction. Keep it factual and short.
-          - Labels: add `bug` and `good first issue` (also add `automated-bug-finding`).
-          - Issue type: `Bug` (if type creation fails, retry without `--type`).
+          - Labels: `bug`, `good first issue`, `automated-bug-finding` (labels already exist).
+          - Issue type: `Bug`. If creation fails because type is unavailable, retry once without `--type`.
+          - If a create command fails ambiguously, search for a matching issue before retrying to avoid duplicates.
           - Do not create duplicate issues.
 
           Output rules:
           - Output ONLY a short final summary of what you found/created (or say no concrete bugs found).
+          - If any issue creation fails, include that failure clearly in the summary.
           - Do not include objectives, work state, audit notes, next steps, tool logs, secrets, or private data.
           - Do not invent bugs.
           PROMPT
           )
           npx -y opencode-ai@1.19.6 run --model opencode/big-pickle "$prompt" | tee .tmp/bug-scan.md
+          if grep -Eqi 'issue creation (failed|error)|failed to create issue|could not create issue' .tmp/bug-scan.md; then
+            echo "Bug scan reported an issue creation failure." >&2
+            exit 1
+          fi
