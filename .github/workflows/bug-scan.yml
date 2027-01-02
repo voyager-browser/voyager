@@ -65,26 +65,49 @@ jobs:
           Use the gh CLI (GH_TOKEN is available) to inspect existing open issues and avoid duplicates:
           - gh issue list --state open --limit 1000 --json number,title,url,labels,body
           - For each candidate finding, also search by title keywords (gh issue list --state open --search '...') before creating.
+          - Ignore the aggregate report issue titled "bug: automated scan findings" when deciding whether a concrete bug is already tracked; only an open individual issue for the same concrete bug counts as already covered.
           - Skip any bug already covered by an open issue. Do not treat a closed issue as covering a still-open bug.
 
           For each concrete bug you find that is not already covered by an open issue, create a separate GitHub issue with gh.
-          - Immediately before creating, recheck for a matching open issue (search by title keywords) to avoid races/duplicates.
+          - Immediately before creating, recheck for a matching open issue (search by exact/title keywords) to avoid races/duplicates.
           - Title: concise bug title.
-          - Body: include affected file path(s), why it is a bug, and the smallest safe fix direction. Keep it factual and short.
-          - Labels: `bug`, `good first issue`, `automated-bug-finding` (labels already exist).
+          - Body: include affected file path(s), why it is a bug, and the smallest safe fix direction. Keep it factual and short. Include a final line: `Automated-scan-fingerprint: <stable short key>`.
+          - Labels: `bug`, `good first issue`, `automated-bug-finding` (labels already exist). Apply `good first issue` as requested for these automated bug-finding issues.
           - Issue type: `Bug`. If creation fails because type is unavailable, retry once without `--type`.
           - If a create command fails ambiguously, search for a matching issue before retrying to avoid duplicates.
           - Do not create duplicate issues.
 
           Output rules:
-          - Output ONLY a short final summary of what you found/created (or say no concrete bugs found).
-          - If any issue creation fails, include that failure clearly in the summary.
-          - Do not include objectives, work state, audit notes, next steps, tool logs, secrets, or private data.
+          - Output ONLY a short final summary (no preamble/chatter).
+          - End with exactly one status line:
+            - `BUG_SCAN_RESULT: NO_NEW_BUGS` when no new bug issues were created
+            - `BUG_SCAN_RESULT: CREATED <n>` when you created one or more issues
+            - `BUG_SCAN_RESULT: FAILED` if any issue creation or required gh command failed
+          - If any issue creation fails, include the failure clearly in the summary and use FAILED status.
+          - Do not include secrets, tokens, or private data.
           - Do not invent bugs.
           PROMPT
           )
           npx -y opencode-ai@1.19.6 run --model opencode/big-pickle "$prompt" | tee .tmp/bug-scan.md
-          if grep -Eqi 'issue creation (failed|error)|failed to create issue|could not create issue' .tmp/bug-scan.md; then
-            echo "Bug scan reported an issue creation failure." >&2
+
+          if [ ! -s .tmp/bug-scan.md ]; then
+            printf '%s\n' 'BUG_SCAN_RESULT: FAILED' > .tmp/bug-scan.md
+            echo "Bug scan produced no output." >&2
+            exit 1
+          fi
+
+          # Publish a durable run summary.
+          {
+            echo "## Bug scan summary"
+            echo
+            sed -n '1,120p' .tmp/bug-scan.md
+          } >> "${GITHUB_STEP_SUMMARY:-/tmp/bug-scan-step-summary.md}"
+
+          if grep -Eq '^BUG_SCAN_RESULT: FAILED$' .tmp/bug-scan.md || grep -Eqi 'issue creation (failed|error)|failed to create issue|could not create issue' .tmp/bug-scan.md; then
+            echo "Bug scan reported a failure." >&2
+            exit 1
+          fi
+          if ! grep -Eq '^BUG_SCAN_RESULT: (NO_NEW_BUGS|CREATED [0-9]+)$' .tmp/bug-scan.md; then
+            echo "Bug scan output missing required BUG_SCAN_RESULT status line." >&2
             exit 1
           fi
