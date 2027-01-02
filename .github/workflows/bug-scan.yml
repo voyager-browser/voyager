@@ -51,48 +51,55 @@ jobs:
           Before reporting any finding, read .tmp/open-issues.md for the current open GitHub issues (collected by a trusted workflow step). Omit any bug already covered by an open issue. Do not paste the issue list into your output.
           Do not run gh or call the GitHub API; GH_TOKEN is not available in this step and the issue list is already provided.
 
-          Output rules:
+          Output rules (follow exactly):
+          - Output ONLY the final report. Do not include objectives, work state, audit notes, next steps, tool logs, or any preamble/appendix.
           - If you find no concrete bugs, output exactly: NO_BUGS_FOUND
-          - Otherwise output markdown with:
+          - Otherwise output markdown with exactly:
             - A one-line summary
-            - A "Findings" section
-            - For each finding: title, affected file path(s), why it is a bug, and the smallest safe fix direction
+            - A blank line
+            - `## Findings`
+            - For each finding: `### N. Title`, `- Affected files: ...`, `- Why it is a bug: ...`, `- Smallest safe fix direction: ...`
           - Do not include secrets, tokens, or private data.
           - Do not invent bugs.
           PROMPT
           )
           npx -y opencode-ai@1.19.6 run --model opencode/big-pickle "$prompt" | tee .tmp/bug-scan.md
-          if grep -Eqx 'NO_BUGS_FOUND[[:space:]]*' .tmp/bug-scan.md; then
-            echo "found=false" >> "$GITHUB_OUTPUT"
+
+          # Build a clean report body for the issue.
+          if grep -Eqx 'NO_BUGS_FOUND[[:space:]]*' .tmp/bug-scan.md || [ ! -s .tmp/bug-scan.md ]; then
+            printf '%s\n' 'No concrete bugs found.' > .tmp/bug-scan-report.md
             exit 0
           fi
-          # Treat empty/failed output as no report.
-          if [ ! -s .tmp/bug-scan.md ]; then
-            echo "found=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          if grep -Eqi '^#{1,6}[[:space:]]+Findings([[:space:]]|$)' .tmp/bug-scan.md; then
+            awk '
+              !started && /^Found .*concrete/ { print; next }
+              !started && /^#{1,6}[[:space:]]+Findings([[:space:]]|$)/ { started=1 }
+              started { print }
+            ' .tmp/bug-scan.md > .tmp/bug-scan-report.md
+            if [ ! -s .tmp/bug-scan-report.md ]; then
+              awk '/^#{1,6}[[:space:]]+Findings([[:space:]]|$)/ { started=1 } started { print }' .tmp/bug-scan.md > .tmp/bug-scan-report.md
+            fi
+          else
+            printf '%s\n' 'Scan completed but did not produce a structured findings report.' > .tmp/bug-scan-report.md
           fi
-          # Require a findings section to avoid filing conversational/non-finding responses.
-          if ! grep -Eqi '^#{1,6}[[:space:]]+Findings([[:space:]]|$)' .tmp/bug-scan.md; then
-            echo "Scan output did not contain a findings section; skipping issue creation." >&2
-            echo "found=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          if [ ! -s .tmp/bug-scan-report.md ]; then
+            printf '%s\n' 'Scan completed but did not produce a structured findings report.' > .tmp/bug-scan-report.md
           fi
-          echo "found=true" >> "$GITHUB_OUTPUT"
 
       - name: Create or update issue
-        if: steps.scan.outputs.found == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           title="bug: automated scan findings"
-          body_file=.tmp/bug-scan.md
+          report_file=.tmp/bug-scan-report.md
+          if [ ! -s "$report_file" ]; then
+            printf '%s\n' 'Scan completed but did not produce a report.' > "$report_file"
+          fi
           {
             echo "Automated bug scan (OpenCode \`opencode/big-pickle\`, $(date -u +%F))."
             echo
-            echo "Please verify each finding against current code before acting."
-            echo
-            cat "$body_file"
+            cat "$report_file"
           } > .tmp/issue-body.md
           gh label create "automated-bug-finding" --color "D93F0B" --description "Created by the automated bug scan workflow" >/dev/null 2>&1 || true
           existing=$(gh issue list --state open --label "automated-bug-finding" --json number --jq '.[0].number // empty')
