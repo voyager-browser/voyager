@@ -9,6 +9,10 @@ permissions:
   contents: read
   issues: write
 
+concurrency:
+  group: bug-scan
+  cancel-in-progress: false
+
 jobs:
   scan:
     name: Scan for bugs
