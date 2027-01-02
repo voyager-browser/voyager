@@ -35,9 +35,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh label create "automated-bug-finding" --color "D93F0B" --description "Created by the automated bug scan workflow" >/dev/null 2>&1 || true
-          gh label create "bug" --color "d73a4a" --description "Something isn't working" >/dev/null 2>&1 || true
-          gh label create "good first issue" --color "7057ff" --description "Good for newcomers" >/dev/null 2>&1 || true
+          ensure_label() {
+            local name="$1" color="$2" desc="$3"
+            if gh label create "$name" --color "$color" --description "$desc" >/tmp/label.err 2>&1; then
+              return 0
+            fi
+            if grep -qi "already exists" /tmp/label.err; then
+              return 0
+            fi
+            cat /tmp/label.err >&2
+            return 1
+          }
+          ensure_label "automated-bug-finding" "D93F0B" "Created by the automated bug scan workflow"
+          ensure_label "bug" "d73a4a" "Something isn't working"
+          ensure_label "good first issue" "7057ff" "Good for newcomers" 
 
       - name: Run bug scan
         env:
